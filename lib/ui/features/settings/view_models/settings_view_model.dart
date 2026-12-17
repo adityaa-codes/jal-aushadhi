@@ -11,12 +11,25 @@ import '../../../../data/services/widget_sync_service.dart';
 class SettingsViewModel extends ChangeNotifier {
   final SettingsRepository _settingsRepo;
   final MedicineRepository _medRepo;
+  final NotificationService? _notificationService;
+  final VibrationService? _vibrationService;
+  final WidgetSyncService? _widgetSyncService;
 
   SettingsViewModel({
     SettingsRepository? settingsRepo,
     MedicineRepository? medRepo,
+    NotificationService? notificationService,
+    VibrationService? vibrationService,
+    WidgetSyncService? widgetSyncService,
   })  : _settingsRepo = settingsRepo ?? SettingsRepository(),
-        _medRepo = medRepo ?? MedicineRepository();
+        _medRepo = medRepo ?? MedicineRepository(),
+        _notificationService = notificationService,
+        _vibrationService = vibrationService,
+        _widgetSyncService = widgetSyncService;
+
+  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
+  VibrationService get _vibration => _vibrationService ?? VibrationService.instance;
+  WidgetSyncService get _widgetSync => _widgetSyncService ?? WidgetSyncService.instance;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -58,13 +71,17 @@ class SettingsViewModel extends ChangeNotifier {
 
   Future<void> updateSettings(UserSettings newSettings) async {
     _settings = newSettings;
-    VibrationService.instance.isEnabled = newSettings.hapticsEnabled;
+    _vibration.isEnabled = newSettings.hapticsEnabled;
     notifyListeners();
     await _settingsRepo.saveSettings(newSettings);
     try {
-      await NotificationService.instance.scheduleAllWaterCadence(newSettings);
-    } catch (_) {}
-    await WidgetSyncService.instance.syncWidgets();
+      await _notifications.scheduleAllWaterCadence(newSettings);
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('SettingsViewModel: failed to reschedule water cadence: $e');
+      }
+    }
+    await _widgetSync.syncWidgets();
     await loadSettings();
   }
 
@@ -91,17 +108,28 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> rescheduleAllAlarms() async {
     try {
       final meds = await _medRepo.getMedicines();
-      await NotificationService.instance
-          .rescheduleAll(
-            settings: _settings,
-            medicines: meds,
-          )
-          .timeout(const Duration(milliseconds: 300), onTimeout: () {});
-    } catch (_) {}
+      await _notifications.rescheduleAll(
+        settings: _settings,
+        medicines: meds,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Failed to reschedule alarms: $e');
+      }
+    }
   }
 
   Future<void> clearAllData() async {
     await _settingsRepo.clearAll();
+    try {
+      await _notifications.cancelAll();
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('SettingsViewModel: failed to cancel notifications during clear: $e');
+      }
+    }
+    _vibration.setEnabled(true);
+    await _widgetSync.syncWidgets();
     await loadSettings();
   }
 }

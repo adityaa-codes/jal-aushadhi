@@ -55,6 +55,9 @@ void main() {
       final reset = updated.copyWith(clearCustomTarget: true);
       expect(reset.customTargetWaterMl, isNull);
       expect(reset.effectiveDailyTargetMl, equals(reset.computedDailyTargetMl));
+      final resetMap = reset.toMap();
+      expect(resetMap.containsKey('customTargetWaterMl'), isTrue);
+      expect(resetMap['customTargetWaterMl'], isNull);
     });
 
     test('toMap and fromMap serialize and deserialize pauseBeforeMealMinutes and customTargetWaterMl', () {
@@ -231,7 +234,7 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 100));
+        await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();
 
@@ -243,6 +246,19 @@ void main() {
 
       // Verify digestion buffer row displays both pre-meal and post-meal durations
       expect(find.text('buffer: 30m pre-meal · 45m post-meal'), findsOneWidget);
+    });
+
+    test('SQLite persistence clears customTargetWaterMl back to null when reset', () async {
+      await LocalDbService.instance.saveUserSettings(
+        const UserSettings(customTargetWaterMl: 3400),
+      );
+      expect((await LocalDbService.instance.getUserSettings()).customTargetWaterMl, equals(3400));
+
+      final current = await LocalDbService.instance.getUserSettings();
+      await LocalDbService.instance.saveUserSettings(current.copyWith(clearCustomTarget: true));
+
+      final cleared = await LocalDbService.instance.getUserSettings();
+      expect(cleared.customTargetWaterMl, isNull);
     });
   });
 }

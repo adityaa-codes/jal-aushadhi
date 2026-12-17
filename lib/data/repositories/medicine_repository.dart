@@ -9,144 +9,64 @@ class MedicineRepository {
   static final MedicineRepository instance = MedicineRepository();
 
   final LocalDbService _dbService;
+  final NotificationService? _notificationService;
+  final WidgetSyncService? _widgetSyncService;
   final _uuid = const Uuid();
 
-  MedicineRepository({LocalDbService? dbService}) : _dbService = dbService ?? LocalDbService.instance;
+  MedicineRepository({
+    LocalDbService? dbService,
+    NotificationService? notificationService,
+    WidgetSyncService? widgetSyncService,
+  })  : _dbService = dbService ?? LocalDbService.instance,
+        _notificationService = notificationService,
+        _widgetSyncService = widgetSyncService;
+
+  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
+  WidgetSyncService get _widgetSync => _widgetSyncService ?? WidgetSyncService.instance;
 
   Future<List<Medicine>> getMedicines() => _dbService.getMedicines();
 
   Future<void> addMedicine(Medicine med) async {
     await _dbService.insertMedicine(med);
-    await WidgetSyncService.instance.syncWidgets();
+    await _widgetSync.syncWidgets();
   }
 
   Future<void> updateMedicine(Medicine med) async {
     await _dbService.updateMedicine(med);
-    await WidgetSyncService.instance.syncWidgets();
+    await _widgetSync.syncWidgets();
   }
 
   Future<void> deleteMedicine(String id) async {
     await _dbService.deleteMedicine(id);
-    await WidgetSyncService.instance.syncWidgets();
+    await _widgetSync.syncWidgets();
   }
 
   /// Seamlessly toggles a dose action between 'taken', 'snooze', 'skip'
-  /// If the medicine already has [targetAction] logged today, it untoggles (undoes/clears it).
-  /// If it has a different action logged today, it switches to [targetAction] and adjusts stock.
-  /// If no action was logged today, it logs [targetAction] and adjusts stock.
+  /// using atomic DB stock adjustments.
   Future<void> toggleDose(Medicine med, String targetAction, {int snoozeMinutes = 15}) async {
-    final todayLogs = await getTodayDoseLogs();
-    final existingIndex = todayLogs.indexWhere((l) => l.medicineId == med.id);
-    final existing = existingIndex != -1 ? todayLogs[existingIndex] : null;
-
-    if (existing != null) {
-      if (existing.action.toLowerCase() == targetAction.toLowerCase()) {
-        // Special case: If user taps snooze again, extend snooze rather than untoggling
-        if (targetAction.toLowerCase() == 'snooze') {
-          final updatedLog = DoseLog(
-            id: existing.id,
-            medicineId: med.id,
-            medicineName: med.name,
-            dosage: med.dosage,
-            unit: med.unit,
-            action: 'snooze',
-            timestamp: DateTime.now(),
-            notes: 'snoozed ${snoozeMinutes}m',
-          );
-          await _dbService.updateDoseLog(updatedLog);
-          await NotificationService.instance.scheduleSnoozeAlert(med, minutes: snoozeMinutes);
-          await WidgetSyncService.instance.syncWidgets();
-          return;
-        }
-
-        // Tapped the active toggle -> TOGGLE OFF (undo / clear)
-        await _dbService.deleteDoseLog(existing.id);
-        await NotificationService.instance.cancelSnoozeAlert(med.id);
-        if (existing.action.toLowerCase() == 'taken') {
-          if (existing.notes != 'depleted_stock') {
-            final updated = med.copyWith(currentStock: med.currentStock + 1);
-            await _dbService.updateMedicine(updated);
-          }
-        }
-        await WidgetSyncService.instance.syncWidgets();
-        return;
-      } else {
-        // Switching from one state to another (e.g. snooze -> taken, taken -> skip)
-        final wasTaken = existing.action.toLowerCase() == 'taken';
-        final willBeTaken = targetAction.toLowerCase() == 'taken';
-        final wasDepleted = existing.notes == 'depleted_stock';
-        final willBeDepleted = willBeTaken && med.currentStock <= 0;
-
-        final updatedLog = DoseLog(
-          id: existing.id,
-          medicineId: med.id,
-          medicineName: med.name,
-          dosage: med.dosage,
-          unit: med.unit,
-          action: targetAction.toLowerCase(),
-          timestamp: DateTime.now(),
-          notes: targetAction == 'snooze'
-              ? 'snoozed ${snoozeMinutes}m'
-              : (willBeDepleted ? 'depleted_stock' : null),
-        );
-        await _dbService.updateDoseLog(updatedLog);
-
-        if (targetAction.toLowerCase() == 'snooze') {
-          await NotificationService.instance.scheduleSnoozeAlert(med, minutes: snoozeMinutes);
-        } else {
-          await NotificationService.instance.cancelSnoozeAlert(med.id);
-        }
-
-        if (wasTaken && !willBeTaken) {
-          // Restore stock only if it was decremented
-          if (!wasDepleted) {
-            final updated = med.copyWith(currentStock: med.currentStock + 1);
-            await _dbService.updateMedicine(updated);
-          }
-        } else if (!wasTaken && willBeTaken) {
-          // Decrement stock
-          if (med.currentStock > 0) {
-            final updated = med.copyWith(currentStock: med.currentStock - 1);
-            await _dbService.updateMedicine(updated);
-          }
-        }
-        await WidgetSyncService.instance.syncWidgets();
-        return;
-      }
-    }
-
-    // No existing log today -> create new
-    final willBeDepleted = targetAction.toLowerCase() == 'taken' && med.currentStock <= 0;
-    final log = DoseLog(
-      id: _uuid.v4(),
-      medicineId: med.id,
-      medicineName: med.name,
-      dosage: med.dosage,
-      unit: med.unit,
-      action: targetAction.toLowerCase(),
-      timestamp: DateTime.now(),
-      notes: targetAction == 'snooze'
-          ? 'snoozed ${snoozeMinutes}m'
-          : (willBeDepleted ? 'depleted_stock' : null),
+    final now = DateTime.now();
+    final result = await _dbService.mutateDoseToggleTransaction(
+      med: med,
+      targetAction: targetAction,
+      snoozeMinutes: snoozeMinutes,
+      newLogId: _uuid.v4(),
+      now: now,
     );
-    await _dbService.insertDoseLog(log);
 
-    if (targetAction.toLowerCase() == 'snooze') {
-      await NotificationService.instance.scheduleSnoozeAlert(med, minutes: snoozeMinutes);
+    if (result.effect == 'snooze') {
+      await _notifications.scheduleSnoozeAlert(result.updatedMed ?? med, minutes: snoozeMinutes);
     } else {
-      await NotificationService.instance.cancelSnoozeAlert(med.id);
+      await _notifications.cancelSnoozeAlert(med.id);
     }
 
-    if (targetAction.toLowerCase() == 'taken' && med.currentStock > 0) {
-      final updated = med.copyWith(currentStock: med.currentStock - 1);
-      await _dbService.updateMedicine(updated);
+    if (result.triggeredLowStock && result.updatedMed != null) {
+      await _notifications.checkAndNotifyLowStock([result.updatedMed!]);
     }
-    await WidgetSyncService.instance.syncWidgets();
+    await _widgetSync.syncWidgets();
   }
 
-  /// logs 'taken' action and decrements inventory
+  /// logs 'taken' action and decrements inventory atomically
   Future<void> takeDose(Medicine med) async {
-    final willBeDepleted = med.currentStock <= 0;
     final log = DoseLog(
       id: _uuid.v4(),
       medicineId: med.id,
@@ -155,16 +75,14 @@ class MedicineRepository {
       unit: med.unit,
       action: 'taken',
       timestamp: DateTime.now(),
-      notes: willBeDepleted ? 'depleted_stock' : null,
+      notes: med.currentStock <= 0 ? 'depleted_stock' : null,
     );
-    await _dbService.insertDoseLog(log);
-
-    // decrement inventory stock if positive
-    if (med.currentStock > 0) {
-      final updated = med.copyWith(currentStock: med.currentStock - 1);
-      await _dbService.updateMedicine(updated);
+    final res = await _dbService.insertDoseWithStockTransaction(log);
+    await _notifications.cancelSnoozeAlert(med.id);
+    if (res.triggeredLowStock && res.updatedMed != null) {
+      await _notifications.checkAndNotifyLowStock([res.updatedMed!]);
     }
-    await WidgetSyncService.instance.syncWidgets();
+    await _widgetSync.syncWidgets();
   }
 
   /// logs 'snooze' action for a duration
@@ -179,8 +97,9 @@ class MedicineRepository {
       timestamp: DateTime.now(),
       notes: 'snoozed for ${minutes}m',
     );
-    await _dbService.insertDoseLog(log);
-    await WidgetSyncService.instance.syncWidgets();
+    await _dbService.insertDoseWithStockTransaction(log);
+    await _notifications.scheduleSnoozeAlert(med, minutes: minutes);
+    await _widgetSync.syncWidgets();
   }
 
   /// logs 'skip' action
@@ -195,31 +114,26 @@ class MedicineRepository {
       timestamp: DateTime.now(),
       notes: reason,
     );
-    await _dbService.insertDoseLog(log);
-    await WidgetSyncService.instance.syncWidgets();
+    await _dbService.insertDoseWithStockTransaction(log);
+    await _notifications.cancelSnoozeAlert(med.id);
+    await _widgetSync.syncWidgets();
   }
 
-  /// undoes a previous dose action
+  /// undoes a previous dose action atomically
   Future<void> undoDose(Medicine med, DoseLog log) async {
-    await _dbService.deleteDoseLog(log.id);
-    if (log.action == 'taken' && log.notes != 'depleted_stock') {
-      final updated = med.copyWith(currentStock: med.currentStock + 1);
-      await _dbService.updateMedicine(updated);
-    }
-    await WidgetSyncService.instance.syncWidgets();
+    await deleteDoseLog(
+      log.id,
+      medicineId: med.id,
+      action: log.action,
+      notes: log.notes,
+    );
   }
 
-  /// refills medicine stock
+  /// refills medicine stock atomically using current DB stock
   Future<void> refillStock(Medicine med, int addedPills) async {
     if (addedPills <= 0) return;
-    final updated = med.copyWith(
-      currentStock: med.currentStock + addedPills,
-      totalQuantity: med.totalQuantity < med.currentStock + addedPills
-          ? med.currentStock + addedPills
-          : med.totalQuantity,
-    );
-    await _dbService.updateMedicine(updated);
-    await WidgetSyncService.instance.syncWidgets();
+    await _dbService.refillMedicineStockTransaction(med.id, addedPills);
+    await _widgetSync.syncWidgets();
   }
 
   Future<List<DoseLog>> getTodayDoseLogs() {
@@ -231,35 +145,74 @@ class MedicineRepository {
   }
 
   Future<void> deleteDoseLog(String logId, {String? medicineId, String? action, String? notes}) async {
-    await _dbService.deleteDoseLog(logId);
-    if (medicineId != null && action == 'taken' && notes != 'depleted_stock') {
-      final meds = await getMedicines();
-      final med = meds.cast<Medicine?>().firstWhere((m) => m?.id == medicineId, orElse: () => null);
-      if (med != null) {
-        final updated = med.copyWith(currentStock: med.currentStock + 1);
-        await _dbService.updateMedicine(updated);
-      }
+    final result = await _dbService.deleteDoseLogAndRestoreStockTransaction(
+      logId,
+      fallbackMedicineId: medicineId,
+      fallbackAction: action,
+      fallbackNotes: notes,
+    );
+    final medId = result.medicineId ?? medicineId;
+    if (medId != null) {
+      await _notifications.cancelSnoozeAlert(medId);
     }
+    await _widgetSync.syncWidgets();
   }
 
-  Future<Map<String, dynamic>> getWeeklyAdherence() async {
-    final now = DateTime.now();
-    final weekAgo = now.subtract(const Duration(days: 7));
-    final logs = await _dbService.getDoseLogs();
-    
-    final recentLogs = logs.where((l) => l.timestamp.isAfter(weekAgo)).toList();
-    final taken = recentLogs.where((l) => l.action == 'taken').length;
-    final snoozed = recentLogs.where((l) => l.action == 'snooze').length;
-    final skipped = recentLogs.where((l) => l.action == 'skip').length;
-    final total = taken + skipped;
+  Future<Map<String, dynamic>> getWeeklyAdherence({DateTime? referenceTime}) async {
+    final now = referenceTime ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = today.subtract(const Duration(days: 6));
 
-    final percentage = total > 0 ? ((taken / total) * 100).round() : 100;
+    final medicines = await _dbService.getMedicines();
+    final logs = await _dbService.getDoseLogs();
+
+    final recentLogs = logs.where((l) => !l.timestamp.isBefore(weekStart)).toList();
+    final taken = recentLogs.where((l) => l.action.toLowerCase() == 'taken').length;
+    final snoozed = recentLogs.where((l) => l.action.toLowerCase() == 'snooze').length;
+    final skipped = recentLogs.where((l) => l.action.toLowerCase() == 'skip').length;
+
+    // Index finalized dose actions ('taken' or 'skip') by med+date so unlogged
+    // past/due scheduled doses count as missed in the adherence denominator.
+    final resolvedKeys = <String>{};
+    for (final l in recentLogs) {
+      final act = l.action.toLowerCase();
+      if (act == 'taken' || act == 'skip') {
+        resolvedKeys.add('${l.medicineId}|${l.timestamp.year}-${l.timestamp.month}-${l.timestamp.day}');
+      }
+    }
+
+    int unloggedMissed = 0;
+    for (final med in medicines) {
+      if (!med.isActive || med.isAsNeeded) continue;
+      final medStartDay = DateTime(med.createdAt.year, med.createdAt.month, med.createdAt.day);
+      final parts = med.scheduledTime.split(':');
+      final hour = int.tryParse(parts[0]) ?? 8;
+      final minute = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+
+      for (int offset = 0; offset < 7; offset++) {
+        final day = today.subtract(Duration(days: offset));
+        if (day.isBefore(medStartDay) || !med.isScheduledOn(day)) continue;
+        if (offset == 0) {
+          final dueAt = DateTime(day.year, day.month, day.day, hour, minute);
+          if (dueAt.isAfter(now)) continue;
+        }
+        final key = '${med.id}|${day.year}-${day.month}-${day.day}';
+        if (!resolvedKeys.contains(key)) {
+          unloggedMissed++;
+        }
+      }
+    }
+
+    final denominator = taken + skipped + unloggedMissed;
+    final int? percentage = denominator > 0 ? ((taken / denominator) * 100).round() : null;
 
     return {
       'score': percentage,
       'taken': taken,
       'snoozed': snoozed,
       'skipped': skipped,
+      'missed': unloggedMissed,
+      'scheduled': denominator,
     };
   }
 }

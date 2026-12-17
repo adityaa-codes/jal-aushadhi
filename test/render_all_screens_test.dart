@@ -55,10 +55,10 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    final outDir = Directory('${Directory.systemTemp.path}/jal_aushadhi_screens');
-    if (!outDir.existsSync()) {
-      outDir.createSync(recursive: true);
-    }
+    final outDir = Directory.systemTemp.createTempSync('jal_aushadhi_screens_');
+    addTearDown(() {
+      if (outDir.existsSync()) outDir.deleteSync(recursive: true);
+    });
 
     ThemeController.instance.setMode(ThemeMode.light);
 
@@ -77,14 +77,18 @@ void main() {
     await tester.pump();
 
     Future<void> captureScreen(String name) async {
+      late List<int> capturedPng;
       await tester.runAsync(() async {
         final boundary = boundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
         final image = await boundary.toImage(pixelRatio: 2.75);
         final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
         final pngBytes = byteData!.buffer.asUint8List();
+        capturedPng = pngBytes;
         final file = File('${outDir.path}/$name.png');
         await file.writeAsBytes(pngBytes);
       });
+      expect(capturedPng.length, greaterThan(1000), reason: '$name render must be non-empty PNG');
+      expect(capturedPng.sublist(0, 4), equals(<int>[137, 80, 78, 71]));
     }
 
     // 1. Dashboard (Today Tab)
@@ -93,6 +97,7 @@ void main() {
       await dashboardScreen.viewModel.loadDashboard();
     });
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('jal aushadhi'), findsOneWidget);
     await captureScreen('screen_today');
 
     // 2. Meds Tab
@@ -103,6 +108,7 @@ void main() {
       await medScreen.viewModel.loadMedicines();
     });
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(MedicineLockerScreen), findsOneWidget);
     await captureScreen('screen_meds');
 
     // 3. Water Hub Tab
@@ -113,12 +119,15 @@ void main() {
       await waterScreen.viewModel.loadWaterData();
     });
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(WaterHubScreen), findsOneWidget);
+    expect(find.text('quick add'), findsOneWidget);
     await captureScreen('screen_water');
 
     // 4. Settings Tab
     await tester.tap(find.text('settings'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('offline vault'), findsOneWidget);
     await captureScreen('screen_settings');
 
     // 5. Open Add Medicine Modal from Meds tab
@@ -126,8 +135,15 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('+ add').first);
     await tester.pumpAndSettle();
+    expect(find.text('add medicine'), findsOneWidget);
     await captureScreen('screen_add_medicine_modal');
+    expect(tester.takeException(), isNull);
 
-    await tester.pump(const Duration(seconds: 11));
+    for (int i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => LocalDbService.instance.closeDatabase());
   });
 }

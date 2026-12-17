@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 /// typography styles with strict lowercase aesthetic and monospace accents
@@ -7,6 +6,7 @@ class AppTypography {
   AppTypography._();
 
   static const List<String> monoFallbacks = [
+    'SpaceMono',
     'Space Mono',
     'JetBrains Mono',
     'Roboto Mono',
@@ -25,19 +25,8 @@ class AppTypography {
     double? height,
   }) {
     final effectiveColor = color ?? AppColors.textPrimary;
-    if (useGoogleFonts) {
-      try {
-        return GoogleFonts.spaceMono(
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          color: effectiveColor,
-          letterSpacing: letterSpacing,
-          height: height,
-        );
-      } catch (_) {}
-    }
     return TextStyle(
-      fontFamily: 'monospace',
+      fontFamily: useGoogleFonts ? 'SpaceMono' : 'monospace',
       fontFamilyFallback: monoFallbacks,
       fontSize: fontSize,
       fontWeight: fontWeight,

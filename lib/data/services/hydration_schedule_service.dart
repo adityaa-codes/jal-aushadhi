@@ -86,8 +86,8 @@ class _RawCandidate {
 }
 
 class HydrationScheduleService {
-  HydrationScheduleService._();
-  static final HydrationScheduleService instance = HydrationScheduleService._();
+  HydrationScheduleService();
+  static HydrationScheduleService instance = HydrationScheduleService();
 
   /// Parse "HH:mm" on [date]
   DateTime parseTime(String hhmm, DateTime date) {
@@ -99,20 +99,22 @@ class HydrationScheduleService {
 
   /// Checks whether [dt] is inside any meal pause window (pre or post meal buffer)
   bool isMealPause(DateTime dt, UserSettings settings) {
-    final meals = [
-      parseTime(settings.breakfastTime, dt),
-      parseTime(settings.lunchTime, dt),
-      parseTime(settings.dinnerTime, dt),
-    ];
-
     final beforeMin = settings.pauseBeforeMealMinutes;
     final afterMin = settings.pauseAfterMealMinutes;
 
-    for (final meal in meals) {
-      final start = meal.subtract(Duration(minutes: beforeMin));
-      final end = meal.add(Duration(minutes: afterMin));
-      if (!dt.isBefore(start) && !dt.isAfter(end)) {
-        return true;
+    for (final dayOffset in const [0, -1]) {
+      final baseDay = DateTime(dt.year, dt.month, dt.day).add(Duration(days: dayOffset));
+      final meals = [
+        parseTime(settings.breakfastTime, baseDay),
+        parseTime(settings.lunchTime, baseDay),
+        parseTime(settings.dinnerTime, baseDay),
+      ];
+      for (final meal in meals) {
+        final start = meal.subtract(Duration(minutes: beforeMin));
+        final end = meal.add(Duration(minutes: afterMin));
+        if (!dt.isBefore(start) && !dt.isAfter(end)) {
+          return true;
+        }
       }
     }
     return false;
@@ -133,14 +135,24 @@ class HydrationScheduleService {
     String fmt(DateTime dt) => DateFormat('HH:mm').format(dt);
 
     final wake = parseTime(settings.wakeTime, today);
-    final bfast = parseTime(settings.breakfastTime, today);
-    final lunch = parseTime(settings.lunchTime, today);
-    final dinner = parseTime(settings.dinnerTime, today);
-    final sleep = parseTime(settings.sleepTime, today);
+    var bfast = parseTime(settings.breakfastTime, today);
+    if (bfast.isBefore(wake)) bfast = bfast.add(const Duration(days: 1));
+    var lunch = parseTime(settings.lunchTime, today);
+    if (lunch.isBefore(bfast)) lunch = lunch.add(const Duration(days: 1));
+    var dinner = parseTime(settings.dinnerTime, today);
+    if (dinner.isBefore(lunch)) dinner = dinner.add(const Duration(days: 1));
+    var sleep = parseTime(settings.sleepTime, today);
+    while (!sleep.isAfter(wake) || sleep.isBefore(dinner)) {
+      sleep = sleep.add(const Duration(days: 1));
+    }
 
     final pauseBeforeMin = settings.pauseBeforeMealMinutes;
     final pauseAfterMin = settings.pauseAfterMealMinutes;
-    final targetMl = settings.effectiveDailyTargetMl.clamp(1800, 5000);
+    final targetMl = settings.effectiveDailyTargetMl.clamp(
+      UserSettings.minDailyTargetMl,
+      UserSettings.maxDailyTargetMl,
+    );
+    final preMealPrefix = pauseBeforeMin > 0 ? '${pauseBeforeMin}m pre-meal · ' : 'pre-meal · ';
 
     String pauseLabel(DateTime meal, String name) {
       final start = meal.subtract(Duration(minutes: pauseBeforeMin));
@@ -161,14 +173,14 @@ class HydrationScheduleService {
     ));
 
     // Pre-breakfast (if gap between wake & breakfast buffer is at least 45 mins)
-    final bfastBufferStart = bfast.subtract(Duration(minutes: pauseBeforeMin > 0 ? pauseBeforeMin : 15));
+    final bfastBufferStart = bfast.subtract(Duration(minutes: pauseBeforeMin));
     if (bfastBufferStart.difference(wake).inMinutes >= 45) {
       candidates.add(_RawCandidate(
         id: nextId++,
         label: 'pre-breakfast',
         time: bfastBufferStart,
         weight: 1.0,
-        note: '30m pre-meal · prepares stomach enzymes',
+        note: '${preMealPrefix}prepares stomach enzymes',
       ));
     }
 
@@ -185,7 +197,7 @@ class HydrationScheduleService {
 
     // Morning interval between post-breakfast and pre-lunch
     final bfastBufferEnd = bfast.add(Duration(minutes: pauseAfterMin));
-    final lunchBufferStart = lunch.subtract(Duration(minutes: pauseBeforeMin > 0 ? pauseBeforeMin : 15));
+    final lunchBufferStart = lunch.subtract(Duration(minutes: pauseBeforeMin));
     final morningSpanMin = lunchBufferStart.difference(bfastBufferEnd).inMinutes;
 
     if (morningSpanMin >= 180) {
@@ -214,14 +226,16 @@ class HydrationScheduleService {
       ));
     }
 
-    // Pre-lunch
-    candidates.add(_RawCandidate(
-      id: nextId++,
-      label: 'pre-lunch',
-      time: lunchBufferStart,
-      weight: 1.15,
-      note: '30m pre-meal · supports satiety & digestion',
-    ));
+    // Pre-lunch (skip if overlapping with breakfast post-meal pause)
+    if (!lunchBufferStart.isBefore(bfastBufferEnd)) {
+      candidates.add(_RawCandidate(
+        id: nextId++,
+        label: 'pre-lunch',
+        time: lunchBufferStart,
+        weight: 1.15,
+        note: '${preMealPrefix}supports satiety & digestion',
+      ));
+    }
 
     // Lunch Digestion Pause Buffer
     if (pauseBeforeMin > 0 || pauseAfterMin > 0) {
@@ -236,7 +250,7 @@ class HydrationScheduleService {
 
     // Afternoon intervals between post-lunch and pre-dinner
     final lunchBufferEnd = lunch.add(Duration(minutes: pauseAfterMin));
-    final dinnerBufferStart = dinner.subtract(Duration(minutes: pauseBeforeMin > 0 ? pauseBeforeMin : 15));
+    final dinnerBufferStart = dinner.subtract(Duration(minutes: pauseBeforeMin));
     final afternoonSpanMin = dinnerBufferStart.difference(lunchBufferEnd).inMinutes;
 
     if (afternoonSpanMin >= 300) {
@@ -288,14 +302,16 @@ class HydrationScheduleService {
       ));
     }
 
-    // Pre-dinner
-    candidates.add(_RawCandidate(
-      id: nextId++,
-      label: 'pre-dinner',
-      time: dinnerBufferStart,
-      weight: 1.15,
-      note: '30m pre-meal · supports digestive lining',
-    ));
+    // Pre-dinner (skip if overlapping with lunch post-meal pause)
+    if (!dinnerBufferStart.isBefore(lunchBufferEnd)) {
+      candidates.add(_RawCandidate(
+        id: nextId++,
+        label: 'pre-dinner',
+        time: dinnerBufferStart,
+        weight: 1.15,
+        note: '${preMealPrefix}supports digestive lining',
+      ));
+    }
 
     // Dinner Digestion Pause Buffer
     if (pauseBeforeMin > 0 || pauseAfterMin > 0) {
@@ -336,34 +352,22 @@ class HydrationScheduleService {
     final initialDrinkingSlots = candidates.where((c) => !c.isBuffer).toList();
     final initialTotalWeight = initialDrinkingSlots.fold<double>(0.0, (sum, c) => sum + c.weight);
     final baselineMl = <int, int>{};
-    int baseSum = 0;
+    final baseMinSlotMl = (targetMl / initialDrinkingSlots.length) < 150 ? 50 : 150;
     for (final slot in initialDrinkingSlots) {
-      final portion = (targetMl * (slot.weight / initialTotalWeight));
-      final rounded = ((portion / 50).round() * 50).clamp(150, 500);
+      final portion = targetMl * (slot.weight / initialTotalWeight);
+      final rounded = ((portion / 50).round() * 50).clamp(
+        baseMinSlotMl,
+        slot.label == 'pre-sleep' ? 250 : 500,
+      );
       baselineMl[slot.id] = rounded;
-      baseSum += rounded;
     }
-    int baseDelta = targetMl - baseSum;
-    final sortedByBaseWeight = List<_RawCandidate>.from(initialDrinkingSlots)
-      ..sort((a, b) => b.weight.compareTo(a.weight));
-    int bLoop = 0;
-    while (baseDelta != 0 && bLoop < 50) {
-      bLoop++;
-      for (final slot in sortedByBaseWeight) {
-        if (baseDelta == 0) break;
-        if (baseDelta > 0) {
-          if ((baselineMl[slot.id] ?? 0) < 500) {
-            baselineMl[slot.id] = (baselineMl[slot.id] ?? 250) + 50;
-            baseDelta -= 50;
-          }
-        } else if (baseDelta < 0) {
-          if ((baselineMl[slot.id] ?? 0) > 150) {
-            baselineMl[slot.id] = (baselineMl[slot.id] ?? 250) - 50;
-            baseDelta += 50;
-          }
-        }
-      }
-    }
+    _rebalanceAllocations(
+      allocations: baselineMl,
+      slots: initialDrinkingSlots,
+      targetTotal: targetMl,
+      maxNonPreSleepMl: 500,
+      minSlotMl: baseMinSlotMl,
+    );
 
     // 2. Log matching pass
     final matchedLogIds = <String>{};
@@ -459,47 +463,26 @@ class HydrationScheduleService {
         }
       } else if (activeRemaining.isNotEmpty) {
         final activeTotalWeight = activeRemaining.fold<double>(0.0, (sum, c) => sum + c.weight);
-        int currentActiveSum = 0;
+        final activeMinSlotMl = (remainingDeficit / activeRemaining.length) < 150 ? 50 : 150;
 
         for (final s in activeRemaining) {
           final portion = remainingDeficit * (s.weight / activeTotalWeight);
           int rounded = ((portion / 50).round() * 50);
           if (s.label == 'pre-sleep') {
-            rounded = rounded.clamp(150, 250); // safe pre-sleep limit
+            rounded = rounded.clamp(activeMinSlotMl, 250);
           } else {
-            rounded = rounded.clamp(200, 450); // safe single intake limit
+            rounded = rounded.clamp(activeMinSlotMl, 450);
           }
           allocatedMl[s.id] = rounded;
-          currentActiveSum += rounded;
         }
 
-        // Exact delta balancing so sum(activeRemaining) == remainingDeficit
-        int delta = remainingDeficit - currentActiveSum;
-        final sortedActive = List<_RawCandidate>.from(activeRemaining)
-          ..sort((a, b) {
-            if (a.label == 'pre-sleep') return 1;
-            if (b.label == 'pre-sleep') return -1;
-            return b.weight.compareTo(a.weight);
-          });
-
-        int loops = 0;
-        while (delta != 0 && loops < 50) {
-          loops++;
-          for (final slot in sortedActive) {
-            if (delta == 0) break;
-            if (delta > 0) {
-              if ((allocatedMl[slot.id] ?? 0) < 450) {
-                allocatedMl[slot.id] = (allocatedMl[slot.id] ?? 250) + 50;
-                delta -= 50;
-              }
-            } else if (delta < 0) {
-              if ((allocatedMl[slot.id] ?? 0) > 150) {
-                allocatedMl[slot.id] = (allocatedMl[slot.id] ?? 250) - 50;
-                delta += 50;
-              }
-            }
-          }
-        }
+        _rebalanceAllocations(
+          allocations: allocatedMl,
+          slots: activeRemaining,
+          targetTotal: remainingDeficit,
+          maxNonPreSleepMl: 450,
+          minSlotMl: activeMinSlotMl,
+        );
       }
     }
 
@@ -571,5 +554,78 @@ class HydrationScheduleService {
       }
     }
     return null;
+  }
+
+  /// Balances [allocations] across [slots] so their sum equals [targetTotal]
+  /// without oscillating on non-50-ml deficits and preserving the 250 ml pre-sleep cap.
+  void _rebalanceAllocations({
+    required Map<int, int> allocations,
+    required List<_RawCandidate> slots,
+    required int targetTotal,
+    required int maxNonPreSleepMl,
+    required int minSlotMl,
+  }) {
+    if (slots.isEmpty) return;
+    int currentSum = slots.fold<int>(0, (sum, s) => sum + (allocations[s.id] ?? 0));
+    int delta = targetTotal - currentSum;
+    if (delta == 0) return;
+
+    final ordered = List<_RawCandidate>.from(slots)
+      ..sort((a, b) {
+        if (a.label == 'pre-sleep' && b.label != 'pre-sleep') return 1;
+        if (b.label == 'pre-sleep' && a.label != 'pre-sleep') return -1;
+        return b.weight.compareTo(a.weight);
+      });
+
+    int capFor(_RawCandidate slot, int nonPreSleepCap) =>
+        slot.label == 'pre-sleep' ? 250 : nonPreSleepCap;
+
+    void adjustStepPass(int stepSize, int upperCap) {
+      bool progressed = true;
+      while (delta.abs() >= stepSize && progressed) {
+        progressed = false;
+        for (final slot in ordered) {
+          if (delta.abs() < stepSize) break;
+          final current = allocations[slot.id] ?? minSlotMl;
+          if (delta > 0 && current + stepSize <= capFor(slot, upperCap)) {
+            allocations[slot.id] = current + stepSize;
+            delta -= stepSize;
+            progressed = true;
+          } else if (delta < 0 && current - stepSize >= minSlotMl) {
+            allocations[slot.id] = current - stepSize;
+            delta += stepSize;
+            progressed = true;
+          }
+        }
+      }
+    }
+
+    adjustStepPass(50, maxNonPreSleepMl);
+    if (delta.abs() >= 50 && maxNonPreSleepMl < 650) {
+      adjustStepPass(50, 650);
+    }
+
+    if (delta != 0) {
+      for (final slot in ordered) {
+        if (delta == 0) break;
+        final current = allocations[slot.id] ?? 0;
+        final maxCap = capFor(slot, 650);
+        if (delta > 0) {
+          final room = maxCap - current;
+          final add = delta < room ? delta : room;
+          if (add > 0) {
+            allocations[slot.id] = current + add;
+            delta -= add;
+          }
+        } else {
+          final room = current - minSlotMl;
+          final sub = (-delta) < room ? (-delta) : room;
+          if (sub > 0) {
+            allocations[slot.id] = current - sub;
+            delta += sub;
+          }
+        }
+      }
+    }
   }
 }

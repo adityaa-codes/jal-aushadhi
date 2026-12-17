@@ -1,11 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
+import '../../../../core/di/app_dependencies.dart';
+import '../../../../core/platform/runtime_platform.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../../data/services/biometric_service.dart';
+import '../../../../data/services/local_db_service.dart';
 import '../../dashboard/view_models/dashboard_view_model.dart';
 import '../../dashboard/views/dashboard_screen.dart';
 import '../../medicine/view_models/medicine_view_model.dart';
@@ -20,6 +22,9 @@ class MainShellScreen extends StatefulWidget {
   final MedicineViewModel? medicineVm;
   final WaterViewModel? waterVm;
   final SettingsViewModel? settingsVm;
+  final AppDependencies? dependencies;
+  final bool? initialBiometricLockEnabled;
+  final VoidCallback? onVaultWiped;
 
   const MainShellScreen({
     super.key,
@@ -27,6 +32,9 @@ class MainShellScreen extends StatefulWidget {
     this.medicineVm,
     this.waterVm,
     this.settingsVm,
+    this.dependencies,
+    this.initialBiometricLockEnabled,
+    this.onVaultWiped,
   });
 
   @override
@@ -35,8 +43,9 @@ class MainShellScreen extends StatefulWidget {
 
 class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
-  DateTime _lastActiveDate = DateTime.now();
-  bool _isVaultUnlocked = true;
+  bool _isVaultUnlocked = false;
+  bool _isCheckingBiometricState = true;
+  String? _authErrorMessage;
   StreamSubscription<Uri?>? _widgetSubscription;
 
   late final DashboardViewModel _dashboardVm;
@@ -51,10 +60,36 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
 
-    _dashboardVm = widget.dashboardVm ?? DashboardViewModel();
-    _medicineVm = widget.medicineVm ?? MedicineViewModel();
-    _waterVm = widget.waterVm ?? WaterViewModel();
-    _settingsVm = widget.settingsVm ?? SettingsViewModel();
+    final deps = widget.dependencies;
+    _dashboardVm = widget.dashboardVm ??
+        DashboardViewModel(
+          medRepo: deps?.medicineRepo,
+          waterRepo: deps?.waterRepo,
+          settingsRepo: deps?.settingsRepo,
+          notificationService: deps?.notificationService,
+          widgetSyncService: deps?.widgetSyncService,
+        );
+    _medicineVm = widget.medicineVm ??
+        MedicineViewModel(
+          medRepo: deps?.medicineRepo,
+          notificationService: deps?.notificationService,
+        );
+    _waterVm = widget.waterVm ??
+        WaterViewModel(
+          waterRepo: deps?.waterRepo,
+          settingsRepo: deps?.settingsRepo,
+          scheduleService: deps?.scheduleService,
+          notificationService: deps?.notificationService,
+          widgetSyncService: deps?.widgetSyncService,
+        );
+    _settingsVm = widget.settingsVm ??
+        SettingsViewModel(
+          settingsRepo: deps?.settingsRepo,
+          medRepo: deps?.medicineRepo,
+          notificationService: deps?.notificationService,
+          vibrationService: deps?.vibrationService,
+          widgetSyncService: deps?.widgetSyncService,
+        );
 
     _screens = [
       DashboardScreen(
@@ -74,24 +109,55 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
       SettingsScreen(
         key: const PageStorageKey('settings_screen_tab'),
         viewModel: _settingsVm,
+        dependencies: deps,
         onVaultRestored: _reloadAll,
+        onVaultWiped: widget.onVaultWiped,
       ),
     ];
 
-    if (_settingsVm.settings.biometricLockEnabled) {
+    final dbService = deps?.dbService ?? LocalDbService.instance;
+    final bool? knownBiometricLock = widget.settingsVm != null
+        ? widget.settingsVm!.settings.biometricLockEnabled
+        : (widget.initialBiometricLockEnabled ??
+            dbService.cachedSettings?.biometricLockEnabled);
+
+    if (knownBiometricLock != null) {
+      _isCheckingBiometricState = false;
+      _isVaultUnlocked = !knownBiometricLock;
+    } else {
+      // Fail closed until settings load from SQLite.
+      _isCheckingBiometricState = true;
       _isVaultUnlocked = false;
     }
 
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!RuntimePlatform.isTestEnvironment && RuntimePlatform.supportsHomeWidgets) {
       _widgetSubscription = HomeWidget.widgetClicked.listen(_handleWidgetUri);
       HomeWidget.initiallyLaunchedFromHomeWidget().then(_handleWidgetUri);
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _settingsVm.loadSettings();
-      if (_settingsVm.settings.biometricLockEnabled) {
-        if (mounted) setState(() => _isVaultUnlocked = false);
-        _authenticateBiometrics();
+      if (!mounted) return;
+      if (ThemeController.instance.themeMode == ThemeMode.system) {
+        final modeStr = _settingsVm.settings.themeMode;
+        if (modeStr == 'light') {
+          ThemeController.instance.setMode(ThemeMode.light);
+        } else if (modeStr == 'dark') {
+          ThemeController.instance.setMode(ThemeMode.dark);
+        }
+      }
+      final locked = _settingsVm.settings.biometricLockEnabled;
+      setState(() {
+        _isCheckingBiometricState = false;
+        if (locked) {
+          _isVaultUnlocked = false;
+        } else {
+          _isVaultUnlocked = true;
+          _authErrorMessage = null;
+        }
+      });
+      if (locked) {
+        unawaited(_authenticateBiometrics());
       }
     });
   }
@@ -119,33 +185,41 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      final now = DateTime.now();
-      // Detect midnight date rollover
-      if (now.day != _lastActiveDate.day ||
-          now.month != _lastActiveDate.month ||
-          now.year != _lastActiveDate.year) {
-        _lastActiveDate = now;
-        _reloadAll();
-      }
+      // Always refresh ViewModels on resume to pick up background widget or notification actions
+      _reloadAll();
 
       // Check biometric lock on resume
-      if (_settingsVm.settings.biometricLockEnabled && !_isVaultUnlocked && !BiometricService.instance.isAuthenticating) {
+      final biometrics = widget.dependencies?.biometricService ?? BiometricService.instance;
+      if (_settingsVm.settings.biometricLockEnabled && !_isVaultUnlocked && !biometrics.isAuthenticating) {
         _authenticateBiometrics();
       }
-    } else if (state == AppLifecycleState.paused) {
-      if (_settingsVm.settings.biometricLockEnabled && !BiometricService.instance.isAuthenticating) {
-        setState(() => _isVaultUnlocked = false);
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      final biometrics = widget.dependencies?.biometricService ?? BiometricService.instance;
+      if (_settingsVm.settings.biometricLockEnabled && !biometrics.isAuthenticating) {
+        setState(() {
+          _isVaultUnlocked = false;
+          _authErrorMessage = null;
+        });
       }
     }
   }
 
   Future<void> _authenticateBiometrics() async {
-    final ok = await BiometricService.instance.authenticate(
+    final biometrics = widget.dependencies?.biometricService ?? BiometricService.instance;
+    final result = await biometrics.authenticateWithStatus(
       reason: 'unlock health records and dose logs',
     );
-    if (mounted && ok) {
-      setState(() => _isVaultUnlocked = true);
-    }
+    if (!mounted) return;
+    setState(() {
+      if (result.success) {
+        _isVaultUnlocked = true;
+        _authErrorMessage = null;
+      } else {
+        _authErrorMessage = result.message;
+      }
+    });
   }
 
   void _reloadAll() {
@@ -168,10 +242,20 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
     return ListenableBuilder(
       listenable: Listenable.merge([ThemeController.instance, _settingsVm]),
       builder: (context, _) {
+        final colors = AppColors.of(context);
+        if (_isCheckingBiometricState) {
+          return Scaffold(
+            backgroundColor: colors.background,
+            body: const Center(
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          );
+        }
+
         // Biometric Security Screen Gate
         if (_settingsVm.settings.biometricLockEnabled && !_isVaultUnlocked) {
           return Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: colors.background,
             body: SafeArea(
               child: Center(
                 child: Padding(
@@ -183,25 +267,32 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
                         width: 64,
                         height: 64,
                         decoration: BoxDecoration(
-                          color: AppColors.surface,
+                          color: colors.surface,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.border),
+                          border: Border.all(color: colors.border),
                         ),
-                        child: Icon(Icons.fingerprint, size: 32, color: AppColors.slateBlue),
+                        child: Icon(Icons.fingerprint, size: 32, color: colors.slateBlue),
                       ),
                       const SizedBox(height: 16),
-                      Text('vault locked', style: AppTypography.headlineMedium),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'vault locked',
+                          style: AppTypography.headlineMedium.copyWith(color: colors.textPrimary),
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         'biometric authentication required to view prescription records and dose logs',
                         textAlign: TextAlign.center,
-                        style: AppTypography.bodySmall,
+                        style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
                       ),
                       const SizedBox(height: 24),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.slateBlue,
-                          foregroundColor: AppColors.onPrimary,
+                          backgroundColor: colors.slateBlue,
+                          foregroundColor: colors.onPrimary,
+                          minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
@@ -209,9 +300,24 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
                         icon: const Icon(Icons.lock_open, size: 16),
                         label: Text(
                           'unlock vault',
-                          style: AppTypography.mono(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.onPrimary),
+                          style: AppTypography.mono(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.of(context).onPrimary,
+                          ),
                         ),
                       ),
+                      if (_authErrorMessage != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          _authErrorMessage!,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.mono(
+                            fontSize: 11.5,
+                            color: AppColors.of(context).alertRed,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -221,32 +327,15 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
         }
 
         return Scaffold(
-          body: AnimatedSwitcher(
-            duration: ThemeController.isRunningInTest ? Duration.zero : const Duration(milliseconds: 240),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0.0, 0.015),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
-              );
-            },
-            child: KeyedSubtree(
-              key: ValueKey<int>(_currentIndex),
-              child: _screens[_currentIndex],
-            ),
+          body: IndexedStack(
+            index: _currentIndex,
+            children: _screens,
           ),
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
-              color: AppColors.surface,
+              color: colors.surface,
               border: Border(
-                top: BorderSide(color: AppColors.border, width: 1),
+                top: BorderSide(color: colors.border, width: 1),
               ),
             ),
             child: SafeArea(
@@ -259,25 +348,25 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
                       index: 0,
                       label: 'today',
                       icon: Icons.calendar_today_outlined,
-                      activeColor: AppColors.slateBlue,
+                      activeColor: colors.slateBlue,
                     ),
                     _buildNavItem(
                       index: 1,
                       label: 'meds',
                       icon: Icons.medication_outlined,
-                      activeColor: AppColors.sage,
+                      activeColor: colors.sage,
                     ),
                     _buildNavItem(
                       index: 2,
                       label: 'water',
                       icon: Icons.water_drop_outlined,
-                      activeColor: AppColors.slateBlue,
+                      activeColor: colors.slateBlue,
                     ),
                     _buildNavItem(
                       index: 3,
                       label: 'settings',
                       icon: Icons.tune_outlined,
-                      activeColor: AppColors.sage,
+                      activeColor: colors.sage,
                     ),
                   ],
                 ),
@@ -296,47 +385,68 @@ class _MainShellScreenState extends State<MainShellScreen> with WidgetsBindingOb
     required Color activeColor,
   }) {
     final isSelected = _currentIndex == index;
+    final colors = AppColors.of(context);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final animDuration = disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
 
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: '$label tab, ${index + 1} of 4',
-      child: InkWell(
-        onTap: () => _onTabSelected(index),
-        borderRadius: BorderRadius.circular(6),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? activeColor.withValues(alpha: 0.12) : Colors.transparent,
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: isSelected,
+        label: '$label tab, ${index + 1} of 4',
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _onTabSelected(index),
             borderRadius: BorderRadius.circular(6),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedScale(
-                scale: isSelected ? 1.08 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected ? activeColor : AppColors.textSecondary,
+            focusColor: colors.borderFocused.withValues(alpha: 0.25),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              child: Ink(
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? activeColor.withValues(alpha: 0.14)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: AnimatedContainer(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedScale(
+                        scale: isSelected && !disableAnimations ? 1.08 : 1.0,
+                        duration: animDuration,
+                        curve: Curves.easeOutBack,
+                        child: Icon(
+                          icon,
+                          size: 20,
+                          color: isSelected ? activeColor : colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      AnimatedDefaultTextStyle(
+                        duration: animDuration,
+                        curve: Curves.easeOutCubic,
+                        style: AppTypography.mono(
+                          fontSize: 12,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected ? activeColor : colors.textSecondary,
+                        ),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                style: AppTypography.mono(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? activeColor : AppColors.textSecondary,
-                ),
-                child: Text(label),
-              ),
-            ],
+            ),
           ),
         ),
       ),

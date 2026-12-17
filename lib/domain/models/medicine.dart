@@ -33,13 +33,89 @@ class Medicine {
     required this.createdAt,
   });
 
+  static const Map<String, int> _weekdayTokenMap = {
+    'mon': DateTime.monday,
+    'monday': DateTime.monday,
+    'tue': DateTime.tuesday,
+    'tues': DateTime.tuesday,
+    'tuesday': DateTime.tuesday,
+    'wed': DateTime.wednesday,
+    'wednesday': DateTime.wednesday,
+    'thu': DateTime.thursday,
+    'thur': DateTime.thursday,
+    'thurs': DateTime.thursday,
+    'thursday': DateTime.thursday,
+    'fri': DateTime.friday,
+    'friday': DateTime.friday,
+    'sat': DateTime.saturday,
+    'saturday': DateTime.saturday,
+    'sun': DateTime.sunday,
+    'sunday': DateTime.sunday,
+  };
+
+  static const Set<int> _allWeekdays = {
+    DateTime.monday,
+    DateTime.tuesday,
+    DateTime.wednesday,
+    DateTime.thursday,
+    DateTime.friday,
+    DateTime.saturday,
+    DateTime.sunday,
+  };
+
+  static const Set<int> _workWeekdays = {
+    DateTime.monday,
+    DateTime.tuesday,
+    DateTime.wednesday,
+    DateTime.thursday,
+    DateTime.friday,
+  };
+
+  bool get isAsNeeded {
+    final freq = frequency.trim().toLowerCase();
+    return freq.contains('as needed') || freq == 'prn';
+  }
+
+  /// Weekdays (1=Mon..7=Sun) this medicine is scheduled on; empty if as-needed.
+  Set<int> get scheduledWeekdays {
+    if (isAsNeeded) return const <int>{};
+    final freq = frequency.trim().toLowerCase();
+    if (freq == 'weekdays' || freq.contains('weekdays')) {
+      return _workWeekdays;
+    }
+    if (freq == 'weekends' || freq.contains('weekends')) {
+      return const {DateTime.saturday, DateTime.sunday};
+    }
+    final parsedDays = <int>{};
+    for (final match in RegExp(r'[a-z]+').allMatches(freq)) {
+      final day = _weekdayTokenMap[match.group(0)];
+      if (day != null) parsedDays.add(day);
+    }
+    if (parsedDays.isNotEmpty) return parsedDays;
+    return _allWeekdays;
+  }
+
+  bool isScheduledOn(DateTime date) {
+    if (!isActive || isAsNeeded) return false;
+    return scheduledWeekdays.contains(date.weekday);
+  }
+
   bool get isLowStock => currentStock <= refillThreshold;
 
-  int get estimatedDaysLeft {
+  int? get estimatedDaysLeft {
+    if (isAsNeeded) return null;
     if (currentStock <= 0) return 0;
-    if (frequency == 'daily') return currentStock;
-    if (frequency.contains('weekdays')) return (currentStock * 7 / 5).ceil();
-    return currentStock;
+    final days = scheduledWeekdays;
+    if (days.isEmpty) return null;
+    final freq = frequency.trim().toLowerCase();
+    final dosesPerDay = (freq.contains('twice') || freq.contains('2x')) ? 2 : 1;
+    final totalWeeklyDoses = days.length * dosesPerDay;
+    return ((currentStock * 7) / totalWeeklyDoses).ceil();
+  }
+
+  String get estimatedSupplyLabel {
+    final days = estimatedDaysLeft;
+    return days != null ? '${days}d' : 'prn';
   }
 
   double get stockProgress => totalQuantity > 0 ? (currentStock / totalQuantity).clamp(0.0, 1.0) : 0.0;
@@ -83,40 +159,40 @@ class Medicine {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'name': name.toLowerCase(),
+      'name': name,
       'dosage': dosage,
-      'unit': unit.toLowerCase(),
-      'format': format.toLowerCase(),
+      'unit': unit,
+      'format': format,
       'scheduledTime': scheduledTime,
-      'foodTiming': foodTiming.toLowerCase(),
-      'frequency': frequency.toLowerCase(),
+      'foodTiming': foodTiming,
+      'frequency': frequency,
       'currentStock': currentStock,
       'refillThreshold': refillThreshold,
       'totalQuantity': totalQuantity,
       'isActive': isActive ? 1 : 0,
       'isCritical': isCritical ? 1 : 0,
       'instructions': instructions,
-      'createdAt': createdAt.toIso8601String(),
+      'createdAt': createdAt.toUtc().toIso8601String(),
     };
   }
 
   factory Medicine.fromMap(Map<String, dynamic> map) {
     return Medicine(
       id: map['id'] as String,
-      name: (map['name'] as String).toLowerCase(),
+      name: map['name'] as String,
       dosage: map['dosage'] as String,
-      unit: ((map['unit'] as String?) ?? 'mg').toLowerCase(),
-      format: ((map['format'] as String?) ?? 'pill').toLowerCase(),
+      unit: (map['unit'] as String?) ?? 'mg',
+      format: (map['format'] as String?) ?? 'pill',
       scheduledTime: map['scheduledTime'] as String,
-      foodTiming: ((map['foodTiming'] as String?) ?? 'after food').toLowerCase(),
-      frequency: ((map['frequency'] as String?) ?? 'daily').toLowerCase(),
+      foodTiming: (map['foodTiming'] as String?) ?? 'after food',
+      frequency: (map['frequency'] as String?) ?? 'daily',
       currentStock: (map['currentStock'] as num?)?.toInt() ?? 0,
       refillThreshold: (map['refillThreshold'] as num?)?.toInt() ?? 7,
       totalQuantity: (map['totalQuantity'] as num?)?.toInt() ?? 30,
       isActive: (map['isActive'] as int? ?? 1) == 1,
       isCritical: (map['isCritical'] as int? ?? 0) == 1,
       instructions: (map['instructions'] as String?) ?? '',
-      createdAt: DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now(),
+      createdAt: (DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now()).toLocal(),
     );
   }
 }

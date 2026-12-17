@@ -8,6 +8,7 @@ class AppTheme {
   static ThemeData get darkTheme {
     return ThemeData(
       brightness: Brightness.dark,
+      extensions: const [AppColorTokens.dark],
       scaffoldBackgroundColor: AppColors.darkBackground,
       canvasColor: AppColors.darkBackground,
       cardColor: AppColors.darkSurface,
@@ -46,7 +47,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSurfaceElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 48),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         hintStyle: AppTypography.labelMono.copyWith(color: AppColors.darkTextTertiary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
@@ -89,6 +91,7 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       brightness: Brightness.light,
+      extensions: const [AppColorTokens.light],
       scaffoldBackgroundColor: AppColors.lightBackground,
       canvasColor: AppColors.lightBackground,
       cardColor: AppColors.lightSurface,
@@ -127,7 +130,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightSurfaceElevated,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 48),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         hintStyle: AppTypography.labelMono.copyWith(color: AppColors.lightTextTertiary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
@@ -181,6 +185,9 @@ class ClinicalPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
     final curvedAnimation = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,

@@ -111,12 +111,12 @@
   <aside aria-label="Runtime Status" class="w-full bg-[#0a0a0a] border-b border-surface-border text-[11px] font-mono py-1.5 px-4 sm:px-8 text-zinc-400 flex flex-wrap justify-between items-center z-50">
     <div class="flex items-center gap-2">
       <span class="inline-block w-2 h-2 rounded-full bg-herbalSage animate-pulse"></span>
-      <span class="text-zinc-300 font-medium lowercase">local engine v1.4.2 active</span>
+      <span class="text-zinc-300 font-medium lowercase">local engine v1.0.0 active</span>
       <span class="text-zinc-600">/</span>
       <span class="lowercase text-zinc-400">100% offline / local sqlite | zero telemetry</span>
     </div>
     <div class="flex items-center gap-4 text-zinc-400 lowercase">
-      <span>sha256: e3b0c44298fc1c...</span>
+      <span>integrity: sha-256 backup check</span>
       <span class="text-zinc-600">•</span>
       <span class="text-herbalSage font-medium">zero cloud egress verified</span>
     </div>
@@ -172,9 +172,9 @@
       <div class="flex flex-wrap items-center gap-2 mb-4 font-mono text-xs">
         <span class="text-slateWater">&sect; legal &amp; compliance runtime</span>
         <span class="text-zinc-600">/</span>
-        <span class="text-zinc-500">public audit spec v1.4.2</span>
+        <span class="text-zinc-500">public audit spec v1.0.0</span>
         <span class="text-zinc-600">/</span>
-        <span class="text-zinc-500">last modified: october 2026</span>
+        <span class="text-zinc-500">app version: 1.0.0+1</span>
       </div>
 
       <h1 class="text-3xl sm:text-4xl lg:text-5xl font-space font-bold tracking-tight text-white mb-4 lowercase">
@@ -182,14 +182,14 @@
       </h1>
 
       <p class="text-base sm:text-lg text-zinc-400 font-sans max-w-3xl leading-relaxed lowercase mb-6">
-        jal aushadhi is engineered as a strictly sovereign, offline-first therapeutic adherence vault. We collect exactly zero personal identifiers, execute zero cloud analytics, transmit zero outbound packets, and store every clinical record locally inside an encrypted SQLite ledger on your physical hardware.
+        jal aushadhi is engineered as an offline-first medication and hydration adherence tracker. We collect zero personal identifiers, execute zero cloud analytics, transmit zero outbound telemetry packets, and store records locally inside an unencrypted SQLite database protected by your operating system sandbox and optional biometric app lock.
       </p>
 
       <!-- Telemetry Pills & Badges -->
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="pill-badge text-zinc-300">
           <span class="text-zinc-500">runtime:</span>
-          <span class="text-white font-medium">v1.4.2 stable</span>
+          <span class="text-white font-medium">v1.0.0 local release</span>
         </div>
         <div class="pill-badge text-herbalSage">
           <span class="w-1.5 h-1.5 rounded-full bg-herbalSage"></span>
@@ -226,7 +226,7 @@
           <nav class="space-y-1.5 text-zinc-400 lowercase">
             <a href="#architecture-commitment" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; architecture commitment</a>
             <a href="#section-01" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 01 data collection (zero bytes)</a>
-            <a href="#section-02" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 02 sqlite &amp; drift persistence</a>
+            <a href="#section-02" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 02 sqlite &amp; sqflite persistence</a>
             <a href="#section-03" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 03 hardware &amp; biometrics</a>
             <a href="#section-04" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 04 backups &amp; clinical export</a>
             <a href="#section-05" class="block py-1 hover:text-amberWarn transition-colors truncate">&sect; 05 medical disclaimer &amp; fda status</a>
@@ -244,7 +244,7 @@
             reproducible verification
           </div>
           <p class="text-zinc-400 lowercase leading-relaxed">
-            Inspect APK network permissions in your manifest viewer. <code class="text-zinc-200 bg-surface px-1 py-0.5 rounded">android.permission.INTERNET</code> is stripped completely from production builds.
+            Inspect APK network permissions in your manifest viewer. <code class="text-zinc-200 bg-surface px-1 py-0.5 rounded">android.permission.INTERNET</code> is omitted from <code class="text-zinc-200 bg-surface px-1 py-0.5 rounded">AndroidManifest.xml</code>.
           </p>
           <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="inline-block text-slateWater hover:underline text-[11px] lowercase pt-1">
             inspect androidmanifest.xml &rarr;
@@ -258,7 +258,7 @@
         <!-- Architecture Commitment Callout Card -->
         <section id="architecture-commitment" class="relative bg-surface-card border border-slateWater/40 rounded-[4px] p-6 sm:p-8 overflow-hidden shadow-2xl">
           <div class="absolute top-0 right-0 bg-slateWater/10 border-b border-l border-slateWater/30 px-3 py-1 text-[11px] font-mono text-slateWater lowercase">
-            cryptographic sovereign baseline
+            offline-first local baseline
           </div>
           <div class="flex items-start gap-4">
             <div class="w-10 h-10 rounded-[4px] bg-slateWater/10 border border-slateWater/30 flex items-center justify-center shrink-0 text-slateWater mt-1">
@@ -347,7 +347,7 @@
           </div>
           <h2 class="font-space text-2xl font-bold text-white lowercase">local architecture &amp; sqlite persistence</h2>
           <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            jal aushadhi employs a high-performance relational storage engine constructed with Drift (Dart SQLite ORM). Data files reside inside the sandboxed app folder allocated by the Android and iOS kernels, isolated from other applications on your system.
+            jal aushadhi employs a relational storage engine built with sqflite (Flutter SQLite plugin). Database files reside inside the sandboxed app directory allocated by the Android and iOS kernels, isolated from other apps on your device, without separate SQLite database-level encryption applied by the app.
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -357,11 +357,11 @@
                 sandboxed file location
               </div>
               <p class="text-xs font-mono text-zinc-400 leading-normal">
-                android: /data/user/0/com.jalaushadhi.app/databases/drift_sqlite.db<br>
-                ios: ~/Library/Application Support/com.jalaushadhi.app/drift_sqlite.db
+                android: /data/user/0/com.jalaushadhi.jal_aushadhi/app_flutter/jal_aushadhi.db<br>
+                ios: ~/Library/Application Support/com.jalaushadhi.jal_aushadhi/jal_aushadhi.db
               </p>
               <p class="text-xs text-zinc-400 font-sans leading-relaxed lowercase pt-1">
-                operating system sandbox constraints prevent external apps from reading database files without explicit root or physical storage clearance.
+                operating system sandbox constraints prevent external apps from reading database files without elevated OS privileges. Rely on device-level passcode encryption for full-disk protection at rest.
               </p>
             </div>
 
@@ -371,7 +371,7 @@
                 instant zero-latency execution
               </div>
               <p class="text-xs font-mono text-zinc-400 leading-normal">
-                read latency: 0.12ms &middot; write latency: 0.44ms &middot; egress packets: 0
+                storage: on-device flash &middot; driver: sqflite &middot; egress packets: 0
               </p>
               <p class="text-xs text-zinc-400 font-sans leading-relaxed lowercase pt-1">
                 every query executes against on-device flash memory. The app does not poll remote sync queues, eliminating network failover delays or offline staleness.
@@ -437,35 +437,35 @@
           </div>
         </section>
 
-        <!-- Section 04: Encrypted Backups & Export Portability -->
+        <!-- Section 04: Integrity-Checked Backups & Export Portability -->
         <section id="section-04" class="space-y-4 border-t border-surface-border pt-8">
           <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
             <span>&sect; 04</span>
             <span>·</span>
-            <span>portability &amp; encryption</span>
+            <span>portability &amp; integrity</span>
           </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">encrypted backups &amp; clinical export portability</h2>
+          <h2 class="font-space text-2xl font-bold text-white lowercase">integrity-checked backups &amp; clinical export portability</h2>
           <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            You own your adherence records in perpetuity. jal aushadhi rejects proprietary lock-in, providing instant, uncompressed, and cryptographically secured export formats for doctor consultations and cross-device migration.
+            You own your adherence records in perpetuity. jal aushadhi avoids proprietary lock-in, providing portable plaintext JSON backups verified with SHA-256 checksums and clean PDF reports for clinician visits.
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
             <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-slateWater font-semibold lowercase">01 &middot; aes-256 backup</span>
+              <span class="text-slateWater font-semibold lowercase">01 &middot; sha-256 json backup</span>
               <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                export an encrypted local JSON snapshot encrypted via user-supplied master key using PBKDF2 key derivation and AES-256-GCM cipher.
+                export a plaintext local JSON snapshot accompanied by a SHA-256 integrity checksum. Files are unencrypted so store exported backups only in trusted personal locations.
               </p>
             </div>
             <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-herbalSage font-semibold lowercase">02 &middot; clinical pdf audit</span>
+              <span class="text-herbalSage font-semibold lowercase">02 &middot; clinical pdf summary</span>
               <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                generates a one-tap cryptographic PDF report for nephrologists or general practitioners showing timestamp variance and intake adherence curves.
+                generates a locally rendered PDF summary for clinicians showing active schedules, medication stock levels, and recent intake and hydration logs.
               </p>
             </div>
             <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-zinc-300 font-semibold lowercase">03 &middot; raw json / csv stream</span>
+              <span class="text-zinc-300 font-semibold lowercase">03 &middot; portable json schema</span>
               <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                developers and biohackers can inspect or pipe raw SQLite table dumps into personal scripts or local LLM inference engines.
+                inspect or validate your exported JSON snapshot with standard tools before restoring it across devices with SHA-256 verification.
               </p>
             </div>
           </div>
@@ -509,7 +509,7 @@
           </div>
           <h2 class="font-space text-2xl font-bold text-white lowercase">zero third-party sdk inspection matrix</h2>
           <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            Most mobile health applications bundle dozens of surveillance trackers to monetize ad targets or aggregate behavior. Below is the static code analysis verification of jal aushadhi v1.4.2:
+            Most mobile health applications bundle analytics or ad SDKs to monitor usage patterns. Below is the static code inspection for jal aushadhi v1.0.0:
           </p>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
@@ -589,31 +589,31 @@
             <div class="divide-y divide-surface-border font-mono text-xs">
               <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
                 <div>
-                  <span class="text-white font-medium">drift (sqlite)</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">v2.16.0 &middot; type-safe reactive persistence</span>
+                  <span class="text-white font-medium">sqflite</span>
+                  <span class="text-zinc-500 ml-2 text-[11px]">^2.4.4+1 &middot; local sqlite persistence</span>
                 </div>
-                <span class="text-zinc-400 text-[11px]">MIT license</span>
+                <span class="text-zinc-400 text-[11px]">BSD-2-Clause</span>
               </div>
               <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
                 <div>
                   <span class="text-white font-medium">flutter_local_notifications</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">v17.0.0 &middot; local alarm manager orchestration</span>
+                  <span class="text-zinc-500 ml-2 text-[11px]">^22.3.1 &middot; local notification scheduling</span>
                 </div>
                 <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
               </div>
               <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
                 <div>
                   <span class="text-white font-medium">local_auth</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">v2.1.8 &middot; hardware biometric authentication hooks</span>
+                  <span class="text-zinc-500 ml-2 text-[11px]">^3.0.2 &middot; hardware biometric authentication hooks</span>
                 </div>
                 <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
               </div>
               <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
                 <div>
-                  <span class="text-white font-medium">cryptography_flutter</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">v2.7.0 &middot; local aes-256 backup encryption</span>
+                  <span class="text-white font-medium">crypto</span>
+                  <span class="text-zinc-500 ml-2 text-[11px]">^3.0.7 &middot; sha-256 backup integrity checksums</span>
                 </div>
-                <span class="text-zinc-400 text-[11px]">Apache 2.0</span>
+                <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
               </div>
             </div>
           </div>
@@ -639,8 +639,8 @@
               </div>
               <div class="space-y-1">
                 <span class="text-zinc-500 text-[11px] block lowercase">security &amp; disclosure email</span>
-                <a href="mailto:mailadityaguptaa@gmail.com" class="text-slateWater hover:underline text-sm font-medium">
-                  mailadityaguptaa@gmail.com
+                <a href="mailto:adityaa.developer@gmail.com" class="text-slateWater hover:underline text-sm font-medium">
+                  adityaa.developer@gmail.com
                 </a>
               </div>
               <div class="space-y-1">

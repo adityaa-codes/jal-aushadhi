@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'tactile_pressable.dart';
 
+/// 3-way accessible medication action control (taken, snooze, skip).
 class DoseToggleGroup extends StatelessWidget {
   final String? currentAction;
   final ValueChanged<String> onToggle;
@@ -16,63 +16,58 @@ class DoseToggleGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final active = currentAction?.toLowerCase();
 
     return Row(
       children: [
-        // 1. Taken Toggle
         _buildSegment(
+          context,
           label: 'taken',
           icon: active == 'taken' ? Icons.check : null,
           isSelected: active == 'taken',
-          activeBg: AppColors.sage,
-          activeFg: AppColors.onPrimary,
-          inactiveBg: AppColors.surfaceElevated,
-          inactiveBorder: AppColors.border,
-          inactiveFg: AppColors.textPrimary,
+          activeBg: colors.sage,
+          activeFg: colors.onPrimary,
+          inactiveBg: colors.surfaceElevated,
+          inactiveBorder: colors.border,
+          inactiveFg: colors.textPrimary,
           flex: 4,
-          onTap: () => _handleTap('taken'),
+          onTap: () => onToggle('taken'),
         ),
         const SizedBox(width: 6),
-
-        // 2. Snooze Toggle
         _buildSegment(
+          context,
           label: 'snooze',
           icon: active == 'snooze' ? Icons.snooze : null,
           isSelected: active == 'snooze',
-          activeBg: AppColors.alertAmber,
-          activeFg: AppColors.background,
-          inactiveBg: AppColors.surfaceElevated,
-          inactiveBorder: AppColors.border,
-          inactiveFg: AppColors.textSecondary,
+          activeBg: colors.alertAmber,
+          activeFg: colors.onPrimary,
+          inactiveBg: colors.surfaceElevated,
+          inactiveBorder: colors.border,
+          inactiveFg: colors.textSecondary,
           flex: 3,
-          onTap: () => _handleTap('snooze'),
+          onTap: () => onToggle('snooze'),
         ),
         const SizedBox(width: 6),
-
-        // 3. Skip Toggle
         _buildSegment(
+          context,
           label: 'skip',
           icon: active == 'skip' ? Icons.close : null,
           isSelected: active == 'skip',
-          activeBg: AppColors.borderFocused,
-          activeFg: AppColors.onPrimary,
-          inactiveBg: AppColors.surfaceElevated,
-          inactiveBorder: AppColors.border,
-          inactiveFg: AppColors.textSecondary,
+          activeBg: colors.borderFocused,
+          activeFg: colors.onPrimary,
+          inactiveBg: colors.surfaceElevated,
+          inactiveBorder: colors.border,
+          inactiveFg: colors.textSecondary,
           flex: 3,
-          onTap: () => _handleTap('skip'),
+          onTap: () => onToggle('skip'),
         ),
       ],
     );
   }
 
-  void _handleTap(String action) {
-    HapticFeedback.lightImpact();
-    onToggle(action);
-  }
-
-  Widget _buildSegment({
+  Widget _buildSegment(
+    BuildContext context, {
     required String label,
     required IconData? icon,
     required bool isSelected,
@@ -84,18 +79,21 @@ class DoseToggleGroup extends StatelessWidget {
     required int flex,
     required VoidCallback onTap,
   }) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
     return Expanded(
       flex: flex,
       child: Semantics(
         selected: isSelected,
-        button: true,
-        label: label,
         child: TactilePressable(
           onTap: onTap,
           scaleFactor: 0.94,
+          semanticLabel: label,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 140),
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 140),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
             decoration: BoxDecoration(
               color: isSelected ? activeBg : inactiveBg,
               borderRadius: BorderRadius.circular(4),
@@ -110,18 +108,18 @@ class DoseToggleGroup extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 11.5, color: activeFg),
+                  Icon(icon, size: 12, color: activeFg),
                   const SizedBox(width: 3),
                 ],
                 Flexible(
                   child: Text(
                     label,
                     style: AppTypography.mono(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected ? activeFg : inactiveFg,
                     ),
-                    maxLines: 1,
+                    maxLines: textScale > 1.35 ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

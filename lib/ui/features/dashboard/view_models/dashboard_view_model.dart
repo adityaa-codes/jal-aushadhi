@@ -1,24 +1,37 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import '../../../../data/repositories/medicine_repository.dart';
 import '../../../../data/repositories/water_repository.dart';
 import '../../../../data/repositories/settings_repository.dart';
+import '../../../../data/services/notification_service.dart';
+import '../../../../data/services/widget_sync_service.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../../domain/models/dose_log.dart';
 import '../../../../domain/models/water_log.dart';
 import '../../../../domain/models/user_settings.dart';
+import '../../../core/theme/theme_controller.dart';
 
 class DashboardViewModel extends ChangeNotifier {
   final MedicineRepository _medRepo;
   final WaterRepository _waterRepo;
   final SettingsRepository _settingsRepo;
+  final NotificationService? _notificationService;
+  final WidgetSyncService? _widgetSyncService;
 
   DashboardViewModel({
     MedicineRepository? medRepo,
     WaterRepository? waterRepo,
     SettingsRepository? settingsRepo,
+    NotificationService? notificationService,
+    WidgetSyncService? widgetSyncService,
   })  : _medRepo = medRepo ?? MedicineRepository(),
         _waterRepo = waterRepo ?? WaterRepository(),
-        _settingsRepo = settingsRepo ?? SettingsRepository();
+        _settingsRepo = settingsRepo ?? SettingsRepository(),
+        _notificationService = notificationService,
+        _widgetSyncService = widgetSyncService;
+
+  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
+  WidgetSyncService get _widgetSync => _widgetSyncService ?? WidgetSyncService.instance;
 
   MedicineRepository get medRepo => _medRepo;
   WaterRepository get waterRepo => _waterRepo;
@@ -33,8 +46,12 @@ class DashboardViewModel extends ChangeNotifier {
   UserSettings _settings = const UserSettings();
   UserSettings get settings => _settings;
 
-  List<Medicine> _upcomingMeds = [];
-  List<Medicine> get upcomingMeds => _upcomingMeds;
+  List<Medicine> _allMeds = [];
+  List<Medicine> get allMeds => _allMeds;
+  List<Medicine> get upcomingMeds {
+    final now = DateTime.now();
+    return _allMeds.where((m) => m.isScheduledOn(now)).toList();
+  }
 
   List<DoseLog> _todayDoseLogs = [];
   List<DoseLog> get todayDoseLogs => _todayDoseLogs;
@@ -64,13 +81,20 @@ class DashboardViewModel extends ChangeNotifier {
 
     try {
       _settings = await _settingsRepo.getSettings();
+      if (ThemeController.instance.themeMode == ThemeMode.system) {
+        if (_settings.themeMode == 'light') {
+          ThemeController.instance.setMode(ThemeMode.light);
+        } else if (_settings.themeMode == 'dark') {
+          ThemeController.instance.setMode(ThemeMode.dark);
+        }
+      }
       _todayWaterMl = await _waterRepo.getTodayTotalMl();
-      _upcomingMeds = await _medRepo.getMedicines();
+      _allMeds = await _medRepo.getMedicines();
       _todayDoseLogs = await _medRepo.getTodayDoseLogs();
       _todayWaterLogs = await _waterRepo.getTodayLogs();
     } catch (e, st) {
       if (kDebugMode) {
-        print('DASHBOARD LOAD ERROR: $e\n$st');
+        debugPrint('DASHBOARD LOAD ERROR: $e\n$st');
       }
     } finally {
       _isLoading = false;
@@ -115,20 +139,54 @@ class DashboardViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> deleteDoseLogById(
+    String logId, {
+    String? medicineId,
+    String? action,
+    String? notes,
+  }) async {
+    await _medRepo.deleteDoseLog(
+      logId,
+      medicineId: medicineId,
+      action: action,
+      notes: notes,
+    );
+    await loadDashboard();
+  }
+
   Future<void> addMedicine(Medicine med) async {
     await _medRepo.addMedicine(med);
+    if (med.isActive) {
+      await _notifications.scheduleMedicineReminder(med, soundEnabled: _settings.soundEnabled);
+    }
     await loadDashboard();
   }
 
   Future<WaterLog> quickAddWater(int amountMl, {String mealContext = 'interval', DateTime? timestamp}) async {
     final log = await _waterRepo.logWater(amountMl, mealContext: mealContext, timestamp: timestamp);
     await loadDashboard();
+    await _notifications.scheduleAllWaterCadence(_settings, _todayWaterLogs);
+    await _widgetSync.syncWidgets();
     return log;
+  }
+
+  Future<void> toggleTheme({bool? isCurrentlyDark}) async {
+    final currentlyDark = isCurrentlyDark ?? ThemeController.instance.isDarkMode;
+    final nextMode = currentlyDark ? ThemeMode.light : ThemeMode.dark;
+    ThemeController.instance.setMode(nextMode);
+    final updated = _settings.copyWith(
+      themeMode: nextMode == ThemeMode.light ? 'light' : 'dark',
+    );
+    _settings = updated;
+    await _settingsRepo.saveSettings(updated);
+    _safeNotify();
   }
 
   Future<void> deleteWaterLog(String id) async {
     await _waterRepo.deleteWaterLog(id);
     await loadDashboard();
+    await _notifications.scheduleAllWaterCadence(_settings, _todayWaterLogs);
+    await _widgetSync.syncWidgets();
   }
 
   Future<List<DoseLog>> getAllDoseLogs() => _medRepo.getAllDoseLogs();

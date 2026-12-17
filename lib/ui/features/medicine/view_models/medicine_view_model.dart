@@ -6,8 +6,15 @@ import '../../../../data/services/notification_service.dart';
 
 class MedicineViewModel extends ChangeNotifier {
   final MedicineRepository _medRepo;
+  final NotificationService? _notificationService;
 
-  MedicineViewModel({MedicineRepository? medRepo}) : _medRepo = medRepo ?? MedicineRepository();
+  MedicineViewModel({
+    MedicineRepository? medRepo,
+    NotificationService? notificationService,
+  })  : _medRepo = medRepo ?? MedicineRepository(),
+        _notificationService = notificationService;
+
+  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
@@ -18,7 +25,7 @@ class MedicineViewModel extends ChangeNotifier {
   List<DoseLog> _todayDoseLogs = [];
   List<DoseLog> get todayDoseLogs => _todayDoseLogs;
 
-  Map<String, dynamic> _adherence = {'score': 94, 'taken': 24, 'snoozed': 1, 'skipped': 0};
+  Map<String, dynamic> _adherence = {'score': null, 'taken': 0, 'snoozed': 0, 'skipped': 0};
   Map<String, dynamic> get adherence => _adherence;
 
   List<Medicine> get lowStockMedicines => _medicines.where((m) => m.isLowStock).toList();
@@ -64,7 +71,18 @@ class MedicineViewModel extends ChangeNotifier {
   Future<void> addMedicine(Medicine med) async {
     await _medRepo.addMedicine(med);
     if (med.isActive) {
-      await NotificationService.instance.scheduleMedicineReminder(med);
+      await _notifications.scheduleMedicineReminder(med);
+    }
+    await loadMedicines();
+  }
+
+  /// Updates an existing prescription and refreshes its local notification schedule.
+  Future<void> updateMedicine(Medicine med) async {
+    await _medRepo.updateMedicine(med);
+    if (med.isActive) {
+      await _notifications.scheduleMedicineReminder(med);
+    } else {
+      await _notifications.cancelMedicineReminder(med.id);
     }
     await loadMedicines();
   }
@@ -73,9 +91,9 @@ class MedicineViewModel extends ChangeNotifier {
     final updated = med.copyWith(isActive: !med.isActive);
     await _medRepo.updateMedicine(updated);
     if (updated.isActive) {
-      await NotificationService.instance.scheduleMedicineReminder(updated);
+      await _notifications.scheduleMedicineReminder(updated);
     } else {
-      await NotificationService.instance.cancelMedicineReminder(updated.id);
+      await _notifications.cancelMedicineReminder(updated.id);
     }
     await loadMedicines();
   }
@@ -87,7 +105,7 @@ class MedicineViewModel extends ChangeNotifier {
 
   Future<void> deleteMedicine(String id) async {
     await _medRepo.deleteMedicine(id);
-    await NotificationService.instance.cancelMedicineReminder(id);
+    await _notifications.cancelMedicineReminder(id);
     await loadMedicines();
   }
 }

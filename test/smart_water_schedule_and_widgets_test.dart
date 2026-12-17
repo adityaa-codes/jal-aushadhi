@@ -170,6 +170,80 @@ void main() {
       final catchUpSlots = activeSlots.where((s) => s.isCatchUp).toList();
       expect(catchUpSlots, isNotEmpty, reason: 'Catch-up slots must be activated');
     });
+
+    test('Handles overnight sleepTime without dropping pre-sleep slot', () {
+      const overnight = UserSettings(
+        wakeTime: '07:00',
+        breakfastTime: '08:00',
+        lunchTime: '13:00',
+        dinnerTime: '20:30',
+        sleepTime: '01:00',
+        customTargetWaterMl: 2800,
+      );
+
+      final slots = HydrationScheduleService.instance.generateSchedule(
+        settings: overnight,
+        referenceDate: DateTime(2026, 10, 20, 7, 0),
+      );
+      final drinking = slots.where((s) => !s.isBuffer).toList();
+      final totalMl = drinking.fold<int>(0, (sum, s) => sum + s.recommendedMl);
+      final preSleep = drinking.firstWhere((s) => s.label == 'pre-sleep');
+
+      expect(totalMl, equals(2800));
+      expect(preSleep.scheduledTime, equals('00:00'));
+      expect(preSleep.time.day, equals(21));
+      expect(preSleep.recommendedMl, lessThanOrEqualTo(250));
+    });
+
+    test('Respects pauseBeforeMealMinutes == 0 without substituting 15m', () {
+      const settings = UserSettings(
+        wakeTime: '07:00',
+        breakfastTime: '08:30',
+        lunchTime: '13:00',
+        dinnerTime: '20:00',
+        sleepTime: '23:00',
+        pauseBeforeMealMinutes: 0,
+        pauseAfterMealMinutes: 30,
+        customTargetWaterMl: 2400,
+      );
+
+      final slots = HydrationScheduleService.instance.generateSchedule(
+        settings: settings,
+        referenceDate: DateTime(2026, 10, 20, 7, 0),
+      );
+      final preLunch = slots.firstWhere((s) => s.label == 'pre-lunch');
+      expect(preLunch.scheduledTime, equals('13:00'));
+      expect(preLunch.note, startsWith('pre-meal'));
+    });
+
+    test('Converges exact allocation for non-50-multiple deficits while preserving 250 ml pre-sleep cap', () {
+      const settings = UserSettings(
+        wakeTime: '07:00',
+        breakfastTime: '08:00',
+        lunchTime: '13:00',
+        dinnerTime: '20:00',
+        sleepTime: '23:00',
+        customTargetWaterMl: 2130,
+      );
+      final morningLog = WaterLog(
+        id: 'odd_log',
+        amountMl: 185,
+        timestamp: DateTime(2026, 10, 20, 7, 5),
+        mealContext: 'wake-up',
+      );
+
+      final slots = HydrationScheduleService.instance.generateSchedule(
+        settings: settings,
+        todayLogs: [morningLog],
+        referenceDate: DateTime(2026, 10, 20, 15, 15),
+      );
+      final activeSlots = slots.where((s) => !s.isBuffer && !s.isLogged && !s.isMissed).toList();
+      final activeSum = activeSlots.fold<int>(0, (sum, s) => sum + s.recommendedMl);
+      final preSleep = activeSlots.firstWhere((s) => s.label == 'pre-sleep');
+
+      expect(activeSum, equals(2130 - 185));
+      expect(preSleep.recommendedMl, lessThanOrEqualTo(250));
+    });
   });
 
   group('MedicineRepository - Repeat Snooze Fix', () {

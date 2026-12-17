@@ -5,12 +5,16 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/dose_log.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
+import 'package:jal_aushadhi/domain/models/water_log.dart';
 import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/data/services/backup_service.dart';
 import 'package:jal_aushadhi/data/services/clinical_report_service.dart';
+import 'package:jal_aushadhi/data/services/notification_service.dart';
+import 'package:jal_aushadhi/data/services/widget_sync_service.dart';
 import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
 import 'package:jal_aushadhi/data/repositories/water_repository.dart';
 import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
+import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
 
 void main() {
@@ -47,6 +51,19 @@ void main() {
 
       final primitivePayload = await BackupService.instance.restoreVault('"just a string"');
       expect(primitivePayload.success, isFalse);
+
+      final emptyObjPayload = await BackupService.instance.restoreVault('{}');
+      expect(emptyObjPayload.success, isFalse);
+
+      final unsignedLegacyPayload = await BackupService.instance.restoreVault(
+        json.encode({
+          'medicines': <dynamic>[],
+          'water_logs': <dynamic>[],
+          'dose_logs': <dynamic>[],
+        }),
+      );
+      expect(unsignedLegacyPayload.success, isFalse);
+      expect(unsignedLegacyPayload.message, contains('missing backup envelope schema'));
     });
 
     test('rejects unsupported future schema versions', () async {
@@ -225,31 +242,117 @@ void main() {
       final weekdays = base.copyWith(currentStock: 10, frequency: 'weekdays');
       expect(weekdays.estimatedDaysLeft, equals(14));
 
-      // Custom irregular frequency
+      // Custom irregular frequency (3 days/week -> (8 * 7 / 3).ceil() = 19)
       final custom = base.copyWith(currentStock: 8, frequency: 'mon, wed, fri');
-      expect(custom.estimatedDaysLeft, greaterThan(0));
+      expect(custom.estimatedDaysLeft, equals(19));
+      expect(custom.isScheduledOn(DateTime(2026, 12, 14)), isTrue); // Monday
+      expect(custom.isScheduledOn(DateTime(2026, 12, 15)), isFalse); // Tuesday
+
+      // PRN / as needed has no deterministic daily supply exhaustion
+      final prn = base.copyWith(currentStock: 10, frequency: 'as needed');
+      expect(prn.estimatedDaysLeft, isNull);
+      expect(prn.estimatedSupplyLabel, equals('prn'));
+      expect(prn.isScheduledOn(DateTime(2026, 12, 14)), isFalse);
     });
 
-    test('getWeeklyAdherence calculates true compliance percentages accurately', () async {
-      final repo = MedicineRepository();
-      // Clear dose logs to test zero-log state
-      final db = await LocalDbService.instance.database;
-      await db.delete('dose_logs');
+    test('Medicine, DoseLog, and WaterLog preserve mixed-case fields across SQLite round-trips', () async {
+      final now = DateTime(2026, 12, 17, 10, 30);
+      final med = Medicine(
+        id: 'mixed_med',
+        name: 'Vitamin D3 (Cholecalciferol)',
+        dosage: '1000',
+        unit: 'IU',
+        format: 'Capsule',
+        scheduledTime: '08:00',
+        foodTiming: 'With Breakfast',
+        frequency: 'Daily',
+        createdAt: now,
+      );
+      await LocalDbService.instance.insertMedicine(med);
 
-      // 1. Zero logs -> 100% adherence (no missed doses)
+      final dose = DoseLog(
+        id: 'mixed_dose',
+        medicineId: med.id,
+        medicineName: med.name,
+        dosage: med.dosage,
+        unit: med.unit,
+        action: 'taken',
+        timestamp: now,
+        notes: 'Taken With Warm Water',
+      );
+      await LocalDbService.instance.insertDoseLog(dose);
+
+      final water = WaterLog(
+        id: 'mixed_water',
+        amountMl: 300,
+        timestamp: now,
+        mealContext: 'Post-Run Recovery',
+      );
+      await LocalDbService.instance.insertWaterLog(water);
+
+      final fetchedMed = (await LocalDbService.instance.getMedicines())
+          .firstWhere((m) => m.id == 'mixed_med');
+      expect(fetchedMed.name, equals('Vitamin D3 (Cholecalciferol)'));
+      expect(fetchedMed.unit, equals('IU'));
+      expect(fetchedMed.foodTiming, equals('With Breakfast'));
+
+      final fetchedDose = (await LocalDbService.instance.getDoseLogs(date: now))
+          .firstWhere((d) => d.id == 'mixed_dose');
+      expect(fetchedDose.medicineName, equals('Vitamin D3 (Cholecalciferol)'));
+      expect(fetchedDose.notes, equals('Taken With Warm Water'));
+
+      final fetchedWater = (await LocalDbService.instance.getWaterLogsForDate(now))
+          .firstWhere((w) => w.id == 'mixed_water');
+      expect(fetchedWater.mealContext, equals('Post-Run Recovery'));
+    });
+
+    test('getWeeklyAdherence counts unlogged scheduled doses and returns null when empty', () async {
+      final repo = MedicineRepository();
+      final db = await LocalDbService.instance.database;
+
+      // 1a. Empty vault -> no scheduled or logged doses -> null score (rendered as '--')
+      await db.delete('dose_logs');
+      await db.delete('medicines');
       var adherence = await repo.getWeeklyAdherence();
-      expect(adherence['score'], equals(100));
+      expect(adherence['score'], isNull);
       expect(adherence['taken'], equals(0));
       expect(adherence['skipped'], equals(0));
 
-      // 2. 3 taken, 1 skipped -> 75% adherence
-      final med = (await repo.getMedicines()).first;
-      for (int i = 0; i < 3; i++) {
-        await repo.takeDose(med);
-      }
-      await repo.skipDose(med, reason: 'fasting');
-
+      // 1b. Scheduled daily medicine created 6 days ago with 0 logs -> missed slots counted as 0%
+      final oldDaily = Medicine(
+        id: 'adh_old_daily',
+        name: 'Metformin',
+        dosage: '500',
+        scheduledTime: '08:00',
+        frequency: 'daily',
+        createdAt: DateTime.now().subtract(const Duration(days: 6)),
+      );
+      await LocalDbService.instance.insertMedicine(oldDaily);
       adherence = await repo.getWeeklyAdherence();
+      expect(adherence['missed'], greaterThanOrEqualTo(6));
+      expect(adherence['score'], equals(0));
+
+      // 2. Single newly created med today: 3 taken, 1 skipped -> 75% adherence
+      await db.delete('medicines');
+      await db.delete('dose_logs');
+      final now = DateTime.now();
+      final medToday = Medicine(
+        id: 'adh_today',
+        name: 'Atorvastatin',
+        dosage: '20',
+        scheduledTime: '23:59',
+        frequency: 'daily',
+        currentStock: 10,
+        createdAt: now,
+      );
+      await LocalDbService.instance.insertMedicine(medToday);
+
+      for (int i = 0; i < 3; i++) {
+        await repo.takeDose(medToday);
+      }
+      await repo.skipDose(medToday, reason: 'fasting');
+
+      adherence = await repo.getWeeklyAdherence(referenceTime: DateTime(now.year, now.month, now.day, 12, 0));
       expect(adherence['taken'], equals(3));
       expect(adherence['skipped'], equals(1));
       expect(adherence['score'], equals(75));
@@ -257,12 +360,113 @@ void main() {
       // 3. 0 taken, 5 skipped -> 0% adherence
       await db.delete('dose_logs');
       for (int i = 0; i < 5; i++) {
-        await repo.skipDose(med, reason: 'nausea');
+        await repo.skipDose(medToday, reason: 'nausea');
       }
-      adherence = await repo.getWeeklyAdherence();
+      adherence = await repo.getWeeklyAdherence(referenceTime: DateTime(now.year, now.month, now.day, 12, 0));
       expect(adherence['taken'], equals(0));
       expect(adherence['skipped'], equals(5));
       expect(adherence['score'], equals(0));
+    });
+
+    test('atomic dose transactions use live DB stock and deleteDoseLog clears snoozes', () async {
+      final db = await LocalDbService.instance.database;
+      await db.delete('medicines');
+      await db.delete('dose_logs');
+
+      final repo = MedicineRepository();
+      final staleMed = Medicine(
+        id: 'atomic_med',
+        name: 'Lisinopril',
+        dosage: '10',
+        scheduledTime: '08:00',
+        currentStock: 10,
+        createdAt: DateTime.now(),
+      );
+      await repo.addMedicine(staleMed);
+
+      // Snooze then delete explicitly (undo)
+      await repo.toggleDose(staleMed, 'snooze', snoozeMinutes: 15);
+      var todayLogs = await repo.getTodayDoseLogs();
+      expect(todayLogs.length, equals(1));
+      expect(todayLogs.first.action, equals('snooze'));
+
+      await repo.deleteDoseLog(
+        todayLogs.first.id,
+        medicineId: staleMed.id,
+        action: 'snooze',
+      );
+      todayLogs = await repo.getTodayDoseLogs();
+      expect(todayLogs, isEmpty);
+
+      // Repeated takeDose with staleMed object must decrement DB live stock cumulatively (10 -> 9 -> 8)
+      await repo.takeDose(staleMed);
+      await repo.takeDose(staleMed);
+      final liveMed = (await repo.getMedicines()).firstWhere((m) => m.id == 'atomic_med');
+      expect(liveMed.currentStock, equals(8));
+    });
+
+    test('DashboardViewModel filters scheduled meds and keeps side-effect parity with Water/Medicine ViewModels', () async {
+      final db = await LocalDbService.instance.database;
+      await db.delete('medicines');
+      await db.delete('dose_logs');
+      await db.delete('water_logs');
+
+      final trackingNotifications = _SpyNotificationService();
+      final trackingWidgets = _SpyWidgetSyncService();
+      final medRepo = MedicineRepository(
+        notificationService: trackingNotifications,
+        widgetSyncService: trackingWidgets,
+      );
+      final dashVm = DashboardViewModel(
+        medRepo: medRepo,
+        notificationService: trackingNotifications,
+        widgetSyncService: trackingWidgets,
+      );
+
+      final activeDaily = Medicine(
+        id: 'd1',
+        name: 'Daily Med',
+        dosage: '10',
+        scheduledTime: '08:00',
+        frequency: 'daily',
+        isActive: true,
+        createdAt: DateTime.now(),
+      );
+      final pausedMed = Medicine(
+        id: 'd2',
+        name: 'Paused Med',
+        dosage: '10',
+        scheduledTime: '09:00',
+        frequency: 'daily',
+        isActive: false,
+        createdAt: DateTime.now(),
+      );
+      final prnMed = Medicine(
+        id: 'd3',
+        name: 'PRN Med',
+        dosage: '500',
+        scheduledTime: '12:00',
+        frequency: 'as needed',
+        isActive: true,
+        createdAt: DateTime.now(),
+      );
+
+      await dashVm.addMedicine(activeDaily);
+      await medRepo.addMedicine(pausedMed);
+      await medRepo.addMedicine(prnMed);
+      await dashVm.loadDashboard();
+
+      expect(dashVm.allMeds.length, equals(3));
+      expect(dashVm.upcomingMeds.map((m) => m.id), equals(['d1']));
+      expect(trackingNotifications.scheduledMedicineIds, contains('d1'));
+
+      final waterLog = await dashVm.quickAddWater(300);
+      expect(trackingNotifications.waterScheduleCalls, greaterThanOrEqualTo(1));
+      expect(trackingWidgets.syncCalls, greaterThanOrEqualTo(1));
+
+      await dashVm.deleteWaterLog(waterLog.id);
+      expect(trackingNotifications.waterScheduleCalls, greaterThanOrEqualTo(2));
+      dashVm.dispose();
     });
   });
 
@@ -416,6 +620,52 @@ void main() {
       );
       final hundredBytes = await hundredPdf.save();
       expect(String.fromCharCodes(hundredBytes.take(4)), equals('%PDF'));
+
+      // Missing adherence score must format as '--' instead of a fabricated score
+      expect(ClinicalReportService.formatAdherenceScore({}), equals('--'));
+      expect(ClinicalReportService.formatAdherenceScore({'score': 88}), equals('88%'));
+
+      // Active vs paused split and newest-first log sorting
+      final pausedMed = Medicine(
+        id: 'paused_med',
+        name: 'paused drug',
+        dosage: '10',
+        unit: 'mg',
+        scheduledTime: '08:00',
+        isActive: false,
+        createdAt: DateTime.now(),
+      );
+      final prepared = ClinicalReportService.prepareReportData(
+        medicines: [longNameMed, pausedMed],
+        doseLogs: [sampleLogs[1], sampleLogs[0]],
+      );
+      expect(prepared.activeMedicines.map((m) => m.id), equals([longNameMed.id]));
+      expect(prepared.pausedMedicines.map((m) => m.id), equals(['paused_med']));
+      expect(prepared.sortedLogs.first.id, equals('dl_1'));
     });
   });
+}
+
+class _SpyNotificationService extends NotificationService {
+  final List<String> scheduledMedicineIds = [];
+  int waterScheduleCalls = 0;
+
+  @override
+  Future<void> scheduleMedicineReminder(Medicine med, {bool? soundEnabled}) async {
+    scheduledMedicineIds.add(med.id);
+  }
+
+  @override
+  Future<void> scheduleAllWaterCadence(UserSettings settings, [List<WaterLog>? todayLogs]) async {
+    waterScheduleCalls++;
+  }
+}
+
+class _SpyWidgetSyncService extends WidgetSyncService {
+  int syncCalls = 0;
+
+  @override
+  Future<void> syncWidgets() async {
+    syncCalls++;
+  }
 }

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
+/// Monochrome linear progress bar respecting reduced motion and WCAG border contrast.
 class MonochromeFillBar extends StatelessWidget {
-  final double progress; // 0.0 to 1.0
+  final double progress;
   final Color? fillColor;
   final double height;
   final Color? trackColor;
+  final String? semanticLabel;
 
   const MonochromeFillBar({
     super.key,
@@ -13,31 +15,34 @@ class MonochromeFillBar extends StatelessWidget {
     this.fillColor,
     this.height = 10,
     this.trackColor,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final clamped = progress.clamp(0.0, 1.0);
-    final activeFill = fillColor ?? AppColors.slateBlue;
+    final activeFill = fillColor ?? colors.slateBlue;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
-    return Container(
+    Widget bar = Container(
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        color: trackColor ?? AppColors.surfaceElevated,
+        color: trackColor ?? colors.surfaceElevated,
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: colors.border, width: 1),
       ),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: clamped),
-        duration: const Duration(milliseconds: 350),
+        duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
         builder: (context, animatedVal, _) {
           return FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: animatedVal.clamp(0.0, 1.0),
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
+              duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 250),
               curve: Curves.easeOutCubic,
               decoration: BoxDecoration(
                 color: activeFill,
@@ -48,5 +53,14 @@ class MonochromeFillBar extends StatelessWidget {
         },
       ),
     );
+
+    if (semanticLabel != null) {
+      bar = Semantics(
+        label: semanticLabel,
+        value: '${(clamped * 100).round()}%',
+        child: bar,
+      );
+    }
+    return bar;
   }
 }

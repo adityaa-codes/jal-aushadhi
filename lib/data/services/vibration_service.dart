@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:vibration/vibration.dart';
 
+import '../../core/platform/runtime_platform.dart';
+
 class VibrationService {
-  static final VibrationService instance = VibrationService._();
-  VibrationService._();
+  static VibrationService instance = VibrationService();
+  VibrationService();
 
   bool _hasVibrator = true;
   bool _initialized = false;
@@ -11,11 +15,20 @@ class VibrationService {
 
   void setEnabled(bool value) => isEnabled = value;
 
+  void _logNonTestError(String action, Object error) {
+    if (kDebugMode && !RuntimePlatform.isTestEnvironment) {
+      debugPrint('VibrationService [$action]: $error');
+    }
+  }
+
   Future<void> init() async {
     if (_initialized) return;
     try {
       _hasVibrator = await Vibration.hasVibrator();
-    } catch (_) {
+    } on MissingPluginException {
+      _hasVibrator = false;
+    } catch (e) {
+      _logNonTestError('init', e);
       _hasVibrator = false;
     }
     _initialized = true;
@@ -26,7 +39,11 @@ class VibrationService {
     if (!isEnabled) return;
     try {
       await HapticFeedback.lightImpact();
-    } catch (_) {}
+    } on MissingPluginException {
+      // Expected on desktop/test environments without haptic platform channels.
+    } catch (e) {
+      _logNonTestError('tap', e);
+    }
   }
 
   /// Selection / toggle click (subtle tick for chips, segmented controls, steppers)
@@ -37,7 +54,11 @@ class VibrationService {
     } catch (_) {
       try {
         await HapticFeedback.lightImpact();
-      } catch (_) {}
+      } on MissingPluginException {
+        // Expected on desktop/test environments without haptic platform channels.
+      } catch (e) {
+        _logNonTestError('selection', e);
+      }
     }
   }
 
@@ -46,7 +67,11 @@ class VibrationService {
     if (!isEnabled) return;
     try {
       await HapticFeedback.mediumImpact();
-    } catch (_) {}
+    } on MissingPluginException {
+      // Expected on desktop/test environments without haptic platform channels.
+    } catch (e) {
+      _logNonTestError('success', e);
+    }
   }
 
   /// Urgent reminder alert vibration (e.g. dose scheduled time or alarm test)
@@ -58,10 +83,11 @@ class VibrationService {
         // Pattern: wait 0, vibrate 300, wait 150, vibrate 300, wait 150, vibrate 500
         await Vibration.vibrate(pattern: [0, 300, 150, 300, 150, 500]);
       } else {
-        HapticFeedback.heavyImpact();
+        unawaited(HapticFeedback.heavyImpact());
       }
-    } catch (_) {
-      HapticFeedback.heavyImpact();
+    } catch (e) {
+      _logNonTestError('alert', e);
+      unawaited(HapticFeedback.heavyImpact());
     }
   }
 }

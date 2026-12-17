@@ -1,4 +1,7 @@
 class UserSettings {
+  static const int minDailyTargetMl = 500;
+  static const int maxDailyTargetMl = 6000;
+
   final int id;
   final double bodyWeightKg;
   final int calorieTarget;
@@ -43,9 +46,10 @@ class UserSettings {
   int get computedDailyTargetMl {
     final baseFromWeight = (bodyWeightKg * 35);
     final metabolicFromCalories = ((calorieTarget / 100) * 15);
+    final normalizedLevel = activityLevel.trim().toLowerCase();
     int activityBonus = 0;
-    if (activityLevel == 'moderate') activityBonus = 200;
-    if (activityLevel == 'intense') activityBonus = 450;
+    if (normalizedLevel == 'moderate') activityBonus = 200;
+    if (normalizedLevel == 'intense') activityBonus = 450;
     
     final total = baseFromWeight + metabolicFromCalories + activityBonus;
     // round to nearest 50ml
@@ -111,7 +115,7 @@ class UserSettings {
       'dinnerTime': dinnerTime,
       'pauseBeforeMealMinutes': pauseBeforeMealMinutes,
       'pauseAfterMealMinutes': pauseAfterMealMinutes,
-      if (customTargetWaterMl != null) 'customTargetWaterMl': customTargetWaterMl,
+      'customTargetWaterMl': customTargetWaterMl,
       'soundEnabled': soundEnabled ? 1 : 0,
       'hapticsEnabled': hapticsEnabled ? 1 : 0,
       'themeMode': themeMode,

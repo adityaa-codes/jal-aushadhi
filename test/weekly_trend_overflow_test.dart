@@ -15,6 +15,10 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
+  tearDown(() async {
+    await LocalDbService.instance.closeDatabase();
+  });
+
   group('7-Day Trend Chart Overflow & Resilience Tests', () {
     testWidgets('renders 7-day trend without any overflow across extreme data and font scales',
         (WidgetTester tester) async {
@@ -90,8 +94,11 @@ void main() {
 
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
-
-      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await LocalDbService.instance.closeDatabase();
+      });
     });
   });
 }

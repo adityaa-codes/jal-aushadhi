@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/main.dart';
@@ -18,7 +19,7 @@ void main() {
     await tester.runAsync(() async {
       await LocalDbService.instance.database;
       await LocalDbService.instance.getMedicines();
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
 
     await tester.pumpWidget(const JalAushadhiApp());
@@ -39,7 +40,7 @@ void main() {
     // 1b. Test White Mode theme toggle
     await tester.tap(find.text('white'));
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();
     expect(find.text('dark'), findsOneWidget); // Header now shows button to switch back to dark
@@ -51,14 +52,14 @@ void main() {
     // Tap snooze on the first dose
     await tester.tap(find.text('snooze').first);
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pump(const Duration(milliseconds: 300));
 
     // 2. Tap 'meds' tab
     await tester.tap(find.text('meds').first);
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -67,7 +68,7 @@ void main() {
     // 3. Tap 'water' tab
     await tester.tap(find.text('water').first);
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -76,14 +77,19 @@ void main() {
     // 4. Tap 'settings' tab
     await tester.tap(find.text('settings'));
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('appearance'), findsOneWidget);
     expect(find.text('body metrics'), findsOneWidget);
 
-    // Drain sqflite idle timers
-    await tester.pump(const Duration(seconds: 11));
+    // Flush multi-step FakeAsync + FFI SQLite tasks cleanly before closing the DB.
+    for (int i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => LocalDbService.instance.closeDatabase());
   });
 }

@@ -7,12 +7,17 @@ import 'medicine_repository.dart';
 class SettingsRepository {
   final LocalDbService _dbService;
   final MedicineRepository _medicineRepo;
+  final BackupService? _backupService;
 
   SettingsRepository({
     LocalDbService? dbService,
     MedicineRepository? medicineRepo,
+    BackupService? backupService,
   })  : _dbService = dbService ?? LocalDbService.instance,
-        _medicineRepo = medicineRepo ?? MedicineRepository(dbService: dbService ?? LocalDbService.instance);
+        _medicineRepo = medicineRepo ?? MedicineRepository(dbService: dbService ?? LocalDbService.instance),
+        _backupService = backupService;
+
+  BackupService get _backup => _backupService ?? BackupService.instance;
 
   Future<UserSettings> getSettings() => _dbService.getUserSettings();
 
@@ -39,15 +44,15 @@ class SettingsRepository {
     }
   }
 
-  Future<String> exportBackup() => BackupService.instance.exportVault();
+  Future<String> exportBackup() => _backup.exportVault();
 
-  Future<VaultExportDetails> exportBackupWithDetails() => BackupService.instance.exportVaultWithDetails();
+  Future<VaultExportDetails> exportBackupWithDetails() => _backup.exportVaultWithDetails();
 
   Future<BackupResult> restoreBackup(
     String jsonStr, {
     void Function(String step, double progress)? onProgress,
   }) =>
-      BackupService.instance.restoreVault(jsonStr, onProgress: onProgress);
+      _backup.restoreVault(jsonStr, onProgress: onProgress);
 
   Future<void> clearAll() => _dbService.clearAllData();
 
