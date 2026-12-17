@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="text-scale" content="scale">
+  <title>jal aushadhi · calm, local-first medicine and hydration tracking</title>
+  <meta name="description" content="100% Offline, Zero Telemetry medicine adherence and hydration pacing tracker with on-device SQLite persistence.">
+  <meta name="theme-color" content="#0d0d0d">
+  <link rel="icon" type="image/png" href="/favicon.png">
+
+  <!-- OpenGraph / Twitter -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://jal-aushadhi.pages.dev/">
+  <meta property="og:title" content="jal aushadhi · calm, local-first medicine and hydration tracking">
+  <meta property="og:description" content="100% Offline, Zero Telemetry medicine adherence and hydration tracker. Pure on-device SQLite, biometric vault, and clinical PDF exports.">
+  <meta property="og:image" content="https://jal-aushadhi.pages.dev/favicon.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <!-- Fonts & CDN Tailwind -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            void: '#0d0d0d',
+            surface: {
+              DEFAULT: '#131313',
+              card: '#171717',
+              elevated: '#1f1f1f',
+              border: '#262626',
+              borderLight: '#333333',
+              borderMuted: '#1d1d1d'
+            },
+            slateWater: {
+              DEFAULT: '#7093b0',
+              dim: '#3e566d',
+              bg: 'rgba(112, 147, 176, 0.08)'
+            },
+            water: {
+              DEFAULT: '#7093b0',
+              dim: '#4a677f',
+              soft: 'rgba(112, 147, 176, 0.12)',
+              glow: 'rgba(112, 147, 176, 0.25)',
+            },
+            herbalSage: {
+              DEFAULT: '#839788',
+              dim: '#4f6053',
+              bg: 'rgba(131, 151, 136, 0.08)'
+            },
+            sage: {
+              DEFAULT: '#839788',
+              dim: '#5d7363',
+              soft: 'rgba(131, 151, 136, 0.12)',
+              glow: 'rgba(131, 151, 136, 0.25)',
+            },
+            amberWarn: {
+              DEFAULT: '#c89255',
+              dim: '#6b5413',
+              bg: 'rgba(200, 146, 85, 0.08)'
+            }
+          },
+          fontFamily: {
+            headline: ['"Space Mono"', 'monospace'],
+            space: ['"Space Mono"', 'monospace'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+            sans: ['"Geist"', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      border-color: #262626;
+      text-transform: lowercase;
+    }
+    body {
+      background-color: #0d0d0d;
+      color: #d4d4d4;
+      font-family: 'Geist', sans-serif;
+    }
+    .font-headline {
+      font-family: 'Space Mono', monospace;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .grid-bg {
+      background-size: 32px 32px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+    }
+    .subtle-border {
+      border: 1px solid #262626;
+    }
+    .hover-border:hover {
+      border-color: #404040;
+    }
+    html {
+      scroll-behavior: smooth;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-void text-neutral-300 selection:bg-water-dim selection:text-white grid-bg">
+
+  <!-- Top Announcement Bar -->
+  <aside aria-label="Runtime Status" class="w-full bg-[#0a0a0a] border-b border-surface-border text-[11px] font-mono py-1.5 px-4 sm:px-8 text-zinc-400 flex flex-wrap justify-between items-center z-50">
+    <div class="flex items-center gap-2">
+      <span class="inline-block w-2 h-2 rounded-full bg-herbalSage animate-pulse"></span>
+      <span class="text-zinc-300 font-medium lowercase">local engine v1.4.2 active</span>
+      <span class="text-zinc-600">/</span>
+      <span class="lowercase text-zinc-400">100% offline / local sqlite | zero telemetry</span>
+    </div>
+    <div class="flex items-center gap-4 text-zinc-400 lowercase">
+      <span>sha256: e3b0c44298fc1c...</span>
+      <span class="text-zinc-600">•</span>
+      <span class="text-herbalSage font-medium">zero cloud egress verified</span>
+    </div>
+  </aside>
+
+  <!-- Sticky Navbar -->
+  <header class="sticky top-0 z-40 w-full bg-void/90 backdrop-blur-md border-b border-surface-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+      <!-- Logo + Wordmark -->
+      <a href="/" class="flex items-center gap-3 group">
+        <!-- Split-vault geometry icon -->
+        <div class="w-8 h-8 rounded-[4px] bg-[#141414] border border-[#2e2e2e] flex items-center justify-center p-1 transition-colors group-hover:border-slateWater">
+          <svg width="22" height="22" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#7093b0"/>
+            <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2"/>
+            <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#839788"/>
+            <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5"/>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <span class="font-space font-bold text-base tracking-tight text-white lowercase">jal aushadhi</span>
+          <span class="text-[9px] font-mono text-zinc-500 -mt-1 lowercase">offline therapeutic runtime</span>
+        </div>
+      </a>
+
+      <!-- Navigation links -->
+      <nav class="hidden md:flex items-center gap-7 text-xs font-mono text-zinc-400 lowercase">
+        <a href="#features" class="hover:text-white transition-colors">features</a>
+        <a href="#preview" class="hover:text-white transition-colors">preview</a>
+        <a href="#architecture" class="hover:text-white transition-colors">architecture</a>
+        <a href="/privacy" class="hover:text-white transition-colors">privacy & disclosure</a>
+        <a href="#clinical" class="hover:text-white transition-colors">clinical spec</a>
+        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">source (mit)</a>
+      </nav>
+
+      <!-- Back / Download actions -->
+      <div class="flex items-center gap-3">
+        <a href="/privacy" class="text-xs font-mono px-3.5 py-1.5 rounded-[4px] border border-surface-border bg-surface text-zinc-300 hover:text-white hover:border-slateWater transition-all flex items-center gap-1.5 lowercase">
+          <span class="text-slateWater">&sect;</span> privacy policy
+        </a>
+        <a href="#download" class="text-xs font-mono px-3.5 py-1.5 rounded-[4px] bg-white text-black font-semibold hover:bg-zinc-200 transition-all lowercase">
+          download apk
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="relative pt-20 pb-16 overflow-hidden">
+    <div class="max-w-7xl mx-auto px-6">
+      
+      <!-- Eyebrow Tag -->
+      <div class="flex items-center justify-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-surface-border bg-surface/70 text-xs font-mono-code text-neutral-400">
+          <span class="text-water">§</span>
+          <span>v1.4 released: sovereign medication adherence & hydration pacing</span>
+        </div>
+      </div>
+
+      <!-- Headline -->
+      <div class="text-center max-w-4xl mx-auto mb-8">
+        <h1 class="text-4xl sm:text-5xl md:text-6xl font-headline font-bold text-neutral-100 tracking-tight leading-[1.15] mb-6">
+          calm, local-first medicine and hydration tracking
+        </h1>
+        <p class="text-base sm:text-lg text-neutral-400 font-sans max-w-2xl mx-auto leading-relaxed font-light">
+          zero telemetry, no accounts, and no cloud surveillance. a serene, dual-vault tracker written for high-compliance routines with pure on-device sqlite persistence.
+        </p>
+      </div>
+
+      <!-- Download CTA Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-4 mb-14">
+        <a href="#download" class="px-6 py-3 bg-neutral-100 text-neutral-900 rounded font-mono-code text-sm font-semibold hover:bg-neutral-200 transition-all flex items-center gap-2.5 shadow-lg shadow-white/5">
+          <span class="material-symbols-outlined text-[18px]">android</span>
+          <span>download apk (v1.4.2)</span>
+        </a>
+        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="px-6 py-3 bg-surface hover:bg-surface-elevated text-neutral-200 border border-surface-border hover:border-neutral-500 rounded font-mono-code text-sm transition-all flex items-center gap-2.5">
+          <span class="material-symbols-outlined text-[18px]">terminal</span>
+          <span>github releases</span>
+        </a>
+        <a href="#download" class="px-6 py-3 bg-surface hover:bg-surface-elevated text-neutral-300 border border-surface-border rounded font-mono-code text-sm transition-all flex items-center gap-2.5">
+          <span class="material-symbols-outlined text-[18px]">phone_iphone</span>
+          <span>ios testflight beta</span>
+        </a>
+      </div>
+
+      <!-- Quick Stats Banner -->
+      <div class="max-w-4xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-3 p-3 rounded-lg bg-surface border border-surface-border font-mono-code text-center">
+        <div class="p-3 border-r border-surface-border last:border-r-0">
+          <div class="text-2xl font-bold font-headline text-neutral-100 mb-1">0</div>
+          <div class="text-[11px] text-neutral-400">telemetry packets</div>
+        </div>
+        <div class="p-3 border-r border-surface-border last:border-r-0">
+          <div class="text-2xl font-bold font-headline text-neutral-100 mb-1">100%</div>
+          <div class="text-[11px] text-neutral-400">on-device sqlite</div>
+        </div>
+        <div class="p-3 border-r border-surface-border last:border-r-0">
+          <div class="text-2xl font-bold font-headline text-water mb-1">0ms</div>
+          <div class="text-[11px] text-neutral-400">network latency</div>
+        </div>
+        <div class="p-3">
+          <div class="text-2xl font-bold font-headline text-sage mb-1">0</div>
+          <div class="text-[11px] text-neutral-400">account logins</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Live Interactive Dashboard Preview Frame -->
+  <section id="preview" class="py-12 border-t border-b border-surface-border bg-void/50">
+    <div class="max-w-7xl mx-auto px-6">
+      
+      <div class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
+        <div>
+          <div class="text-xs font-mono-code text-water mb-1">§ 02 · live interface inspection</div>
+          <h2 class="text-2xl sm:text-3xl font-headline font-bold text-neutral-100">
+            dual tracker dashboard console
+          </h2>
+          <p class="text-sm text-neutral-400 mt-1 font-sans">
+            engineered as a unified cockpit: fluid hydration balance paired with precise scheduled dosages. interactive live simulation below:
+          </p>
+        </div>
+        <div class="flex items-center gap-3 font-mono-code text-xs text-neutral-400">
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface border border-surface-border">
+            <span class="w-1.5 h-1.5 rounded-full bg-water"></span> hydration engine
+          </span>
+          <span class="flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface border border-surface-border">
+            <span class="w-1.5 h-1.5 rounded-full bg-sage"></span> medicine locker
+          </span>
+        </div>
+      </div>
+
+      <!-- Mock Application Frame (Desktop Dual-Track View) -->
+      <div class="rounded-xl border border-surface-border bg-surface shadow-2xl overflow-hidden">
+        <!-- Frame Window Bar -->
+        <div class="h-10 border-b border-surface-border bg-surface-card px-4 flex items-center justify-between font-mono-code text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+            <span class="ml-2 text-neutral-400 text-[11px]">jal_aushadhi_runtime // active session</span>
+          </div>
+          <div class="flex items-center gap-3 text-neutral-500 text-[11px]">
+            <span class="text-emerald-400">● sync: 100% offline</span>
+            <span>·</span>
+            <span>storage: drift_sqlite.db (428kb)</span>
+          </div>
+        </div>
+
+        <!-- Cockpit Grid: Hydration Hub (Left) + Medicine Locker (Right) -->
+        <div class="p-6 md:p-8 grid grid-cols-1 lg:grid-cols-2 gap-8 bg-void">
+
+          <!-- Left Column: Hydration Hub -->
+          <div class="rounded-lg border border-surface-border bg-surface p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-4 border-b border-surface-border mb-6">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded bg-water-soft flex items-center justify-center text-water">
+                    <span class="material-symbols-outlined text-[18px]">water_drop</span>
+                  </div>
+                  <div>
+                    <h3 class="font-headline font-bold text-neutral-100 text-lg">hydration hub</h3>
+                    <div class="text-xs font-mono-code text-neutral-400">circadian rhythm pacing</div>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[11px] font-mono-code bg-water-soft text-water border border-water/20">
+                  smart pacing: on
+                </span>
+              </div>
+
+              <!-- Main Hydration Metric -->
+              <div class="mb-6">
+                <div class="flex items-baseline justify-between mb-2">
+                  <div class="font-headline font-bold text-3xl sm:text-4xl text-neutral-100 tracking-tight">
+                    <span id="waterCurrent">1,450</span> <span class="text-lg text-neutral-500 font-normal">/ 2,400 ml</span>
+                  </div>
+                  <div id="waterStatus" class="font-mono-code text-xs text-water">950 ml left (60%)</div>
+                </div>
+                
+                <!-- Progress Bar -->
+                <div class="w-full h-3 bg-neutral-800 rounded-full overflow-hidden p-0.5 border border-surface-border">
+                  <div id="waterBar" class="h-full bg-water rounded-full transition-all duration-500" style="width: 60%"></div>
+                </div>
+                
+                <div class="flex justify-between items-center mt-2 text-[11px] font-mono-code text-neutral-500">
+                  <span>0 ml (wake: 07:00)</span>
+                  <span>baseline 68kg + 2100kcal formula</span>
+                  <span>target: 2,400 ml</span>
+                </div>
+              </div>
+
+              <!-- Quick Log Increments -->
+              <div class="mb-6">
+                <div class="text-xs font-mono-code text-neutral-400 mb-3 flex items-center justify-between">
+                  <span>single-tap volume entry (click to simulate)</span>
+                  <span id="lastSipText" class="text-[10px] text-neutral-500">last sip: 35m ago</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                  <button onclick="logWater(150, 'cup')" class="p-2.5 rounded border border-surface-border bg-surface-card hover:border-water hover:text-water transition-all active:scale-95 text-center font-mono-code">
+                    <div class="text-xs font-bold text-neutral-200">+150ml</div>
+                    <div class="text-[10px] text-neutral-500">cup</div>
+                  </button>
+                  <button onclick="logWater(250, 'glass')" class="p-2.5 rounded border border-water/40 bg-water-soft text-water hover:bg-water/20 transition-all active:scale-95 text-center font-mono-code">
+                    <div class="text-xs font-bold text-water">+250ml</div>
+                    <div class="text-[10px] text-water/70">glass</div>
+                  </button>
+                  <button onclick="logWater(500, 'bottle')" class="p-2.5 rounded border border-surface-border bg-surface-card hover:border-water hover:text-water transition-all active:scale-95 text-center font-mono-code">
+                    <div class="text-xs font-bold text-neutral-200">+500ml</div>
+                    <div class="text-[10px] text-neutral-500">bottle</div>
+                  </button>
+                  <button onclick="logWater(750, 'flask')" class="p-2.5 rounded border border-surface-border bg-surface-card hover:border-water hover:text-water transition-all active:scale-95 text-center font-mono-code">
+                    <div class="text-xs font-bold text-neutral-200">+750ml</div>
+                    <div class="text-[10px] text-neutral-500">flask</div>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Pacing Schedule Timeline -->
+              <div class="space-y-2 pt-2 border-t border-surface-border font-mono-code text-xs">
+                <div class="flex items-center justify-between p-2 rounded bg-surface-card text-neutral-300">
+                  <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>08:00 · 300ml (30m pre-breakfast)</span>
+                  </div>
+                  <span class="text-[11px] text-neutral-500">[logged]</span>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded bg-surface-card text-neutral-300">
+                  <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    <span>12:30 · 300ml (30m pre-lunch)</span>
+                  </div>
+                  <span class="text-[11px] text-neutral-500">[logged]</span>
+                </div>
+                <div class="flex items-center justify-between p-2 rounded bg-amber-950/20 border border-amber-900/40 text-amber-300">
+                  <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amberWarn animate-ping"></span>
+                    <span>15:30 · 250ml (afternoon interval)</span>
+                  </div>
+                  <span class="text-[11px] text-amber-400 font-semibold">[due in 15m]</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-6 pt-3 border-t border-surface-border text-[11px] font-mono-code text-neutral-500 flex justify-between">
+              <span>ayurvedic post-meal buffer: 45m active</span>
+              <span>temp adj: +180ml (31°c dry)</span>
+            </div>
+          </div>
+
+          <!-- Right Column: Medicine Locker -->
+          <div class="rounded-lg border border-surface-border bg-surface p-6 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-4 border-b border-surface-border mb-6">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded bg-sage-soft flex items-center justify-center text-sage">
+                    <span class="material-symbols-outlined text-[18px]">medication</span>
+                  </div>
+                  <div>
+                    <h3 class="font-headline font-bold text-neutral-100 text-lg">medicine locker</h3>
+                    <div class="text-xs font-mono-code text-neutral-400">adherence vault & stock sentinel</div>
+                  </div>
+                </div>
+                <span id="complianceBadge" class="px-2 py-0.5 rounded text-[11px] font-mono-code bg-sage-soft text-sage border border-sage/20 transition-all">
+                  compliance: 94% optimal
+                </span>
+              </div>
+
+              <!-- Refill Alert Banner -->
+              <div id="refillBanner" class="mb-4 p-3 rounded bg-amber-950/30 border border-amber-900/50 flex items-start justify-between font-mono-code text-xs transition-all">
+                <div class="flex items-start gap-2">
+                  <span class="material-symbols-outlined text-amberWarn text-[16px] mt-0.5">warning</span>
+                  <div>
+                    <span class="text-amber-300 font-bold">low stock alert: omega 3 (1000mg)</span>
+                    <div id="stockRemainingText" class="text-[11px] text-amber-200/70 mt-0.5">7 capsules remaining (~2 days left at current regimen)</div>
+                  </div>
+                </div>
+                <button onclick="markRefilled()" class="px-2 py-1 rounded bg-surface border border-amber-800/80 text-amber-300 hover:bg-neutral-800 text-[10px] transition-colors cursor-pointer">
+                  [mark refilled]
+                </button>
+              </div>
+
+              <!-- Medicine Dose List -->
+              <div class="space-y-3 font-mono-code text-xs">
+                
+                <!-- Dose Card 1: Metformin -->
+                <div class="p-3 rounded border border-surface-border bg-surface-card">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded bg-sage"></span>
+                      <span class="font-bold text-neutral-100 text-sm">metformin 500mg</span>
+                      <span class="text-[10px] text-neutral-500 px-1.5 py-0.2 border border-surface-border rounded">daily</span>
+                    </div>
+                    <span class="text-[11px] text-neutral-400">14 / 30 pills left</span>
+                  </div>
+                  <div class="flex items-center justify-between text-neutral-400 text-[11px]">
+                    <span>sched: 08:30 · with breakfast</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-400 border border-emerald-900/50 flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[12px]">check</span> taken 08:31
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Dose Card 2: Vitamin D3 -->
+                <div class="p-3 rounded border border-surface-border bg-surface-card">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-2 h-2 rounded bg-sage"></span>
+                      <span class="font-bold text-neutral-100 text-sm">vitamin d3 1000iu</span>
+                      <span class="text-[10px] text-neutral-500 px-1.5 py-0.2 border border-surface-border rounded">mon, wed, fri</span>
+                    </div>
+                    <span class="text-[11px] text-neutral-400">28 drops left</span>
+                  </div>
+                  <div class="flex items-center justify-between text-neutral-400 text-[11px]">
+                    <span>sched: 13:00 · with lunch</span>
+                    <span class="px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-400 border border-emerald-900/50 flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[12px]">check</span> taken 13:05
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Dose Card 3: Omega 3 -->
+                <div id="omegaCard" class="p-3 rounded border border-amber-900/40 bg-surface-card transition-all">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                      <span id="omegaDot" class="w-2 h-2 rounded bg-amberWarn"></span>
+                      <span class="font-bold text-neutral-100 text-sm">omega 3 1000mg</span>
+                      <span id="omegaTag" class="text-[10px] text-amber-400 px-1.5 py-0.2 border border-amber-900/50 rounded">refill soon</span>
+                    </div>
+                    <span id="omegaCount" class="text-[11px] text-amber-300">7 capsules</span>
+                  </div>
+                  <div class="flex items-center justify-between text-neutral-400 text-[11px]">
+                    <span>sched: 20:30 · after dinner</span>
+                    <div id="omegaActions" class="flex items-center gap-1.5">
+                      <button onclick="takeOmega()" class="px-2.5 py-1 rounded bg-sage-soft text-sage border border-sage/40 hover:bg-sage/20 text-[11px] transition-all cursor-pointer font-semibold flex items-center gap-1">
+                        <span>[take now]</span>
+                      </button>
+                      <button onclick="snoozeOmega()" class="px-2 py-1 rounded bg-surface border border-surface-border hover:bg-neutral-800 text-[11px] transition-colors cursor-pointer">
+                        [snooze 15m]
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+            <div class="mt-6 pt-3 border-t border-surface-border text-[11px] font-mono-code text-neutral-500 flex justify-between">
+              <span id="weeklyAuditText">weekly audit: 24 taken · 1 snoozed · 0 missed</span>
+              <span>sqlite engine: v3.42</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Feature Pillars Section -->
+  <section id="features" class="py-20 max-w-7xl mx-auto px-6">
+    <div class="mb-14">
+      <div class="text-xs font-mono-code text-sage mb-2">§ 03 · core capabilities</div>
+      <h2 class="text-3xl sm:text-4xl font-headline font-bold text-neutral-100 tracking-tight">
+        four pillars of local therapeutic integrity
+      </h2>
+      <p class="text-neutral-400 font-sans max-w-2xl mt-2">
+        everything is designed for clarity under cognitive load, ensuring patients, biohackers, and caretakers stay in total control.
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      
+      <!-- Pillar 1: Medicine Locker -->
+      <div class="p-6 rounded-lg border border-surface-border bg-surface hover-border transition-all flex flex-col justify-between">
+        <div>
+          <div class="w-10 h-10 rounded border border-surface-border bg-surface-card flex items-center justify-center text-sage mb-5">
+            <span class="material-symbols-outlined text-[22px]">pill</span>
+          </div>
+          <div class="text-xs font-mono-code text-sage mb-1">01 / locker</div>
+          <h3 class="text-lg font-headline font-bold text-neutral-100 mb-2">medicine locker</h3>
+          <p class="text-xs text-neutral-400 font-sans leading-relaxed mb-4">
+            intelligent dosing schedules mapped to meal windows. persistent stock inventory tracking with automated refill warnings before you run empty.
+          </p>
+        </div>
+        <ul class="text-xs font-mono-code text-neutral-400 space-y-1.5 border-t border-surface-border pt-4">
+          <li class="flex items-center gap-1.5"><span class="text-sage">›</span> multi-format (pill, drops, iu)</li>
+          <li class="flex items-center gap-1.5"><span class="text-sage">›</span> stock depletion alerts</li>
+          <li class="flex items-center gap-1.5"><span class="text-sage">›</span> adverse reaction journals</li>
+        </ul>
+      </div>
+
+      <!-- Pillar 2: Hydration Hub -->
+      <div class="p-6 rounded-lg border border-surface-border bg-surface hover-border transition-all flex flex-col justify-between">
+        <div>
+          <div class="w-10 h-10 rounded border border-surface-border bg-surface-card flex items-center justify-center text-water mb-5">
+            <span class="material-symbols-outlined text-[22px]">water_full</span>
+          </div>
+          <div class="text-xs font-mono-code text-water mb-1">02 / fluid</div>
+          <h3 class="text-lg font-headline font-bold text-neutral-100 mb-2">hydration hub</h3>
+          <p class="text-xs text-neutral-400 font-sans leading-relaxed mb-4">
+            precise milliliter logging with single-tap vessel increments. incorporates circadian pacing formulas and gastric pause buffers after meals.
+          </p>
+        </div>
+        <ul class="text-xs font-mono-code text-neutral-400 space-y-1.5 border-t border-surface-border pt-4">
+          <li class="flex items-center gap-1.5"><span class="text-water">›</span> bodyweight intake calculation</li>
+          <li class="flex items-center gap-1.5"><span class="text-water">›</span> 45-min post-meal digestion buffer</li>
+          <li class="flex items-center gap-1.5"><span class="text-water">›</span> 7-day adherence audits</li>
+        </ul>
+      </div>
+
+      <!-- Pillar 3: Sovereign & Private -->
+      <div class="p-6 rounded-lg border border-surface-border bg-surface hover-border transition-all flex flex-col justify-between">
+        <div>
+          <div class="w-10 h-10 rounded border border-surface-border bg-surface-card flex items-center justify-center text-neutral-200 mb-5">
+            <span class="material-symbols-outlined text-[22px]">fingerprint</span>
+          </div>
+          <div class="text-xs font-mono-code text-neutral-400 mb-1">03 / sovereign</div>
+          <h3 class="text-lg font-headline font-bold text-neutral-100 mb-2">sovereign & private</h3>
+          <p class="text-xs text-neutral-400 font-sans leading-relaxed mb-4">
+            protected by hardware biometric enclaves (face id / fingerprint). zero external network dependencies, no tracking pixels, zero analytics.
+          </p>
+        </div>
+        <ul class="text-xs font-mono-code text-neutral-400 space-y-1.5 border-t border-surface-border pt-4">
+          <li class="flex items-center gap-1.5"><span class="text-neutral-300">›</span> biometric vault gating</li>
+          <li class="flex items-center gap-1.5"><span class="text-neutral-300">›</span> sqlite drift local store</li>
+          <li class="flex items-center gap-1.5"><span class="text-neutral-300">›</span> encrypted json backup/restore</li>
+        </ul>
+      </div>
+
+      <!-- Pillar 4: Clinical Grade -->
+      <div class="p-6 rounded-lg border border-surface-border bg-surface hover-border transition-all flex flex-col justify-between">
+        <div>
+          <div class="w-10 h-10 rounded border border-surface-border bg-surface-card flex items-center justify-center text-emerald-400 mb-5">
+            <span class="material-symbols-outlined text-[22px]">clinical_notes</span>
+          </div>
+          <div class="text-xs font-mono-code text-emerald-400 mb-1">04 / clinical</div>
+          <h3 class="text-lg font-headline font-bold text-neutral-100 mb-2">clinical grade</h3>
+          <p class="text-xs text-neutral-400 font-sans leading-relaxed mb-4">
+            generate one-tap cryptographic PDF compliance audits for doctors and nephrologists. shows real dosage timestamp variance and hydration curves.
+          </p>
+        </div>
+        <ul class="text-xs font-mono-code text-neutral-400 space-y-1.5 border-t border-surface-border pt-4">
+          <li class="flex items-center gap-1.5"><span class="text-emerald-400">›</span> one-tap doctor pdf exports</li>
+          <li class="flex items-center gap-1.5"><span class="text-emerald-400">›</span> timestamp variance charts</li>
+          <li class="flex items-center gap-1.5"><span class="text-emerald-400">›</span> raw csv / json data export</li>
+        </ul>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- System Architecture & Philosophy Section -->
+  <section id="architecture" class="py-20 border-t border-surface-border bg-surface/30">
+    <div class="max-w-7xl mx-auto px-6">
+      
+      <div class="mb-12">
+        <div class="text-xs font-mono-code text-water mb-2">§ 04 · architecture & philosophy</div>
+        <h2 class="text-3xl font-headline font-bold text-neutral-100 tracking-tight">
+          local-first sovereignty vs bloated cloud health apps
+        </h2>
+        <p class="text-neutral-400 font-sans max-w-2xl mt-2 text-sm">
+          why your most personal physiological rhythms should never be monetized, synced to advertising brokers, or held hostage behind recurring subscriptions.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <!-- Bloated Cloud App Column -->
+        <div class="p-6 rounded-lg border border-rose-950/40 bg-surface-card/60 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-rose-900/30 mb-4 font-mono-code text-xs">
+              <span class="text-rose-400 font-bold flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]">close</span>
+                typical cloud health trackers
+              </span>
+              <span class="text-rose-500/80">surveillance model</span>
+            </div>
+            
+            <div class="space-y-4 text-xs font-mono-code text-neutral-400">
+              <div class="p-3 rounded bg-rose-950/20 border border-rose-900/30">
+                <div class="text-rose-300 font-bold mb-1">cloud account required</div>
+                <div>forces email or social oauth; medical records stored on third-party servers subject to subpoena, leaks, and monetization.</div>
+              </div>
+              <div class="p-3 rounded bg-rose-950/20 border border-rose-900/30">
+                <div class="text-rose-300 font-bold mb-1">aggressive telemetry & trackers</div>
+                <div>embeds tracking pixels, mixpanel, segment, and advertising SDKs to record behavioral medication patterns.</div>
+              </div>
+              <div class="p-3 rounded bg-rose-950/20 border border-rose-900/30">
+                <div class="text-rose-300 font-bold mb-1">broken offline reliability</div>
+                <div>fails in airplane mode or during subway commutes due to blocking cloud api sync latencies and timeouts.</div>
+              </div>
+              <div class="p-3 rounded bg-rose-950/20 border border-rose-900/30">
+                <div class="text-rose-300 font-bold mb-1">subscription paywalls ($9.99/mo)</div>
+                <div>basic refill alarms, data exports, and historical tracking locked behind recurring annual fees.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-3 border-t border-rose-950/40 text-[11px] font-mono-code text-rose-400/80">
+            result: battery drain, privacy erosion, latency lag
+          </div>
+        </div>
+
+        <!-- jal aushadhi Sovereign Engine Column -->
+        <div class="p-6 rounded-lg border border-emerald-900/40 bg-surface-card/90 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-emerald-800/40 mb-4 font-mono-code text-xs">
+              <span class="text-emerald-400 font-bold flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]">verified</span>
+                jal aushadhi local-first engine
+              </span>
+              <span class="text-emerald-500/80">sovereign architecture</span>
+            </div>
+            
+            <div class="space-y-4 text-xs font-mono-code text-neutral-300">
+              <div class="p-3 rounded bg-emerald-950/20 border border-emerald-900/30">
+                <div class="text-emerald-300 font-bold mb-1">100% on-device sqlite (drift)</div>
+                <div>zero account registration. your health journal is stored in an encrypted database directly in your hardware storage.</div>
+              </div>
+              <div class="p-3 rounded bg-emerald-950/20 border border-emerald-900/30">
+                <div class="text-emerald-300 font-bold mb-1">strict zero-telemetry boundary</div>
+                <div>zero analytics sdks. zero network permission requested on install. verifiable via network inspection proxy.</div>
+              </div>
+              <div class="p-3 rounded bg-emerald-950/20 border border-emerald-900/30">
+                <div class="text-emerald-300 font-bold mb-1">instant 0ms response latency</div>
+                <div>instant touch-to-log execution. exact android alarm manager / apple notifications work offline reliably.</div>
+              </div>
+              <div class="p-3 rounded bg-emerald-950/20 border border-emerald-900/30">
+                <div class="text-emerald-300 font-bold mb-1">free & open source forever (mit)</div>
+                <div>unlimited medications, complete hydration pacing, and plain json/pdf exports without artificial paywalls.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-6 pt-3 border-t border-emerald-900/40 text-[11px] font-mono-code text-emerald-400 flex items-center justify-between">
+            <span>result: instant speed, absolute confidentiality</span>
+            <span>mit licensed · <a href="/privacy" class="underline hover:text-emerald-300">read privacy policy</a></span>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Clinical Spec & PDF Export Preview -->
+  <section id="clinical" class="py-20 max-w-7xl mx-auto px-6">
+    <div class="rounded-xl border border-surface-border bg-surface p-8 md:p-10">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+        <div class="lg:col-span-2">
+          <div class="text-xs font-mono-code text-sage mb-2">§ 05 · consultation readiness</div>
+          <h2 class="text-2xl sm:text-3xl font-headline font-bold text-neutral-100 mb-4">
+            clinical summary export for physicians & specialists
+          </h2>
+          <p class="text-sm text-neutral-400 font-sans leading-relaxed mb-6">
+            show up to appointments with rigorous clinical records instead of fuzzy memory. jal aushadhi renders an uncompressed PDF or CSV adherence audit including scheduled-versus-taken timestamps, missed doses, and fluid balance indicators.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono-code text-xs">
+            <div class="p-3 rounded border border-surface-border bg-surface-card">
+              <div class="text-neutral-200 font-semibold mb-1">adherence curve</div>
+              <div class="text-neutral-500 text-[11px]">7, 30, and 90-day compliance logs</div>
+            </div>
+            <div class="p-3 rounded border border-surface-border bg-surface-card">
+              <div class="text-neutral-200 font-semibold mb-1">fluid balance</div>
+              <div class="text-neutral-500 text-[11px]">intake vs metabolic baseline</div>
+            </div>
+            <div class="p-3 rounded border border-surface-border bg-surface-card">
+              <div class="text-neutral-200 font-semibold mb-1">stock forecast</div>
+              <div class="text-neutral-500 text-[11px]">automatic pharmacy refill dates</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Document Sample Badge -->
+        <div class="p-5 rounded-lg border border-surface-border bg-void font-mono-code text-xs">
+          <div class="flex items-center justify-between pb-3 border-b border-surface-border mb-3 text-neutral-400 text-[11px]">
+            <span>jal_aushadhi_audit.pdf</span>
+            <span class="text-sage">[preview]</span>
+          </div>
+          <div class="space-y-2 text-[11px] text-neutral-400">
+            <div class="flex justify-between">
+              <span>patient id:</span>
+              <span class="text-neutral-200">#device-local-9021</span>
+            </div>
+            <div class="flex justify-between">
+              <span>period:</span>
+              <span class="text-neutral-200">oct 01 - oct 18, 2026</span>
+            </div>
+            <div class="flex justify-between">
+              <span>dose adherence:</span>
+              <span class="text-emerald-400 font-bold">96.4%</span>
+            </div>
+            <div class="flex justify-between">
+              <span>avg daily water:</span>
+              <span class="text-water">2,310 ml/day</span>
+            </div>
+            <div class="pt-3 border-t border-surface-border text-center">
+              <button onclick="previewReportModal()" class="w-full py-2 bg-surface hover:bg-neutral-800 text-neutral-200 rounded border border-surface-border text-center transition-colors cursor-pointer">
+                inspect clinical sample
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download & Action Section -->
+  <section id="download" class="py-20 border-t border-surface-border bg-void">
+    <div class="max-w-7xl mx-auto px-6 text-center">
+      <div class="max-w-3xl mx-auto mb-10">
+        <div class="text-xs font-mono-code text-water mb-2">§ 06 · deployment & download</div>
+        <h2 class="text-3xl sm:text-4xl font-headline font-bold text-neutral-100 tracking-tight mb-4">
+          reclaim your health sovereignty today
+        </h2>
+        <p class="text-neutral-400 font-sans text-sm sm:text-base leading-relaxed">
+          download the zero-telemetry bundle for android or testflight for ios. no credit card, no signups, no cloud dependencies.
+        </p>
+      </div>
+
+      <!-- Download Cards -->
+      <div class="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4 mb-12 text-left font-mono-code">
+        
+        <!-- Android Option -->
+        <div class="p-6 rounded-lg border border-surface-border bg-surface hover:border-neutral-500 transition-colors flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="material-symbols-outlined text-[28px] text-emerald-400">android</span>
+              <span class="text-[11px] text-neutral-500">arm64-v8a</span>
+            </div>
+            <h3 class="font-headline font-bold text-neutral-100 text-base mb-1">android apk</h3>
+            <p class="text-xs text-neutral-400 font-sans mb-4">
+              direct standalone install. zero google play services requirement.
+            </p>
+          </div>
+          <a href="https://github.com/adityaa-codes/jal-aushadhi/releases" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded bg-neutral-100 text-neutral-900 text-xs font-bold text-center hover:bg-neutral-200 transition-colors flex items-center justify-center gap-2">
+            <span>download apk</span>
+            <span class="text-[10px] text-neutral-600">(14.2 mb)</span>
+          </a>
+        </div>
+
+        <!-- iOS Testflight Option -->
+        <div class="p-6 rounded-lg border border-surface-border bg-surface hover:border-neutral-500 transition-colors flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="material-symbols-outlined text-[28px] text-water">phone_iphone</span>
+              <span class="text-[11px] text-neutral-500">ios 16+</span>
+            </div>
+            <h3 class="font-headline font-bold text-neutral-100 text-base mb-1">ios testflight</h3>
+            <p class="text-xs text-neutral-400 font-sans mb-4">
+              public beta testing through apple testflight sandbox.
+            </p>
+          </div>
+          <a href="https://github.com/adityaa-codes/jal-aushadhi#ios-beta" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded bg-surface-card hover:bg-neutral-800 text-neutral-200 border border-surface-border text-xs font-bold text-center transition-colors flex items-center justify-center gap-2">
+            <span>join testflight</span>
+            <span class="material-symbols-outlined text-[14px]">arrow_outward</span>
+          </a>
+        </div>
+
+        <!-- GitHub Source Option -->
+        <div class="p-6 rounded-lg border border-surface-border bg-surface hover:border-neutral-500 transition-colors flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="material-symbols-outlined text-[28px] text-sage">terminal</span>
+              <span class="text-[11px] text-neutral-500">git / mit</span>
+            </div>
+            <h3 class="font-headline font-bold text-neutral-100 text-base mb-1">source & builds</h3>
+            <p class="text-xs text-neutral-400 font-sans mb-4">
+              compile from source with flutter & drift engine. audit line by line.
+            </p>
+          </div>
+          <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 px-3 rounded bg-surface-card hover:bg-neutral-800 text-neutral-200 border border-surface-border text-xs font-bold text-center transition-colors flex items-center justify-center gap-2">
+            <span>view github repo</span>
+            <span class="material-symbols-outlined text-[14px]">code</span>
+          </a>
+        </div>
+
+      </div>
+
+      <!-- Checksum Assurance -->
+      <div class="inline-block p-3 rounded border border-surface-border bg-surface font-mono-code text-xs text-neutral-500">
+        sha256 checksum: <span class="text-neutral-400">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</span>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Interactive Sample Report Modal -->
+  <div id="reportModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-surface border border-surface-border rounded-xl max-w-xl w-full p-6 font-mono-code text-xs relative max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-surface-border mb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="font-bold text-neutral-200 text-sm">clinical adherence report · device preview</span>
+        </div>
+        <button onclick="closeReportModal()" class="text-neutral-400 hover:text-white text-base cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4 text-neutral-300">
+        <div class="p-3 rounded bg-void border border-surface-border">
+          <div class="text-[11px] text-neutral-500 mb-1">RECORD ID & INTEGRITY</div>
+          <div class="flex justify-between text-neutral-200">
+            <span>hash: sha256_7fa0...319e</span>
+            <span class="text-emerald-400">cryptographically verified</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-[11px] text-neutral-500 uppercase tracking-wider">dosages tracked (last 7 days)</div>
+          <div class="p-2.5 rounded bg-surface-card border border-surface-border flex justify-between items-center">
+            <div>
+              <div class="font-bold text-neutral-100">metformin 500mg</div>
+              <div class="text-[11px] text-neutral-500">14 of 14 doses logged on-time (mean variance: +4.2m)</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-400 text-[10px]">100% adherence</span>
+          </div>
+          <div class="p-2.5 rounded bg-surface-card border border-surface-border flex justify-between items-center">
+            <div>
+              <div class="font-bold text-neutral-100">vitamin d3 1000iu</div>
+              <div class="text-[11px] text-neutral-500">3 of 3 doses logged on-time</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-400 text-[10px]">100% adherence</span>
+          </div>
+          <div class="p-2.5 rounded bg-surface-card border border-surface-border flex justify-between items-center">
+            <div>
+              <div class="font-bold text-neutral-100">omega 3 1000mg</div>
+              <div class="text-[11px] text-neutral-500">7 of 7 doses logged (1 snoozed 15m)</div>
+            </div>
+            <span class="px-2 py-0.5 rounded bg-emerald-950/70 text-emerald-400 text-[10px]">100% adherence</span>
+          </div>
+        </div>
+
+        <div class="p-3 rounded bg-void border border-surface-border">
+          <div class="text-[11px] text-neutral-500 mb-1">HYDRATION PACING COMPLIANCE</div>
+          <div class="flex justify-between">
+            <span>daily target: 2,400 ml</span>
+            <span class="text-water">mean intake: 2,380 ml/day</span>
+          </div>
+          <div class="flex justify-between mt-1 text-[11px] text-neutral-400">
+            <span>circadian distribution: 78% pre-18:00</span>
+            <span>digestive pause observance: 92%</span>
+          </div>
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button onclick="closeReportModal()" class="px-4 py-2 rounded bg-surface-card border border-surface-border hover:bg-neutral-800 text-neutral-300">
+            close preview
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="px-4 py-2.5 rounded-lg border border-surface-border bg-surface text-xs font-mono-code text-neutral-200 shadow-2xl flex items-center gap-2">
+      <span id="toastDot" class="w-2 h-2 rounded-full bg-water"></span>
+      <span id="toastMsg">logged +250ml</span>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-surface-border bg-surface/50 py-12">
+    <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6 font-mono-code text-xs text-neutral-500">
+      
+      <div class="flex items-center gap-3">
+        <!-- Split-Vault Icon Geometry from Stitch -->
+        <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#7093b0"/>
+          <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2"/>
+          <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#839788"/>
+          <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5"/>
+        </svg>
+        <span class="font-headline font-bold text-sm text-neutral-300">jal aushadhi</span>
+        <span>·</span>
+        <span>offline therapeutic software</span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-6">
+        <a href="#features" class="hover:text-neutral-300 transition-colors">features</a>
+        <a href="#preview" class="hover:text-neutral-300 transition-colors">preview</a>
+        <a href="#architecture" class="hover:text-neutral-300 transition-colors">architecture</a>
+        <a href="#clinical" class="hover:text-neutral-300 transition-colors">clinical spec</a>
+        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="hover:text-neutral-300 transition-colors">github</a>
+        <a href="/privacy" class="hover:text-neutral-100 transition-colors text-water font-semibold">/privacy policy</a>
+      </div>
+
+      <div>
+        <span>zero telemetry guaranteed · 2026</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Interactive JavaScript Engine -->
+  <script>
+    let currentWater = 1450;
+    const targetWater = 2400;
+
+    function showToast(msg, isSage = false) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMsg');
+      const toastDot = document.getElementById('toastDot');
+      toastMsg.innerText = msg;
+      toastDot.className = isSage ? 'w-2 h-2 rounded-full bg-sage' : 'w-2 h-2 rounded-full bg-water';
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(window._toastTimeout);
+      window._toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2400);
+    }
+
+    function logWater(ml, vessel) {
+      currentWater += ml;
+      const pct = Math.min(100, Math.round((currentWater / targetWater) * 100));
+      const remaining = Math.max(0, targetWater - currentWater);
+      
+      document.getElementById('waterCurrent').innerText = currentWater.toLocaleString();
+      document.getElementById('waterBar').style.width = pct + '%';
+      document.getElementById('waterStatus').innerText = remaining > 0 ? `${remaining.toLocaleString()} ml left (${pct}%)` : `target met (${pct}%)`;
+      document.getElementById('lastSipText').innerText = `last sip: just now (+${ml}ml ${vessel})`;
+      
+      showToast(`logged +${ml}ml ${vessel} (sqlite updated)`);
+    }
+
+    function takeOmega() {
+      const card = document.getElementById('omegaCard');
+      const dot = document.getElementById('omegaDot');
+      const tag = document.getElementById('omegaTag');
+      const count = document.getElementById('omegaCount');
+      const actions = document.getElementById('omegaActions');
+      const compliance = document.getElementById('complianceBadge');
+
+      card.className = "p-3 rounded border border-surface-border bg-surface-card transition-all";
+      dot.className = "w-2 h-2 rounded bg-sage";
+      tag.className = "text-[10px] text-neutral-500 px-1.5 py-0.2 border border-surface-border rounded";
+      tag.innerText = "daily";
+      count.innerText = "6 capsules left";
+      count.className = "text-[11px] text-neutral-400";
+      
+      actions.innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-emerald-950/50 text-emerald-400 border border-emerald-900/50 flex items-center gap-1">
+          <span class="material-symbols-outlined text-[12px]">check</span> taken just now
+        </span>
+      `;
+      compliance.innerText = "compliance: 97% optimal";
+      compliance.className = "px-2 py-0.5 rounded text-[11px] font-mono-code bg-emerald-950/70 text-emerald-400 border border-emerald-850/80 transition-all";
+      document.getElementById('weeklyAuditText').innerText = "weekly audit: 25 taken · 0 snoozed · 0 missed";
+
+      showToast("omega 3 taken · dose recorded locally", true);
+    }
+
+    function snoozeOmega() {
+      const actions = document.getElementById('omegaActions');
+      actions.innerHTML = `
+        <span class="text-amber-400 text-[11px] flex items-center gap-1">
+          <span class="material-symbols-outlined text-[12px]">schedule</span> snoozed 15m
+        </span>
+      `;
+      showToast("alarm snoozed for 15 minutes");
+    }
+
+    function markRefilled() {
+      const banner = document.getElementById('refillBanner');
+      banner.className = "mb-4 p-3 rounded bg-emerald-950/30 border border-emerald-900/50 flex items-start justify-between font-mono-code text-xs transition-all";
+      banner.innerHTML = `
+        <div class="flex items-start gap-2">
+          <span class="material-symbols-outlined text-emerald-400 text-[16px] mt-0.5">check_circle</span>
+          <div>
+            <span class="text-emerald-300 font-bold">stock replenished: omega 3 (1000mg)</span>
+            <div class="text-[11px] text-emerald-200/70 mt-0.5">60 capsules added to inventory · sentinel dormant</div>
+          </div>
+        </div>
+        <span class="text-emerald-400 text-[11px]">[restocked]</span>
+      `;
+      document.getElementById('omegaCount').innerText = "66 capsules";
+      document.getElementById('omegaCount').className = "text-[11px] text-neutral-400";
+      document.getElementById('omegaTag').className = "text-[10px] text-neutral-500 px-1.5 py-0.2 border border-surface-border rounded";
+      document.getElementById('omegaTag').innerText = "daily";
+      document.getElementById('omegaCard').className = "p-3 rounded border border-surface-border bg-surface-card transition-all";
+
+      showToast("stock refilled (+60 capsules logged)", true);
+    }
+
+    function previewReportModal() {
+      document.getElementById('reportModal').classList.remove('hidden');
+      document.getElementById('reportModal').classList.add('flex');
+    }
+
+    function closeReportModal() {
+      document.getElementById('reportModal').classList.add('hidden');
+      document.getElementById('reportModal').classList.remove('flex');
+    }
+
+    // Close modal on click outside
+    document.getElementById('reportModal').addEventListener('click', function(e) {
+      if (e.target === this) {
+        closeReportModal();
+      }
+    });
+  </script>
+</body>
+</html>

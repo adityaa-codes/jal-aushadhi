@@ -1,0 +1,133 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:jal_aushadhi/main.dart';
+import 'package:jal_aushadhi/data/services/local_db_service.dart';
+import 'package:jal_aushadhi/ui/core/theme/theme_controller.dart';
+import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
+import 'package:jal_aushadhi/ui/features/dashboard/views/dashboard_screen.dart';
+import 'package:jal_aushadhi/ui/features/medicine/views/medicine_locker_screen.dart';
+import 'package:jal_aushadhi/ui/features/water/views/water_hub_screen.dart';
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    AppTypography.useGoogleFonts = false;
+
+    // Load actual fonts for crisp visual rendering
+    try {
+      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+      if (flutterRoot != null) {
+        final fontsDir = '$flutterRoot/bin/cache/artifacts/material_fonts';
+        final materialIcons = FontLoader('MaterialIcons');
+        materialIcons.addFont(
+          File('$fontsDir/MaterialIcons-Regular.otf')
+              .readAsBytes()
+              .then((b) => ByteData.sublistView(b)),
+        );
+        await materialIcons.load();
+
+        final roboto = FontLoader('Roboto');
+        roboto.addFont(
+          File('$fontsDir/Roboto-Regular.ttf')
+              .readAsBytes()
+              .then((b) => ByteData.sublistView(b)),
+        );
+        await roboto.load();
+      }
+    } catch (_) {}
+
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
+  });
+
+  testWidgets('capture all app screens for visual audit', (WidgetTester tester) async {
+    // Exact phone viewport (392 x 874 logical points, 2.75x density = 1080 x 2404)
+    tester.view.physicalSize = const Size(1080, 2404);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final outDir = Directory('${Directory.systemTemp.path}/jal_aushadhi_screens');
+    if (!outDir.existsSync()) {
+      outDir.createSync(recursive: true);
+    }
+
+    ThemeController.instance.setMode(ThemeMode.light);
+
+    await tester.runAsync(() async {
+      await LocalDbService.instance.database;
+      await LocalDbService.instance.getMedicines();
+    });
+
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: boundaryKey,
+        child: const JalAushadhiApp(),
+      ),
+    );
+    await tester.pump();
+
+    Future<void> captureScreen(String name) async {
+      await tester.runAsync(() async {
+        final boundary = boundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+        final image = await boundary.toImage(pixelRatio: 2.75);
+        final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+        final pngBytes = byteData!.buffer.asUint8List();
+        final file = File('${outDir.path}/$name.png');
+        await file.writeAsBytes(pngBytes);
+      });
+    }
+
+    // 1. Dashboard (Today Tab)
+    final dashboardScreen = tester.widget<DashboardScreen>(find.byType(DashboardScreen));
+    await tester.runAsync(() async {
+      await dashboardScreen.viewModel.loadDashboard();
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await captureScreen('screen_today');
+
+    // 2. Meds Tab
+    await tester.tap(find.text('meds').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    final medScreen = tester.widget<MedicineLockerScreen>(find.byType(MedicineLockerScreen));
+    await tester.runAsync(() async {
+      await medScreen.viewModel.loadMedicines();
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await captureScreen('screen_meds');
+
+    // 3. Water Hub Tab
+    await tester.tap(find.text('water').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    final waterScreen = tester.widget<WaterHubScreen>(find.byType(WaterHubScreen));
+    await tester.runAsync(() async {
+      await waterScreen.viewModel.loadWaterData();
+    });
+    await tester.pump(const Duration(milliseconds: 300));
+    await captureScreen('screen_water');
+
+    // 4. Settings Tab
+    await tester.tap(find.text('settings'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    await captureScreen('screen_settings');
+
+    // 5. Open Add Medicine Modal from Meds tab
+    await tester.tap(find.text('meds').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('+ add').first);
+    await tester.pumpAndSettle();
+    await captureScreen('screen_add_medicine_modal');
+
+    await tester.pump(const Duration(seconds: 11));
+  });
+}

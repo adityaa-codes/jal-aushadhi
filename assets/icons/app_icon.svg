@@ -1,0 +1,11 @@
+<svg width="512" height="512" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="64" height="64" rx="14" fill="#0d0d0d"/>
+  <rect x="0.5" y="0.5" width="63" height="63" rx="13.5" stroke="#262626" stroke-width="1"/>
+  <!-- Left: Water teardrop half in slate blue #7093b0 -->
+  <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#7093b0"/>
+  <!-- 1px Center Hairline Divide -->
+  <line stroke="#0d0d0d" stroke-width="2" x1="32" x2="32" y1="8" y2="56"/>
+  <!-- Right: Capsule / Medicine half in herbal sage #839788 -->
+  <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#839788"/>
+  <line stroke="#0d0d0d" stroke-width="1.5" x1="33" x2="51" y1="32.5" y2="32.5"/>
+</svg>
