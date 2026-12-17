@@ -15,17 +15,25 @@ class WaterLog {
     return {
       'id': id,
       'amountMl': amountMl,
-      'timestamp': timestamp.toIso8601String(),
-      'mealContext': mealContext.toLowerCase(),
+      'timestamp': timestamp.toUtc().toIso8601String(),
+      'timestampMs': timestamp.millisecondsSinceEpoch,
+      'mealContext': mealContext,
     };
   }
 
   factory WaterLog.fromMap(Map<String, dynamic> map) {
+    final rawMs = map['timestampMs'];
+    final DateTime parsedTimestamp;
+    if (rawMs is num && rawMs.toInt() != 0) {
+      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(rawMs.toInt(), isUtc: true).toLocal();
+    } else {
+      parsedTimestamp = DateTime.parse(map['timestamp'] as String).toLocal();
+    }
     return WaterLog(
       id: map['id'] as String,
       amountMl: (map['amountMl'] as num).toInt(),
-      timestamp: DateTime.parse(map['timestamp'] as String),
-      mealContext: ((map['mealContext'] as String?) ?? 'interval').toLowerCase(),
+      timestamp: parsedTimestamp,
+      mealContext: (map['mealContext'] as String?) ?? 'interval',
     );
   }
 }

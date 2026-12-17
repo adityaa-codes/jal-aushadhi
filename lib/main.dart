@@ -1,8 +1,10 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'core/di/app_dependencies.dart';
 import 'data/services/local_db_service.dart';
-import 'data/services/notification_service.dart';
-import 'data/services/vibration_service.dart';
-import 'data/services/widget_sync_service.dart';
+import 'domain/models/user_settings.dart';
 import 'ui/core/theme/app_theme.dart';
 import 'ui/core/theme/theme_controller.dart';
 import 'ui/features/onboarding/views/onboarding_screen.dart';
@@ -10,50 +12,85 @@ import 'ui/features/shell/views/main_shell_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+  LocalDbService.ensureDesktopSqliteInitialized();
+
+  final deps = AppDependencies.createDefault();
 
   // initialize local SQLite database sandbox
-  await LocalDbService.instance.database;
+  await deps.dbService.database;
 
-  // initialize notification, vibration & home screen widget services
+  // initialize vibration & home screen widget services quickly
   try {
-    await NotificationService.instance.init();
-    await VibrationService.instance.init();
-    await WidgetSyncService.instance.init();
-  } catch (_) {}
+    await deps.vibrationService.init();
+    await deps.widgetSyncService.init();
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('Service init error: $e');
+    }
+  }
 
   bool hasCompletedOnboarding = false;
+  bool biometricLockEnabled = false;
+  UserSettings settings = const UserSettings();
 
   // restore saved settings
   try {
-    final settings = await LocalDbService.instance.getUserSettings();
+    settings = await deps.dbService.getUserSettings();
     hasCompletedOnboarding = settings.hasCompletedOnboarding;
-    VibrationService.instance.isEnabled = settings.hapticsEnabled;
+    biometricLockEnabled = settings.biometricLockEnabled;
+    deps.vibrationService.isEnabled = settings.hapticsEnabled;
     if (settings.themeMode == 'light') {
       ThemeController.instance.setMode(ThemeMode.light);
+    } else if (settings.themeMode == 'dark') {
+      ThemeController.instance.setMode(ThemeMode.dark);
+    } else {
+      ThemeController.instance.setMode(ThemeMode.system);
     }
-
-    // Schedule reminders for all active medicines
-    final meds = await LocalDbService.instance.getMedicines();
-    for (final m in meds.where((m) => m.isActive)) {
-      await NotificationService.instance.scheduleMedicineReminder(m);
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('Startup settings error: $e');
     }
+  }
 
-    // Schedule water cadence reminders
-    await NotificationService.instance.scheduleAllWaterCadence(settings);
+  runApp(JalAushadhiApp(
+    hasCompletedOnboarding: hasCompletedOnboarding,
+    initialBiometricLockEnabled: biometricLockEnabled,
+    dependencies: deps,
+  ));
 
-    // Initial sync of home screen widgets
-    await WidgetSyncService.instance.syncWidgets();
-  } catch (_) {}
+  // Defer alarm rescheduling and widget sync off the first-frame startup path.
+  unawaited(_scheduleStartupAlarms(deps, settings));
+}
 
-  runApp(JalAushadhiApp(hasCompletedOnboarding: hasCompletedOnboarding));
+Future<void> _scheduleStartupAlarms(AppDependencies deps, UserSettings settings) async {
+  try {
+    await deps.notificationService.init();
+    if (settings.autoRescheduleOnBoot) {
+      final meds = await deps.dbService.getMedicines();
+      await deps.notificationService.rescheduleAll(
+        settings: settings,
+        medicines: meds,
+      );
+    }
+    await deps.widgetSyncService.syncWidgets();
+  } catch (e) {
+    if (kDebugMode) {
+      debugPrint('Deferred startup alarm sync error: $e');
+    }
+  }
 }
 
 class JalAushadhiApp extends StatefulWidget {
   final bool hasCompletedOnboarding;
+  final bool? initialBiometricLockEnabled;
+  final AppDependencies? dependencies;
 
   const JalAushadhiApp({
     super.key,
     this.hasCompletedOnboarding = true,
+    this.initialBiometricLockEnabled,
+    this.dependencies,
   });
 
   @override
@@ -75,6 +112,13 @@ class _JalAushadhiAppState extends State<JalAushadhiApp> {
     });
   }
 
+  void _resetToOnboarding() {
+    ThemeController.instance.setMode(ThemeMode.dark);
+    setState(() {
+      _hasCompletedOnboarding = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -86,27 +130,17 @@ class _JalAushadhiAppState extends State<JalAushadhiApp> {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: ThemeController.instance.themeMode,
-          builder: (context, child) {
-            return AnimatedTheme(
-              data: ThemeController.instance.isDarkMode ? AppTheme.darkTheme : AppTheme.lightTheme,
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeInOutCubic,
-              child: child!,
-            );
-          },
+          themeAnimationDuration: const Duration(milliseconds: 280),
+          themeAnimationCurve: Curves.easeInOutCubic,
           home: _hasCompletedOnboarding
-              ? const MainShellScreen()
-              : Builder(
-                  builder: (context) => OnboardingScreen(
-                    onComplete: () {
-                      _completeOnboarding();
-                      if (context.mounted && !Navigator.of(context).canPop()) {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(builder: (_) => const MainShellScreen()),
-                        );
-                      }
-                    },
-                  ),
+              ? MainShellScreen(
+                  initialBiometricLockEnabled: widget.initialBiometricLockEnabled,
+                  dependencies: widget.dependencies,
+                  onVaultWiped: _resetToOnboarding,
+                )
+              : OnboardingScreen(
+                  dependencies: widget.dependencies,
+                  onComplete: _completeOnboarding,
                 ),
         );
       },

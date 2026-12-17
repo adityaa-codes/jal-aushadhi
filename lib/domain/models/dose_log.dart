@@ -23,25 +23,33 @@ class DoseLog {
     return {
       'id': id,
       'medicineId': medicineId,
-      'medicineName': medicineName.toLowerCase(),
+      'medicineName': medicineName,
       'dosage': dosage,
-      'unit': unit.toLowerCase(),
-      'action': action.toLowerCase(),
-      'timestamp': timestamp.toIso8601String(),
-      'notes': notes?.toLowerCase(),
+      'unit': unit,
+      'action': action,
+      'timestamp': timestamp.toUtc().toIso8601String(),
+      'timestampMs': timestamp.millisecondsSinceEpoch,
+      'notes': notes,
     };
   }
 
   factory DoseLog.fromMap(Map<String, dynamic> map) {
+    final rawMs = map['timestampMs'];
+    final DateTime parsedTimestamp;
+    if (rawMs is num && rawMs.toInt() != 0) {
+      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(rawMs.toInt(), isUtc: true).toLocal();
+    } else {
+      parsedTimestamp = DateTime.parse(map['timestamp'] as String).toLocal();
+    }
     return DoseLog(
       id: map['id'] as String,
       medicineId: map['medicineId'] as String,
-      medicineName: (map['medicineName'] as String).toLowerCase(),
+      medicineName: map['medicineName'] as String,
       dosage: map['dosage'] as String,
-      unit: (map['unit'] as String).toLowerCase(),
-      action: (map['action'] as String).toLowerCase(),
-      timestamp: DateTime.parse(map['timestamp'] as String),
-      notes: (map['notes'] as String?)?.toLowerCase(),
+      unit: map['unit'] as String,
+      action: map['action'] as String,
+      timestamp: parsedTimestamp,
+      notes: map['notes'] as String?,
     );
   }
 }

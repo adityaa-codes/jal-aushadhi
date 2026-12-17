@@ -32,7 +32,7 @@ void main() {
         await LocalDbService.instance.database;
         await tester.pumpWidget(const JalAushadhiApp(hasCompletedOnboarding: false));
         await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
         await tester.pump();
       });
 
@@ -45,7 +45,7 @@ void main() {
         await LocalDbService.instance.database;
         await tester.pumpWidget(const JalAushadhiApp(hasCompletedOnboarding: true));
         await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
         await tester.pump();
       });
 
@@ -58,7 +58,7 @@ void main() {
         await LocalDbService.instance.database;
         await tester.pumpWidget(const JalAushadhiApp(hasCompletedOnboarding: false));
         await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
         await tester.pump();
 
         final onboardingScreen = tester.widget<OnboardingScreen>(find.byType(OnboardingScreen));
@@ -67,7 +67,7 @@ void main() {
         // Invoke onComplete callback to trigger transition
         onboardingScreen.onComplete!();
         await tester.pump();
-        await Future.delayed(const Duration(milliseconds: 150));
+        await Future<void>.delayed(const Duration(milliseconds: 150));
         await tester.pumpAndSettle();
       });
 
@@ -126,7 +126,7 @@ void main() {
       expect(replayTileFinder, findsOneWidget);
       await tester.tap(replayTileFinder);
       await tester.pump();
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
       await tester.pumpAndSettle();
 
       expect(find.byType(OnboardingScreen), findsOneWidget);

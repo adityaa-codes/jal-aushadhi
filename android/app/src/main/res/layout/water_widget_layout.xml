@@ -95,20 +95,21 @@
     <!-- Quick Action Buttons -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:layout_weight="1"
+        android:minHeight="48dp"
         android:gravity="center"
         android:orientation="horizontal">
 
         <Button
             android:id="@+id/btn_water_250"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="48dp"
             android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
-            android:minHeight="0dp"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
             android:padding="0dp"
             android:text="+250 ml"
             android:textAllCaps="false"
@@ -119,11 +120,12 @@
         <Button
             android:id="@+id/btn_water_500"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="48dp"
             android:layout_marginStart="4dp"
             android:layout_weight="1"
             android:background="@drawable/widget_btn_bg"
-            android:minHeight="0dp"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
             android:padding="0dp"
             android:text="+500 ml"
             android:textAllCaps="false"

@@ -55,7 +55,7 @@ void main() {
     await tester.pump();
     for (int i = 0; i < 50; i++) {
       if (find.text('vault backup exported').evaluate().isNotEmpty) break;
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
     }
     await tester.pumpAndSettle();
@@ -121,7 +121,7 @@ void main() {
     await tester.pump();
     for (int i = 0; i < 50; i++) {
       if (find.text('restore completed').evaluate().isNotEmpty) break;
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
     }
     await tester.pumpAndSettle();

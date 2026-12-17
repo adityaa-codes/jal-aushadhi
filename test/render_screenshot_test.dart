@@ -49,16 +49,26 @@ void main() {
     });
     await tester.pump();
 
+    final tempDir = Directory.systemTemp.createTempSync('jal_aushadhi_shot_');
+    addTearDown(() {
+      if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+    });
+
     // Capture Dashboard
+    late List<int> dashboardPng;
     await tester.runAsync(() async {
       final boundary = boundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 2.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final pngBytes = byteData!.buffer.asUint8List();
+      dashboardPng = pngBytes;
 
-      final file = File('${Directory.systemTemp.path}/jal_aushadhi_dashboard.png');
+      final file = File('${tempDir.path}/jal_aushadhi_dashboard.png');
       await file.writeAsBytes(pngBytes);
     });
+    expect(find.text('jal aushadhi'), findsOneWidget);
+    expect(dashboardPng.length, greaterThan(1000));
+    expect(dashboardPng.sublist(0, 4), equals(<int>[137, 80, 78, 71]));
 
     // Switch to water tab (index 2)
     await tester.tap(find.text('water').last);
@@ -71,16 +81,28 @@ void main() {
     await tester.pump();
 
     // Capture Water Hub
+    late List<int> waterPng;
     await tester.runAsync(() async {
       final boundary = boundaryKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 2.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       final pngBytes = byteData!.buffer.asUint8List();
+      waterPng = pngBytes;
 
-      final file = File('${Directory.systemTemp.path}/jal_aushadhi_water_hub.png');
+      final file = File('${tempDir.path}/jal_aushadhi_water_hub.png');
       await file.writeAsBytes(pngBytes);
     });
+    expect(find.byType(WaterHubScreen), findsOneWidget);
+    expect(find.text('quick add'), findsOneWidget);
+    expect(waterPng.length, greaterThan(1000));
+    expect(waterPng.sublist(0, 4), equals(<int>[137, 80, 78, 71]));
+    expect(tester.takeException(), isNull);
 
-    await tester.pump(const Duration(seconds: 11));
+    for (int i = 0; i < 6; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() => LocalDbService.instance.closeDatabase());
   });
 }

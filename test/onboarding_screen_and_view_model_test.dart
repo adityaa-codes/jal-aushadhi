@@ -178,7 +178,6 @@ void main() {
 
       bool completedCalled = false;
       await vm.completeOnboarding(
-        null,
         onComplete: () {
           completedCalled = true;
         },
@@ -212,7 +211,7 @@ void main() {
 
       // Step 0 content
       expect(find.text('jal aushadhi · clinical vault'), findsWidgets);
-      expect(find.text('100% on-device sqlite encryption'), findsOneWidget);
+      expect(find.text('100% on-device sqlite storage'), findsOneWidget);
       expect(find.text('zero telemetry & analytics'), findsOneWidget);
       expect(find.text('dual health rhythm'), findsOneWidget);
       expect(find.text('next: hydration baseline →'), findsOneWidget);
@@ -287,7 +286,9 @@ void main() {
       expect(find.text('clinical rationale · gastric enzyme dilution'), findsOneWidget);
 
       // Select 15m pre-meal pause
-      await tester.tap(find.text('15m').first);
+      final pause15m = find.text('15m').first;
+      await tester.ensureVisible(pause15m);
+      await tester.tap(pause15m);
       await tester.pump();
       expect(vm.settings.pauseBeforeMealMinutes, equals(15));
     });
@@ -339,7 +340,7 @@ void main() {
                 onPressed: () {
                   Navigator.push(
                     ctx,
-                    MaterialPageRoute(
+                    MaterialPageRoute<void>(
                       builder: (_) => OnboardingScreen(
                         viewModel: vm,
                         onComplete: () {
@@ -399,7 +400,7 @@ void main() {
       await tester.runAsync(() async {
         for (int i = 0; i < 40; i++) {
           if (completed) break;
-          await Future.delayed(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
         }
       });
       await tester.pumpAndSettle();
@@ -448,6 +449,35 @@ void main() {
 
       expect(find.text('clinical vault · replay'), findsOneWidget);
       expect(find.text('save changes & return →'), findsOneWidget);
+    });
+
+    testWidgets('Replay mode preserves initialSettings instead of overwriting with defaults',
+        (WidgetTester tester) async {
+      const existingSettings = UserSettings(
+        bodyWeightKg: 84.0,
+        calorieTarget: 2600,
+        activityLevel: 'intense',
+        biometricLockEnabled: true,
+        hasCompletedOnboarding: true,
+      );
+      final vm = OnboardingViewModel(
+        initialSettings: existingSettings,
+        initialStep: 1,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OnboardingScreen(
+            viewModel: vm,
+            isReplay: true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('84.0 kg'), findsOneWidget);
+      expect(vm.settings.biometricLockEnabled, isTrue);
+      expect(vm.settings.activityLevel, equals('intense'));
     });
   });
 }

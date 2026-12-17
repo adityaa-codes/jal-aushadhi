@@ -46,12 +46,17 @@ class VaultExportDetails {
 }
 
 class BackupService {
-  static final BackupService instance = BackupService._();
-  BackupService._();
+  static BackupService instance = BackupService();
+
+  final LocalDbService? _dbService;
+
+  BackupService({LocalDbService? dbService}) : _dbService = dbService;
+
+  LocalDbService get _db => _dbService ?? LocalDbService.instance;
 
   /// Exports the entire SQLite database into an integrity-verified JSON envelope with full metadata
   Future<VaultExportDetails> exportVaultWithDetails() async {
-    final rawDbJson = await LocalDbService.instance.exportJsonBackup();
+    final rawDbJson = await _db.exportJsonBackup();
     final checksum = sha256.convert(utf8.encode(rawDbJson)).toString();
     final now = DateTime.now();
 
@@ -142,13 +147,19 @@ class BackupService {
         }
 
         onProgress?.call('parsing tables & verifying integrity...', 0.75);
-        final payloadMap = json.decode(rawPayload) as Map<String, dynamic>;
-        final medCount = (payloadMap['medicines'] as List?)?.length ?? 0;
-        final doseCount = (payloadMap['dose_logs'] as List?)?.length ?? 0;
-        final waterCount = (payloadMap['water_logs'] as List?)?.length ?? 0;
+        final payloadDecoded = json.decode(rawPayload);
+        if (payloadDecoded is! Map<String, dynamic>) {
+          return const BackupResult(
+            success: false,
+            message: 'invalid backup structure: payload is not a json object',
+          );
+        }
+        final medCount = (payloadDecoded['medicines'] as List?)?.length ?? 0;
+        final doseCount = (payloadDecoded['dose_logs'] as List?)?.length ?? 0;
+        final waterCount = (payloadDecoded['water_logs'] as List?)?.length ?? 0;
 
         onProgress?.call('writing database tables in atomic transaction...', 0.90);
-        final ok = await LocalDbService.instance.restoreJsonBackup(rawPayload);
+        final ok = await _db.restoreJsonBackup(rawPayload);
         if (ok) {
           onProgress?.call('vault restore complete', 1.0);
           return BackupResult(
@@ -167,32 +178,15 @@ class BackupService {
         }
       }
 
-      // Backward compatibility: raw JSON format
-      onProgress?.call('verifying legacy payload format...', 0.50);
-      final rawMap = decoded is Map<String, dynamic> ? decoded : null;
-      final medCount = rawMap != null ? ((rawMap['medicines'] as List?)?.length ?? 0) : 0;
-      final doseCount = rawMap != null ? ((rawMap['dose_logs'] as List?)?.length ?? 0) : 0;
-      final waterCount = rawMap != null ? ((rawMap['water_logs'] as List?)?.length ?? 0) : 0;
-
-      onProgress?.call('restoring legacy records in transaction...', 0.85);
-      final ok = await LocalDbService.instance.restoreJsonBackup(trimmed);
-      if (ok) {
-        onProgress?.call('legacy restore complete', 1.0);
-        return BackupResult(
-          success: true,
-          message: 'restored legacy backup successfully',
-          medicineCount: medCount,
-          doseLogCount: doseCount,
-          waterLogCount: waterCount,
-        );
-      } else {
-        return const BackupResult(
-          success: false,
-          message: 'invalid backup structure',
-        );
-      }
+      // Unsigned payloads without the integrity envelope cannot verify SHA-256 integrity.
+      return const BackupResult(
+        success: false,
+        message: 'integrity error: missing backup envelope schema and sha-256 checksum',
+      );
     } catch (e) {
-      debugPrint('Backup restore exception: $e');
+      if (kDebugMode) {
+        debugPrint('Backup restore exception: $e');
+      }
       return BackupResult(success: false, message: 'json syntax error: $e');
     }
   }

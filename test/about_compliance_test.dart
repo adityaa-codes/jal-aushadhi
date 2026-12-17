@@ -25,7 +25,7 @@ void main() {
     await tester.runAsync(() async {
       await LocalDbService.instance.database;
       await vm.loadSettings();
-      await Future.delayed(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     });
 
     tester.view.physicalSize = const Size(1080, 3200);
@@ -105,7 +105,7 @@ void main() {
 
     await tester.tap(find.text('copy diagnostic report'));
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 100));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pumpAndSettle();
 

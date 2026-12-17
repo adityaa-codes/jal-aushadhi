@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
+/// Offline status pill badge adapting cleanly across light and dark themes.
 class OfflineBadge extends StatelessWidget {
   final String text;
   final Color? dotColor;
@@ -14,14 +15,15 @@ class OfflineBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final activeDot = dotColor ?? AppColors.sage;
+    final colors = AppColors.of(context);
+    final activeDot = dotColor ?? colors.sage;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: colors.surfaceElevated,
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: colors.border, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -37,7 +39,7 @@ class OfflineBadge extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             text.toLowerCase(),
-            style: AppTypography.microBadge,
+            style: AppTypography.microBadge.copyWith(color: colors.textSecondary),
           ),
         ],
       ),

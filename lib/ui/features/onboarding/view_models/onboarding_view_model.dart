@@ -1,16 +1,19 @@
-import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import '../../../../core/platform/runtime_platform.dart';
 import '../../../../data/repositories/medicine_repository.dart';
 import '../../../../data/repositories/settings_repository.dart';
 import '../../../../data/services/biometric_service.dart';
 import '../../../../data/services/notification_service.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../../domain/models/user_settings.dart';
-import '../../shell/views/main_shell_screen.dart';
 
 class OnboardingViewModel extends ChangeNotifier {
   final SettingsRepository _settingsRepo;
   final MedicineRepository _medicineRepo;
+  final NotificationService? _notificationService;
+  final BiometricService? _biometricService;
+  final bool? _enableNotificationsOverride;
 
   int _currentStep = 0;
   UserSettings _workingSettings;
@@ -18,19 +21,29 @@ class OnboardingViewModel extends ChangeNotifier {
   Medicine? _firstMedicine;
   bool _isLoading = false;
   bool _isNotificationGranted = false;
+  bool _canScheduleExactAlarms = true;
   bool _isBiometricAvailable = false;
   bool _disposed = false;
 
   OnboardingViewModel({
     SettingsRepository? settingsRepo,
     MedicineRepository? medicineRepo,
+    NotificationService? notificationService,
+    BiometricService? biometricService,
+    bool? enableNotificationScheduling,
     UserSettings? initialSettings,
     this.isCleanSlate = true,
     int initialStep = 0,
   })  : _settingsRepo = settingsRepo ?? SettingsRepository(),
         _medicineRepo = medicineRepo ?? MedicineRepository(),
+        _notificationService = notificationService,
+        _biometricService = biometricService,
+        _enableNotificationsOverride = enableNotificationScheduling,
         _workingSettings = initialSettings ?? const UserSettings(),
         _currentStep = initialStep.clamp(0, 4);
+
+  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
+  BiometricService get _biometrics => _biometricService ?? BiometricService.instance;
 
   // --- Getters ---
   int get currentStep => _currentStep;
@@ -38,6 +51,7 @@ class OnboardingViewModel extends ChangeNotifier {
   Medicine? get firstMedicine => _firstMedicine;
   bool get isLoading => _isLoading;
   bool get isNotificationGranted => _isNotificationGranted;
+  bool get canScheduleExactAlarms => _canScheduleExactAlarms;
   bool get isBiometricAvailable => _isBiometricAvailable;
   bool get isFirstStep => _currentStep == 0;
   bool get isLastStep => _currentStep == 4;
@@ -139,14 +153,24 @@ class OnboardingViewModel extends ChangeNotifier {
     _safeNotify();
   }
 
+  void _logNonTestError(String action, Object error) {
+    if (kDebugMode && !RuntimePlatform.isTestEnvironment) {
+      debugPrint('OnboardingViewModel [$action]: $error');
+    }
+  }
+
   Future<void> checkSystemReadiness() async {
     try {
-      final notifGranted = await NotificationService.instance.areNotificationsGranted();
-      final bioAvailable = await BiometricService.instance.isAvailable();
+      final notifGranted = await _notifications.areNotificationsGranted();
+      final exactAllowed = await _notifications.canScheduleExactAlarms();
+      final bioAvailable = await _biometrics.isAvailable();
       _isNotificationGranted = notifGranted;
+      _canScheduleExactAlarms = exactAllowed;
       _isBiometricAvailable = bioAvailable;
-    } catch (_) {
-      // Graceful degradation in mock or headless tests
+    } on MissingPluginException {
+      // Expected in headless unit tests without OS platform channels.
+    } catch (e) {
+      _logNonTestError('checkSystemReadiness', e);
     } finally {
       _safeNotify();
     }
@@ -154,10 +178,29 @@ class OnboardingViewModel extends ChangeNotifier {
 
   Future<void> requestNotificationPermission() async {
     try {
-      final granted = await NotificationService.instance.requestNotificationPermissions();
+      final granted = await _notifications.requestNotificationPermissions();
+      final exactAllowed = await _notifications.canScheduleExactAlarms();
       _isNotificationGranted = granted;
-    } catch (_) {
+      _canScheduleExactAlarms = exactAllowed;
+    } on MissingPluginException {
       _isNotificationGranted = false;
+    } catch (e) {
+      _logNonTestError('requestNotificationPermission', e);
+      _isNotificationGranted = false;
+    } finally {
+      _safeNotify();
+    }
+  }
+
+  /// Requests OS exact alarm permission and updates readiness state.
+  Future<void> requestExactAlarmPermission() async {
+    try {
+      _canScheduleExactAlarms = await _notifications.requestExactAlarmPermission();
+    } on MissingPluginException {
+      _canScheduleExactAlarms = false;
+    } catch (e) {
+      _logNonTestError('requestExactAlarmPermission', e);
+      _canScheduleExactAlarms = false;
     } finally {
       _safeNotify();
     }
@@ -170,8 +213,7 @@ class OnboardingViewModel extends ChangeNotifier {
   }
 
   // --- Onboarding Finalization ---
-  Future<void> completeOnboarding(
-    BuildContext? context, {
+  Future<void> completeOnboarding({
     VoidCallback? onComplete,
     bool isReplay = false,
   }) async {
@@ -195,29 +237,20 @@ class OnboardingViewModel extends ChangeNotifier {
       }
 
       // Schedule all notification cadences safely (skip in test environment to avoid timer leakage)
-      if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+      final shouldSchedule = _enableNotificationsOverride ?? !RuntimePlatform.isTestEnvironment;
+      if (shouldSchedule) {
         try {
           final medicines = await _medicineRepo.getMedicines();
-          await NotificationService.instance
-              .rescheduleAll(
-                settings: finalSettings,
-                medicines: medicines,
-              )
-              .timeout(const Duration(milliseconds: 300), onTimeout: () {});
-        } catch (_) {}
+          await _notifications.rescheduleAll(
+            settings: finalSettings,
+            medicines: medicines,
+          );
+        } catch (e) {
+          _logNonTestError('completeOnboarding.rescheduleAll', e);
+        }
       }
 
       onComplete?.call();
-
-      if (context != null && context.mounted) {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop(true);
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(builder: (_) => const MainShellScreen()),
-          );
-        }
-      }
     } finally {
       _isLoading = false;
       _safeNotify();

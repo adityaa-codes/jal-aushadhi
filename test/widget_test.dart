@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_platform_interface/types/auth_messages.dart';
@@ -90,7 +92,7 @@ void main() {
       // 5. User provides matching biometric authentication -> unlocks
       fakeAuth.authResult = true;
       await tester.tap(find.text('unlock vault'));
-      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump();
 
       // 6. Verify security gate dismissed and shell renders
@@ -99,7 +101,68 @@ void main() {
       expect(find.text('today'), findsOneWidget);
       expect(find.text('meds'), findsOneWidget);
 
-      await tester.pump(const Duration(seconds: 11));
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await tester.pump();
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() => LocalDbService.instance.closeDatabase());
+    });
+
+    testWidgets('cold start MainShellScreen without preloaded settingsVm fails closed when DB locks vault',
+        (WidgetTester tester) async {
+      final fakeAuth = WidgetTestFakeLocalAuth(authResult: false);
+      BiometricService.instance = BiometricService(auth: fakeAuth);
+
+      final tempDir = Directory.systemTemp.createTempSync('jal_aushadhi_cold_start_');
+      final coldDbPath = p.join(tempDir.path, 'cold_start.db');
+      addTearDown(() async {
+        final existing = await LocalDbService.instance.database;
+        await existing.close();
+        LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+
+      LocalDbService.instance.resetForTest(customPath: coldDbPath);
+
+      // Persist biometricLockEnabled = true to disk DB, then simulate cold start by closing & resetting cache
+      await tester.runAsync(() async {
+        final db = await LocalDbService.instance.database;
+        await db.update('user_settings', {'biometricLockEnabled': 1}, where: 'id = 1');
+        await db.close();
+      });
+      LocalDbService.instance.resetForTest(customPath: coldDbPath);
+      expect(LocalDbService.instance.cachedSettings, isNull);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MainShellScreen(),
+        ),
+      );
+      await tester.pump();
+
+      // Frame 0: fail-closed loading gate must never expose dashboard UI before settings load
+      expect(find.text('jal aushadhi'), findsNothing);
+      expect(find.text('today'), findsNothing);
+      expect(find.text('water'), findsNothing);
+
+      // Let postFrameCallback settings load and failed biometric scan finish
+      for (int i = 0; i < 20; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump();
+        if (find.text('vault locked').evaluate().isNotEmpty) break;
+      }
+
+      expect(find.text('vault locked'), findsOneWidget);
+      expect(find.text('unlock vault'), findsOneWidget);
+      expect(find.text('jal aushadhi'), findsNothing);
+
+      for (int i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+        await tester.pump();
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(() => LocalDbService.instance.closeDatabase());
     });
   });
 }

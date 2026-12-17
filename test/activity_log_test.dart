@@ -61,7 +61,7 @@ void main() {
       ),
     );
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
 
@@ -129,7 +129,7 @@ void main() {
 
     await tester.runAsync(() async {
       await tester.tap(undoButtons.first);
-      await Future.delayed(const Duration(milliseconds: 250));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
     });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -137,8 +137,11 @@ void main() {
     // Verify feedback toast appeared
     expect(find.byType(SnackBar), findsOneWidget);
 
-    // Drain timer
-    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await LocalDbService.instance.closeDatabase();
+    });
   });
 
   testWidgets('DashboardScreen has full log button navigating to ActivityLogScreen',
@@ -173,7 +176,7 @@ void main() {
       ),
     );
     await tester.runAsync(() async {
-      await Future.delayed(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pumpAndSettle();
 
@@ -190,7 +193,10 @@ void main() {
     expect(find.text('intake log'), findsOneWidget);
     expect(find.text('+250ml water'), findsWidgets);
 
-    // Drain timer
-    await tester.pump(const Duration(seconds: 11));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await LocalDbService.instance.closeDatabase();
+    });
   });
 }

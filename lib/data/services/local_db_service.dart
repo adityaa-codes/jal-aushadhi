@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -7,36 +6,83 @@ import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/platform/runtime_platform.dart';
 import '../../domain/models/medicine.dart';
 import '../../domain/models/dose_log.dart';
 import '../../domain/models/water_log.dart';
 import '../../domain/models/user_settings.dart';
 
 class LocalDbService {
-  LocalDbService._();
-  static final LocalDbService instance = LocalDbService._();
+  LocalDbService({this.dbPathOverride});
+  static LocalDbService instance = LocalDbService();
+
+  static bool _ffiInitialized = false;
+
+  /// Initializes sqflite_common_ffi at most once on desktop platforms.
+  static void ensureDesktopSqliteInitialized() {
+    if (_ffiInitialized) return;
+    if (!kIsWeb && RuntimePlatform.isDesktop) {
+      sqfliteFfiInit();
+      if (databaseFactory != databaseFactoryFfi) {
+        databaseFactory = databaseFactoryFfi;
+      }
+      _ffiInitialized = true;
+    }
+  }
 
   Database? _db;
+  Future<Database>? _dbInitFuture;
   String? dbPathOverride;
+  UserSettings? _cachedSettings;
   final _uuid = const Uuid();
+
+  UserSettings? get cachedSettings => _cachedSettings;
+
+  Future<void> closeDatabase() async {
+    final pendingInit = _dbInitFuture;
+    _dbInitFuture = null;
+    if (pendingInit != null) {
+      try {
+        final db = await pendingInit;
+        if (db.isOpen) await db.close();
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('LocalDbService.closeDatabase init error: $e');
+        }
+      }
+    }
+    final db = _db;
+    _db = null;
+    _cachedSettings = null;
+    if (db != null && db.isOpen) {
+      await db.close();
+    }
+  }
 
   void resetForTest({String? customPath}) {
     _db = null;
+    _dbInitFuture = null;
+    _cachedSettings = null;
     dbPathOverride = customPath;
   }
 
   Future<Database> get database async {
-    if (_db != null) return _db!;
-    _db = await _initDatabase();
-    return _db!;
+    if (_db != null && _db!.isOpen) return _db!;
+    _dbInitFuture ??= _initDatabase().then((db) {
+      _db = db;
+      _dbInitFuture = null;
+      return db;
+    }).catchError((Object e) {
+      _dbInitFuture = null;
+      throw e;
+    });
+    return _dbInitFuture!;
   }
 
+  static const int databaseVersion = 2;
+
   Future<Database> _initDatabase() async {
-    // initialize sqflite FFI for Linux / Desktop / Unit Tests
-    if (!kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-    }
+    ensureDesktopSqliteInitialized();
 
     String dbPath;
     if (dbPathOverride != null) {
@@ -50,7 +96,10 @@ class LocalDbService {
 
     return await openDatabase(
       dbPath,
-      version: 1,
+      version: databaseVersion,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE medicines (
@@ -81,6 +130,7 @@ class LocalDbService {
             unit TEXT NOT NULL,
             action TEXT NOT NULL,
             timestamp TEXT NOT NULL,
+            timestampMs INTEGER NOT NULL DEFAULT 0,
             notes TEXT
           )
         ''');
@@ -90,6 +140,7 @@ class LocalDbService {
             id TEXT PRIMARY KEY,
             amountMl INTEGER NOT NULL,
             timestamp TEXT NOT NULL,
+            timestampMs INTEGER NOT NULL DEFAULT 0,
             mealContext TEXT NOT NULL
           )
         ''');
@@ -117,36 +168,98 @@ class LocalDbService {
           )
         ''');
 
+        await db.execute('CREATE INDEX idx_dose_logs_ts ON dose_logs (timestampMs)');
+        await db.execute('CREATE INDEX idx_water_logs_ts ON water_logs (timestampMs)');
+
         // seed initial default settings & data
         await _seedInitialData(db);
+        _cachedSettings = const UserSettings(hasCompletedOnboarding: false);
       },
-      onOpen: (db) async {
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN themeMode TEXT DEFAULT 'dark'");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN biometricLockEnabled INTEGER DEFAULT 0");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN autoRescheduleOnBoot INTEGER DEFAULT 1");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN pauseBeforeMealMinutes INTEGER DEFAULT 30");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN customTargetWaterMl INTEGER");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE user_settings ADD COLUMN hasCompletedOnboarding INTEGER DEFAULT 0");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE medicines ADD COLUMN isCritical INTEGER DEFAULT 0");
-        } catch (_) {}
-        try {
-          await db.execute("ALTER TABLE medicines ADD COLUMN instructions TEXT DEFAULT ''");
-        } catch (_) {}
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await _upgradeV1ToV2(db);
+        }
       },
     );
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final columns = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = columns.any((col) => col['name'] == column);
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
+  }
+
+  Future<void> _upgradeV1ToV2(Database db) async {
+    await _addColumnIfMissing(db, 'user_settings', 'themeMode', "TEXT DEFAULT 'dark'");
+    await _addColumnIfMissing(db, 'user_settings', 'biometricLockEnabled', 'INTEGER DEFAULT 0');
+    await _addColumnIfMissing(db, 'user_settings', 'autoRescheduleOnBoot', 'INTEGER DEFAULT 1');
+    await _addColumnIfMissing(db, 'user_settings', 'pauseBeforeMealMinutes', 'INTEGER DEFAULT 30');
+    await _addColumnIfMissing(db, 'user_settings', 'customTargetWaterMl', 'INTEGER');
+    await _addColumnIfMissing(db, 'user_settings', 'hasCompletedOnboarding', 'INTEGER DEFAULT 0');
+    await _addColumnIfMissing(db, 'medicines', 'isCritical', 'INTEGER DEFAULT 0');
+    await _addColumnIfMissing(db, 'medicines', 'instructions', "TEXT DEFAULT ''");
+    await _addColumnIfMissing(db, 'dose_logs', 'timestampMs', 'INTEGER NOT NULL DEFAULT 0');
+    await _addColumnIfMissing(db, 'water_logs', 'timestampMs', 'INTEGER NOT NULL DEFAULT 0');
+
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_dose_logs_ts ON dose_logs (timestampMs)');
+    await db.execute('CREATE INDEX IF NOT EXISTS idx_water_logs_ts ON water_logs (timestampMs)');
+
+    await db.transaction((txn) async {
+      final doseRows = await txn.query('dose_logs', columns: ['id', 'timestamp', 'timestampMs']);
+      for (final row in doseRows) {
+        final rawTs = row['timestamp'] as String?;
+        final parsed = rawTs != null ? DateTime.tryParse(rawTs) : null;
+        if (parsed != null) {
+          await txn.update(
+            'dose_logs',
+            {
+              'timestamp': parsed.toUtc().toIso8601String(),
+              'timestampMs': parsed.millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+
+      final waterRows = await txn.query('water_logs', columns: ['id', 'timestamp', 'timestampMs']);
+      for (final row in waterRows) {
+        final rawTs = row['timestamp'] as String?;
+        final parsed = rawTs != null ? DateTime.tryParse(rawTs) : null;
+        if (parsed != null) {
+          await txn.update(
+            'water_logs',
+            {
+              'timestamp': parsed.toUtc().toIso8601String(),
+              'timestampMs': parsed.millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+
+      final medRows = await txn.query('medicines', columns: ['id', 'createdAt']);
+      for (final row in medRows) {
+        final rawTs = row['createdAt'] as String?;
+        final parsed = rawTs != null ? DateTime.tryParse(rawTs) : null;
+        if (parsed != null) {
+          await txn.update(
+            'medicines',
+            {'createdAt': parsed.toUtc().toIso8601String()},
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        }
+      }
+    });
   }
 
   Future<void> _seedInitialData(DatabaseExecutor db, {bool hasCompletedOnboarding = false}) async {
@@ -307,21 +420,227 @@ class LocalDbService {
     await db.delete('medicines', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// Atomically toggles a today's dose action and adjusts live DB stock inside one transaction.
+  Future<({String effect, DoseLog? activeLog, Medicine? updatedMed, bool triggeredLowStock})>
+      mutateDoseToggleTransaction({
+    required Medicine med,
+    required String targetAction,
+    required int snoozeMinutes,
+    required String newLogId,
+    required DateTime now,
+  }) async {
+    final db = await database;
+    final normalizedAction = targetAction.trim().toLowerCase();
+    final dayStartMs = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    final dayEndMs = DateTime(now.year, now.month, now.day + 1).millisecondsSinceEpoch;
+
+    return await db.transaction((txn) async {
+      final liveMedRows = await txn.query('medicines', where: 'id = ?', whereArgs: [med.id], limit: 1);
+      final hasLiveMed = liveMedRows.isNotEmpty;
+      final liveMed = hasLiveMed ? Medicine.fromMap(liveMedRows.first) : med;
+
+      final existingRows = await txn.query(
+        'dose_logs',
+        where: 'medicineId = ? AND timestampMs >= ? AND timestampMs < ?',
+        whereArgs: [med.id, dayStartMs, dayEndMs],
+        orderBy: 'timestampMs DESC',
+        limit: 1,
+      );
+      final existing = existingRows.isNotEmpty ? DoseLog.fromMap(existingRows.first) : null;
+
+      if (existing != null) {
+        final existingAction = existing.action.toLowerCase();
+        if (existingAction == normalizedAction) {
+          if (normalizedAction == 'snooze') {
+            final updatedLog = DoseLog(
+              id: existing.id,
+              medicineId: liveMed.id,
+              medicineName: liveMed.name,
+              dosage: liveMed.dosage,
+              unit: liveMed.unit,
+              action: 'snooze',
+              timestamp: now,
+              notes: 'snoozed ${snoozeMinutes}m',
+            );
+            await txn.update('dose_logs', updatedLog.toMap(), where: 'id = ?', whereArgs: [existing.id]);
+            return (effect: 'snooze', activeLog: updatedLog, updatedMed: liveMed, triggeredLowStock: false);
+          }
+
+          // Toggle off -> delete existing log and restore stock if taken
+          await txn.delete('dose_logs', where: 'id = ?', whereArgs: [existing.id]);
+          Medicine nextMed = liveMed;
+          if (existingAction == 'taken' && existing.notes != 'depleted_stock' && hasLiveMed) {
+            nextMed = liveMed.copyWith(currentStock: liveMed.currentStock + 1);
+            await txn.update('medicines', nextMed.toMap(), where: 'id = ?', whereArgs: [nextMed.id]);
+          }
+          return (effect: 'untoggled', activeLog: null, updatedMed: nextMed, triggeredLowStock: false);
+        } else {
+          final wasTaken = existingAction == 'taken';
+          final willBeTaken = normalizedAction == 'taken';
+          final wasDepleted = existing.notes == 'depleted_stock';
+          final willBeDepleted = willBeTaken && liveMed.currentStock <= 0;
+
+          final updatedLog = DoseLog(
+            id: existing.id,
+            medicineId: liveMed.id,
+            medicineName: liveMed.name,
+            dosage: liveMed.dosage,
+            unit: liveMed.unit,
+            action: normalizedAction,
+            timestamp: now,
+            notes: normalizedAction == 'snooze'
+                ? 'snoozed ${snoozeMinutes}m'
+                : (willBeDepleted ? 'depleted_stock' : null),
+          );
+          await txn.update('dose_logs', updatedLog.toMap(), where: 'id = ?', whereArgs: [existing.id]);
+
+          Medicine nextMed = liveMed;
+          bool triggeredLowStock = false;
+          if (wasTaken && !willBeTaken && !wasDepleted && hasLiveMed) {
+            nextMed = liveMed.copyWith(currentStock: liveMed.currentStock + 1);
+            await txn.update('medicines', nextMed.toMap(), where: 'id = ?', whereArgs: [nextMed.id]);
+          } else if (!wasTaken && willBeTaken && liveMed.currentStock > 0 && hasLiveMed) {
+            nextMed = liveMed.copyWith(currentStock: liveMed.currentStock - 1);
+            await txn.update('medicines', nextMed.toMap(), where: 'id = ?', whereArgs: [nextMed.id]);
+            triggeredLowStock = !liveMed.isLowStock && nextMed.isActive && nextMed.isLowStock;
+          }
+          return (
+            effect: normalizedAction,
+            activeLog: updatedLog,
+            updatedMed: nextMed,
+            triggeredLowStock: triggeredLowStock,
+          );
+        }
+      }
+
+      // No existing log today -> insert fresh log and decrement live stock if taken
+      final willBeDepleted = normalizedAction == 'taken' && liveMed.currentStock <= 0;
+      final newLog = DoseLog(
+        id: newLogId,
+        medicineId: liveMed.id,
+        medicineName: liveMed.name,
+        dosage: liveMed.dosage,
+        unit: liveMed.unit,
+        action: normalizedAction,
+        timestamp: now,
+        notes: normalizedAction == 'snooze'
+            ? 'snoozed ${snoozeMinutes}m'
+            : (willBeDepleted ? 'depleted_stock' : null),
+      );
+      await txn.insert('dose_logs', newLog.toMap());
+
+      Medicine nextMed = liveMed;
+      bool triggeredLowStock = false;
+      if (normalizedAction == 'taken' && liveMed.currentStock > 0 && hasLiveMed) {
+        nextMed = liveMed.copyWith(currentStock: liveMed.currentStock - 1);
+        await txn.update('medicines', nextMed.toMap(), where: 'id = ?', whereArgs: [nextMed.id]);
+        triggeredLowStock = !liveMed.isLowStock && nextMed.isActive && nextMed.isLowStock;
+      }
+      return (
+        effect: normalizedAction,
+        activeLog: newLog,
+        updatedMed: nextMed,
+        triggeredLowStock: triggeredLowStock,
+      );
+    });
+  }
+
+  /// Atomically logs a dose and adjusts live stock inside one SQLite transaction.
+  Future<({Medicine? updatedMed, bool triggeredLowStock})> insertDoseWithStockTransaction(DoseLog log) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final liveMedRows = await txn.query('medicines', where: 'id = ?', whereArgs: [log.medicineId], limit: 1);
+      final hasLiveMed = liveMedRows.isNotEmpty;
+      final liveMed = hasLiveMed ? Medicine.fromMap(liveMedRows.first) : null;
+
+      final isTaken = log.action.toLowerCase() == 'taken';
+      final willBeDepleted = isTaken && (liveMed == null || liveMed.currentStock <= 0);
+      final logToInsert = isTaken && willBeDepleted && log.notes == null
+          ? DoseLog(
+              id: log.id,
+              medicineId: log.medicineId,
+              medicineName: log.medicineName,
+              dosage: log.dosage,
+              unit: log.unit,
+              action: log.action,
+              timestamp: log.timestamp,
+              notes: 'depleted_stock',
+            )
+          : log;
+      await txn.insert('dose_logs', logToInsert.toMap());
+
+      if (isTaken && liveMed != null && liveMed.currentStock > 0) {
+        final nextMed = liveMed.copyWith(currentStock: liveMed.currentStock - 1);
+        await txn.update('medicines', nextMed.toMap(), where: 'id = ?', whereArgs: [nextMed.id]);
+        final triggeredLow = !liveMed.isLowStock && nextMed.isActive && nextMed.isLowStock;
+        return (updatedMed: nextMed, triggeredLowStock: triggeredLow);
+      }
+      return (updatedMed: liveMed, triggeredLowStock: false);
+    });
+  }
+
+  /// Atomically deletes a dose log and restores stock if the log consumed stock.
+  Future<({String? medicineId, String? action})> deleteDoseLogAndRestoreStockTransaction(
+    String logId, {
+    String? fallbackMedicineId,
+    String? fallbackAction,
+    String? fallbackNotes,
+  }) async {
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query('dose_logs', where: 'id = ?', whereArgs: [logId], limit: 1);
+      final existing = rows.isNotEmpty ? DoseLog.fromMap(rows.first) : null;
+      final medId = existing?.medicineId ?? fallbackMedicineId;
+      final action = existing?.action ?? fallbackAction;
+      final notes = existing?.notes ?? fallbackNotes;
+
+      await txn.delete('dose_logs', where: 'id = ?', whereArgs: [logId]);
+
+      if (medId != null && action?.toLowerCase() == 'taken' && notes != 'depleted_stock') {
+        final liveMedRows = await txn.query('medicines', where: 'id = ?', whereArgs: [medId], limit: 1);
+        if (liveMedRows.isNotEmpty) {
+          final liveMed = Medicine.fromMap(liveMedRows.first);
+          final updated = liveMed.copyWith(currentStock: liveMed.currentStock + 1);
+          await txn.update('medicines', updated.toMap(), where: 'id = ?', whereArgs: [updated.id]);
+        }
+      }
+      return (medicineId: medId, action: action);
+    });
+  }
+
+  /// Atomically adds stock to a medicine using its live DB stock value.
+  Future<Medicine?> refillMedicineStockTransaction(String medId, int addedPills) async {
+    if (addedPills <= 0) return null;
+    final db = await database;
+    return await db.transaction((txn) async {
+      final rows = await txn.query('medicines', where: 'id = ?', whereArgs: [medId], limit: 1);
+      if (rows.isEmpty) return null;
+      final liveMed = Medicine.fromMap(rows.first);
+      final nextStock = liveMed.currentStock + addedPills;
+      final updated = liveMed.copyWith(
+        currentStock: nextStock,
+        totalQuantity: liveMed.totalQuantity < nextStock ? nextStock : liveMed.totalQuantity,
+      );
+      await txn.update('medicines', updated.toMap(), where: 'id = ?', whereArgs: [updated.id]);
+      return updated;
+    });
+  }
+
   // --- DOSE LOGS ---
   Future<List<DoseLog>> getDoseLogs({DateTime? date}) async {
     final db = await database;
     if (date != null) {
-      final start = DateTime(date.year, date.month, date.day).toIso8601String();
-      final nextDay = DateTime(date.year, date.month, date.day + 1).toIso8601String();
+      final startMs = DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
+      final nextDayMs = DateTime(date.year, date.month, date.day + 1).millisecondsSinceEpoch;
       final maps = await db.query(
         'dose_logs',
-        where: 'timestamp >= ? AND timestamp < ?',
-        whereArgs: [start, nextDay],
-        orderBy: 'timestamp DESC',
+        where: 'timestampMs >= ? AND timestampMs < ?',
+        whereArgs: [startMs, nextDayMs],
+        orderBy: 'timestampMs DESC',
       );
       return maps.map((m) => DoseLog.fromMap(m)).toList();
     }
-    final maps = await db.query('dose_logs', orderBy: 'timestamp DESC');
+    final maps = await db.query('dose_logs', orderBy: 'timestampMs DESC');
     return maps.map((m) => DoseLog.fromMap(m)).toList();
   }
 
@@ -343,13 +662,13 @@ class LocalDbService {
   // --- WATER LOGS ---
   Future<List<WaterLog>> getWaterLogsForDate(DateTime date) async {
     final db = await database;
-    final start = DateTime(date.year, date.month, date.day).toIso8601String();
-    final nextDay = DateTime(date.year, date.month, date.day + 1).toIso8601String();
+    final startMs = DateTime(date.year, date.month, date.day).millisecondsSinceEpoch;
+    final nextDayMs = DateTime(date.year, date.month, date.day + 1).millisecondsSinceEpoch;
     final maps = await db.query(
       'water_logs',
-      where: 'timestamp >= ? AND timestamp < ?',
-      whereArgs: [start, nextDay],
-      orderBy: 'timestamp DESC',
+      where: 'timestampMs >= ? AND timestampMs < ?',
+      whereArgs: [startMs, nextDayMs],
+      orderBy: 'timestampMs DESC',
     );
     return maps.map((m) => WaterLog.fromMap(m)).toList();
   }
@@ -358,9 +677,9 @@ class LocalDbService {
     final db = await database;
     final maps = await db.query(
       'water_logs',
-      where: 'timestamp >= ? AND timestamp < ?',
-      whereArgs: [start.toIso8601String(), end.toIso8601String()],
-      orderBy: 'timestamp ASC',
+      where: 'timestampMs >= ? AND timestampMs < ?',
+      whereArgs: [start.millisecondsSinceEpoch, end.millisecondsSinceEpoch],
+      orderBy: 'timestampMs ASC',
     );
     return maps.map((m) => WaterLog.fromMap(m)).toList();
   }
@@ -377,7 +696,7 @@ class LocalDbService {
 
   Future<List<WaterLog>> getAllWaterLogs() async {
     final db = await database;
-    final maps = await db.query('water_logs', orderBy: 'timestamp DESC');
+    final maps = await db.query('water_logs', orderBy: 'timestampMs DESC');
     return maps.map((m) => WaterLog.fromMap(m)).toList();
   }
 
@@ -386,30 +705,37 @@ class LocalDbService {
     final db = await database;
     final maps = await db.query('user_settings', where: 'id = ?', whereArgs: [1]);
     if (maps.isNotEmpty) {
-      return UserSettings.fromMap(maps.first);
+      final settings = UserSettings.fromMap(maps.first);
+      _cachedSettings = settings;
+      return settings;
     }
-    return const UserSettings();
+    const defaults = UserSettings();
+    _cachedSettings = defaults;
+    return defaults;
   }
 
   Future<void> saveUserSettings(UserSettings settings) async {
     final db = await database;
-    final map = settings.toMap();
+    final normalized = settings.copyWith(id: 1);
+    final map = normalized.toMap();
     map['id'] = 1;
     await db.insert('user_settings', map, conflictAlgorithm: ConflictAlgorithm.replace);
+    _cachedSettings = normalized;
   }
 
   // --- VAULT INITIALIZATION & ONBOARDING ---
   Future<void> initializeCleanVault(UserSettings settings) async {
     final db = await database;
+    final updated = settings.copyWith(id: 1, hasCompletedOnboarding: true);
     await db.transaction((txn) async {
       await txn.delete('medicines');
       await txn.delete('dose_logs');
       await txn.delete('water_logs');
-      final updated = settings.copyWith(hasCompletedOnboarding: true);
       final map = updated.toMap();
       map['id'] = 1;
       await txn.insert('user_settings', map, conflictAlgorithm: ConflictAlgorithm.replace);
     });
+    _cachedSettings = updated;
   }
 
   Future<void> seedDemoRegimen([UserSettings? settings]) async {
@@ -419,12 +745,16 @@ class LocalDbService {
       await txn.delete('dose_logs');
       await txn.delete('water_logs');
       if (settings != null) {
-        final updated = settings.copyWith(hasCompletedOnboarding: true);
+        final updated = settings.copyWith(id: 1, hasCompletedOnboarding: true);
         final map = updated.toMap();
         map['id'] = 1;
         await txn.insert('user_settings', map, conflictAlgorithm: ConflictAlgorithm.replace);
+        _cachedSettings = updated;
       } else {
         await txn.rawUpdate('UPDATE user_settings SET hasCompletedOnboarding = 1 WHERE id = 1');
+        if (_cachedSettings != null) {
+          _cachedSettings = _cachedSettings!.copyWith(hasCompletedOnboarding: true);
+        }
       }
       await _seedDemoData(txn, DateTime.now());
     });
@@ -452,50 +782,104 @@ class LocalDbService {
 
   Future<bool> restoreJsonBackup(String jsonStr) async {
     try {
-      final data = json.decode(jsonStr) as Map<String, dynamic>;
+      final decoded = json.decode(jsonStr);
+      if (decoded is! Map<String, dynamic>) {
+        return false;
+      }
+
+      const allowedKeys = {'medicines', 'dose_logs', 'water_logs', 'user_settings'};
+      final hasTable = decoded.keys.any(allowedKeys.contains);
+      if (!hasTable) {
+        return false;
+      }
+
+      // Validate and normalize every record before starting the database transaction.
+      final medicines = decoded.containsKey('medicines')
+          ? (decoded['medicines'] as List)
+              .map((m) => Medicine.fromMap(Map<String, dynamic>.from(m as Map)))
+              .toList()
+          : null;
+      final doseLogs = decoded.containsKey('dose_logs')
+          ? (decoded['dose_logs'] as List)
+              .map((dl) => DoseLog.fromMap(Map<String, dynamic>.from(dl as Map)))
+              .toList()
+          : null;
+      final waterLogs = decoded.containsKey('water_logs')
+          ? (decoded['water_logs'] as List)
+              .map((wl) => WaterLog.fromMap(Map<String, dynamic>.from(wl as Map)))
+              .toList()
+          : null;
+      final settingsList = decoded.containsKey('user_settings')
+          ? (decoded['user_settings'] as List)
+              .map((us) => UserSettings.fromMap(Map<String, dynamic>.from(us as Map)).copyWith(id: 1))
+              .toList()
+          : null;
+
       final db = await database;
+      UserSettings? restoredSettings;
       await db.transaction((txn) async {
-        if (data.containsKey('medicines')) {
+        if (medicines != null) {
           await txn.delete('medicines');
-          for (final m in data['medicines'] as List) {
-            await txn.insert('medicines', Map<String, dynamic>.from(m as Map));
+          for (final m in medicines) {
+            await txn.insert('medicines', m.toMap());
           }
         }
-        if (data.containsKey('dose_logs')) {
+        if (doseLogs != null) {
           await txn.delete('dose_logs');
-          for (final dl in data['dose_logs'] as List) {
-            await txn.insert('dose_logs', Map<String, dynamic>.from(dl as Map));
+          for (final dl in doseLogs) {
+            await txn.insert('dose_logs', dl.toMap());
           }
         }
-        if (data.containsKey('water_logs')) {
+        if (waterLogs != null) {
           await txn.delete('water_logs');
-          for (final wl in data['water_logs'] as List) {
-            await txn.insert('water_logs', Map<String, dynamic>.from(wl as Map));
+          for (final wl in waterLogs) {
+            await txn.insert('water_logs', wl.toMap());
           }
         }
-        if (data.containsKey('user_settings')) {
-          await txn.delete('user_settings');
-          for (final us in data['user_settings'] as List) {
-            await txn.insert('user_settings', Map<String, dynamic>.from(us as Map));
+        if (settingsList != null) {
+          if (settingsList.isNotEmpty) {
+            await txn.delete('user_settings');
+            final primarySettings = settingsList.first.copyWith(id: 1);
+            final map = primarySettings.toMap();
+            map['id'] = 1;
+            await txn.insert('user_settings', map, conflictAlgorithm: ConflictAlgorithm.replace);
+            restoredSettings = primarySettings;
+          } else {
+            // Do not leave user_settings empty when backup includes an empty array.
+            final existing = await txn.query('user_settings', where: 'id = ?', whereArgs: [1]);
+            if (existing.isEmpty) {
+              const fallback = UserSettings(hasCompletedOnboarding: true);
+              await txn.insert('user_settings', fallback.toMap()..['id'] = 1);
+              restoredSettings = fallback;
+            }
           }
         }
       });
+      if (restoredSettings != null) {
+        _cachedSettings = restoredSettings;
+      }
       return true;
     } catch (e) {
-      debugPrint('Restore error: $e');
+      if (kDebugMode) {
+        debugPrint('Restore error: $e');
+      }
       return false;
     }
   }
 
   Future<void> clearAllData() async {
     final db = await database;
+    const cleanDefaults = UserSettings(hasCompletedOnboarding: false);
     await db.transaction((txn) async {
       await txn.delete('medicines');
       await txn.delete('dose_logs');
       await txn.delete('water_logs');
       await txn.delete('user_settings');
-      await _seedInitialData(txn);
+      final map = cleanDefaults.toMap();
+      map['id'] = 1;
+      await txn.insert('user_settings', map);
     });
+    _cachedSettings = cleanDefaults;
   }
 
   Future<Map<String, dynamic>> getStorageStats() async {
@@ -505,12 +889,18 @@ class LocalDbService {
     final waterCount = Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM water_logs')) ?? 0;
     final totalRecords = medsCount + dosesCount + waterCount;
 
+    final pageCount = Sqflite.firstIntValue(await db.rawQuery('PRAGMA page_count')) ?? 0;
+    final pageSize = Sqflite.firstIntValue(await db.rawQuery('PRAGMA page_size')) ?? 0;
+    final dbBytes = pageCount * pageSize;
+    final estimatedKb = dbBytes > 0 ? (dbBytes / 1024).ceil() : 0;
+
     return {
       'totalRecords': totalRecords,
       'medsCount': medsCount,
       'dosesCount': dosesCount,
       'waterCount': waterCount,
-      'estimatedKb': (totalRecords * 2.4).round() + 12,
+      'dbBytes': dbBytes,
+      'estimatedKb': estimatedKb,
     };
   }
 }
