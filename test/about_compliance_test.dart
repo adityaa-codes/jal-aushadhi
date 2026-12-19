@@ -49,7 +49,7 @@ void main() {
     // 2. Verify About & Compliance section is visible
     final aboutHeaderFinder = find.text('about & legal compliance');
     expect(aboutHeaderFinder, findsOneWidget);
-    expect(find.text('v1.0.0 (build 1)'), findsOneWidget);
+    expect(find.text('v1.1.0 (build 2)'), findsOneWidget);
     expect(find.text('privacy-first · zero telemetry · open-source attribution'), findsOneWidget);
 
     // 3. Test Medical Disclaimer Dialog
@@ -105,7 +105,7 @@ void main() {
 
     expect(copiedClipboardText, isNotNull);
     expect(copiedClipboardText, contains('Jal-Aushadhi Diagnostics Report'));
-    expect(copiedClipboardText, contains('App Version: 1.0.0 (build 1)'));
+    expect(copiedClipboardText, contains('App Version: 1.1.0 (build 2)'));
     expect(copiedClipboardText, contains('Environment: 100% Offline Local SQLite'));
 
     // Dismiss contact dialog

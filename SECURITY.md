@@ -16,7 +16,7 @@ Key storage and security characteristics verified in the repository:
 
 | Version | Status |
 | --- | --- |
-| `1.0.x` | Supported on `main` |
+| `1.1.x` | Supported on `main` |
 
 ## Reporting a vulnerability
 
