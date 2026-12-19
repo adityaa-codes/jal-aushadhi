@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 
@@ -37,9 +37,11 @@ class OfflineBadge extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 5),
-          Text(
-            text.toLowerCase(),
-            style: AppTypography.microBadge.copyWith(color: colors.textSecondary),
+          Flexible(
+            child: Text(
+              text.toLowerCase(),
+              style: AppTypography.microBadge.copyWith(color: colors.textSecondary),
+            ),
           ),
         ],
       ),

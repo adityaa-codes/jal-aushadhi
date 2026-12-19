@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../domain/models/dose_log.dart';
 import '../../../domain/models/medicine.dart';
@@ -7,6 +7,14 @@ import '../theme/app_typography.dart';
 import 'app_feedback.dart';
 import 'dose_toggle_group.dart';
 
+/// Extracts recorded snooze duration in minutes from [notes], defaulting to [fallback].
+int parseSnoozeMinutes(String? notes, {int fallback = 15}) {
+  if (notes == null || notes.isEmpty) return fallback;
+  final match = RegExp(r'(\d+)\s*m').firstMatch(notes);
+  final parsed = match != null ? int.tryParse(match.group(1)!) : null;
+  return (parsed != null && parsed > 0) ? parsed : fallback;
+}
+
 /// Displays consistent snackbar feedback after logging, updating, or clearing a dose.
 void showDoseActionFeedback(
   BuildContext context,
@@ -14,12 +22,13 @@ void showDoseActionFeedback(
   DoseLog? newStatus,
 ) {
   final colors = AppColors.of(context);
+  final snoozeMin = parseSnoozeMinutes(newStatus?.notes);
   final message = newStatus == null
       ? '↺ ${medicine.name} cleared'
       : (newStatus.action == 'taken'
           ? '✓ ${medicine.name} taken'
           : (newStatus.action == 'snooze'
-              ? '⏰ ${medicine.name} snoozed (+15m)'
+              ? '⏰ ${medicine.name} snoozed (+${snoozeMin}m)'
               : '✕ ${medicine.name} skipped'));
 
   AppFeedback.show(
@@ -113,7 +122,9 @@ class MedicineDoseCard extends StatelessWidget {
     }
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 240),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
       curve: Curves.easeOutCubic,
       margin: EdgeInsets.only(bottom: marginBottom),
       padding: padding,
@@ -151,51 +162,64 @@ class MedicineDoseCard extends StatelessWidget {
               ],
             ),
           const SizedBox(height: 3),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${medicine.scheduledTime} · ${medicine.foodTiming}',
-                  style: AppTypography.mono(
-                    fontSize: emphasizeCriticalBorder ? 12 : 12.5,
-                    color: colors.textSecondary,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (showStatusChip && status != null) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: status!.action == 'taken'
-                        ? colors.sageMuted
-                        : (status!.action == 'snooze'
-                            ? colors.alertAmberMuted
-                            : colors.surfaceElevated),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
                   child: Text(
-                    status!.action == 'taken'
-                        ? '✓ ${DateFormat('HH:mm').format(status!.timestamp)}'
-                        : (status!.action == 'snooze' ? '⏰ +15m' : '✕ skipped'),
+                    '${medicine.scheduledTime} · ${medicine.foodTiming}',
                     style: AppTypography.mono(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: status!.action == 'taken'
-                          ? colors.sage
-                          : (status!.action == 'snooze'
-                              ? colors.alertAmber
-                              : colors.textTertiary),
+                      fontSize: emphasizeCriticalBorder ? 12 : 12.5,
+                      color: colors.textSecondary,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (showStatusChip && status != null) ...[
+                  const SizedBox(width: 6),
+                  Semantics(
+                    label: status!.action == 'taken'
+                        ? 'Taken at ${DateFormat('HH:mm').format(status!.timestamp)}'
+                        : (status!.action == 'snooze'
+                            ? 'Snoozed for ${parseSnoozeMinutes(status!.notes)} minutes'
+                            : 'Skipped'),
+                    excludeSemantics: true,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: status!.action == 'taken'
+                            ? colors.sageMuted
+                            : (status!.action == 'snooze'
+                                ? colors.alertAmberMuted
+                                : colors.surfaceElevated),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                      child: Text(
+                        status!.action == 'taken'
+                            ? '✓ ${DateFormat('HH:mm').format(status!.timestamp)}'
+                            : (status!.action == 'snooze'
+                                ? '⏰ +${parseSnoozeMinutes(status!.notes)}m'
+                                : '✕ skipped'),
+                        style: AppTypography.mono(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: status!.action == 'taken'
+                              ? colors.sage
+                              : (status!.action == 'snooze'
+                                  ? colors.alertAmber
+                                  : colors.textTertiary),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
           const SizedBox(height: 10),
           DoseToggleGroup(
             currentAction: status?.action,
+            medicineName: medicine.name,
             onToggle: onToggleDose,
           ),
           if (footer != null) ...[

@@ -1,15 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
-import 'package:jal_aushadhi/data/repositories/water_repository.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
 import 'package:jal_aushadhi/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:jal_aushadhi/ui/features/settings/views/settings_screen.dart';
 import 'package:jal_aushadhi/ui/features/water/views/water_hub_screen.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -17,10 +15,6 @@ void main() {
     AppTypography.useGoogleFonts = false;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   group('UserSettings Model - Pre/Post Meal Pause & Custom Target Override', () {
@@ -93,7 +87,9 @@ void main() {
 
   group('LocalDbService - Database Schema & Persistence', () {
     test('Persists and retrieves configurable pre/post meal pause and custom target', () async {
-      final dbService = LocalDbService.instance;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final dbService = deps.dbService;
       const customSettings = UserSettings(
         pauseBeforeMealMinutes: 15,
         pauseAfterMealMinutes: 60,
@@ -112,9 +108,14 @@ void main() {
 
   group('WaterViewModel - Cadence Schedule & Meal Pause Logic', () {
     test('dynamicCadenceSlots respects both pauseBeforeMealMinutes and pauseAfterMealMinutes', () async {
-      final waterRepo = WaterRepository();
-      final settingsRepo = SettingsRepository();
-      final vm = WaterViewModel(waterRepo: waterRepo, settingsRepo: settingsRepo);
+      final deps = createScopedTestDependencies();
+      final waterRepo = deps.waterRepo;
+      final settingsRepo = deps.settingsRepo;
+      final vm = WaterViewModel(dependencies: deps, waterRepo: waterRepo, settingsRepo: settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await settingsRepo.saveSettings(const UserSettings(
         wakeTime: '07:00',
@@ -146,7 +147,12 @@ void main() {
     });
 
     test('isMealPause helper identifies pre-meal and post-meal windows correctly', () async {
-      final vm = WaterViewModel(settingsRepo: SettingsRepository());
+      final deps = createScopedTestDependencies();
+      final vm = WaterViewModel(dependencies: deps, settingsRepo: deps.settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
       final now = DateTime.now();
 
       // Breakfast at 08:00, pre-meal pause 30m, post-meal pause 45m
@@ -171,16 +177,21 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final settingsVm = SettingsViewModel(settingsRepo: SettingsRepository());
+      final deps = createScopedTestDependencies();
+      final settingsVm = SettingsViewModel(dependencies: deps, settingsRepo: deps.settingsRepo);
+      addTearDown(() async {
+        settingsVm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
+        await deps.dbService.database;
         await settingsVm.loadSettings();
       });
 
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SettingsScreen(viewModel: settingsVm),
+            body: SettingsScreen(viewModel: settingsVm, dependencies: deps),
           ),
         ),
       );
@@ -211,31 +222,30 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final settingsRepo = SettingsRepository();
+      final deps = createScopedTestDependencies();
+      final settingsRepo = deps.settingsRepo;
+      final waterVm = WaterViewModel(dependencies: deps, settingsRepo: settingsRepo);
+      addTearDown(() async {
+        waterVm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
+        await deps.dbService.database;
         await settingsRepo.saveSettings(const UserSettings(
           pauseBeforeMealMinutes: 30,
           pauseAfterMealMinutes: 45,
           customTargetWaterMl: 3300,
         ));
-      });
-
-      final waterVm = WaterViewModel(settingsRepo: settingsRepo);
-      await tester.runAsync(() async {
         await waterVm.loadWaterData();
       });
 
-      await tester.runAsync(() async {
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: WaterHubScreen(viewModel: waterVm),
-            ),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WaterHubScreen(viewModel: waterVm),
           ),
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
+        ),
+      );
       await tester.pump();
 
       // Verify custom target badge is rendered
@@ -249,15 +259,17 @@ void main() {
     });
 
     test('SQLite persistence clears customTargetWaterMl back to null when reset', () async {
-      await LocalDbService.instance.saveUserSettings(
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      await deps.dbService.saveUserSettings(
         const UserSettings(customTargetWaterMl: 3400),
       );
-      expect((await LocalDbService.instance.getUserSettings()).customTargetWaterMl, equals(3400));
+      expect((await deps.dbService.getUserSettings()).customTargetWaterMl, equals(3400));
 
-      final current = await LocalDbService.instance.getUserSettings();
-      await LocalDbService.instance.saveUserSettings(current.copyWith(clearCustomTarget: true));
+      final current = await deps.dbService.getUserSettings();
+      await deps.dbService.saveUserSettings(current.copyWith(clearCustomTarget: true));
 
-      final cleared = await LocalDbService.instance.getUserSettings();
+      final cleared = await deps.dbService.getUserSettings();
       expect(cleared.customTargetWaterMl, isNull);
     });
   });

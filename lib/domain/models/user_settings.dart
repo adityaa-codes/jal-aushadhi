@@ -1,6 +1,9 @@
+import 'clock_time.dart';
+import 'domain_bounds.dart';
+
 class UserSettings {
-  static const int minDailyTargetMl = 500;
-  static const int maxDailyTargetMl = 6000;
+  static const int minDailyTargetMl = DomainBounds.minDailyTargetMl;
+  static const int maxDailyTargetMl = DomainBounds.maxDailyTargetMl;
 
   final int id;
   final double bodyWeightKg;
@@ -126,26 +129,80 @@ class UserSettings {
   }
 
   factory UserSettings.fromMap(Map<String, dynamic> map) {
+    final rawWeight = map['bodyWeightKg'];
+    final parsedWeight = (rawWeight is num && rawWeight.isFinite)
+        ? rawWeight.toDouble()
+        : 68.0;
+    final rawCalories = map['calorieTarget'];
+    final parsedCalories = (rawCalories is num && rawCalories.isFinite)
+        ? rawCalories.toInt()
+        : 2100;
+    final rawActivity =
+        ((map['activityLevel'] as String?) ?? 'moderate').trim().toLowerCase();
+    final activityLevel = DomainBounds.validActivityLevels.contains(rawActivity)
+        ? rawActivity
+        : 'moderate';
+    final rawTheme =
+        ((map['themeMode'] as String?) ?? 'dark').trim().toLowerCase();
+    final themeMode =
+        DomainBounds.validThemeModes.contains(rawTheme) ? rawTheme : 'dark';
+    final rawCustomTarget = map['customTargetWaterMl'];
+    final int? customTarget = (rawCustomTarget is num && rawCustomTarget.isFinite)
+        ? rawCustomTarget.toInt().clamp(minDailyTargetMl, maxDailyTargetMl)
+        : null;
+
     return UserSettings(
       id: (map['id'] as num?)?.toInt() ?? 1,
-      bodyWeightKg: (map['bodyWeightKg'] as num?)?.toDouble() ?? 68.0,
-      calorieTarget: (map['calorieTarget'] as num?)?.toInt() ?? 2100,
-      activityLevel: ((map['activityLevel'] as String?) ?? 'moderate').toLowerCase(),
-      wakeTime: (map['wakeTime'] as String?) ?? '07:00',
-      sleepTime: (map['sleepTime'] as String?) ?? '23:00',
-      breakfastTime: (map['breakfastTime'] as String?) ?? '08:00',
-      lunchTime: (map['lunchTime'] as String?) ?? '13:00',
-      dinnerTime: (map['dinnerTime'] as String?) ?? '20:00',
-      pauseBeforeMealMinutes: (map['pauseBeforeMealMinutes'] as num?)?.toInt() ?? 30,
-      pauseAfterMealMinutes: (map['pauseAfterMealMinutes'] as num?)?.toInt() ?? 45,
-      customTargetWaterMl: (map['customTargetWaterMl'] as num?)?.toInt(),
-      soundEnabled: (map['soundEnabled'] as int? ?? 1) == 1,
-      hapticsEnabled: (map['hapticsEnabled'] as int? ?? 1) == 1,
-      themeMode: (map['themeMode'] as String?) ?? 'dark',
-      biometricLockEnabled: (map['biometricLockEnabled'] as int? ?? 0) == 1,
-      autoRescheduleOnBoot: (map['autoRescheduleOnBoot'] as int? ?? 1) == 1,
-      hasCompletedOnboarding: (map['hasCompletedOnboarding'] as int? ?? 0) == 1,
+      bodyWeightKg: parsedWeight.clamp(
+        DomainBounds.minBodyWeightKg,
+        DomainBounds.maxBodyWeightKg,
+      ),
+      calorieTarget: parsedCalories.clamp(
+        DomainBounds.minCalorieTarget,
+        DomainBounds.maxCalorieTarget,
+      ),
+      activityLevel: activityLevel,
+      wakeTime: ClockTime.parse(
+        (map['wakeTime'] as String?) ?? '07:00',
+        fallback: const ClockTime(7, 0),
+      ).format24h(),
+      sleepTime: ClockTime.parse(
+        (map['sleepTime'] as String?) ?? '23:00',
+        fallback: const ClockTime(23, 0),
+      ).format24h(),
+      breakfastTime: ClockTime.parse(
+        (map['breakfastTime'] as String?) ?? '08:00',
+        fallback: const ClockTime(8, 0),
+      ).format24h(),
+      lunchTime: ClockTime.parse(
+        (map['lunchTime'] as String?) ?? '13:00',
+        fallback: const ClockTime(13, 0),
+      ).format24h(),
+      dinnerTime: ClockTime.parse(
+        (map['dinnerTime'] as String?) ?? '20:00',
+        fallback: const ClockTime(20, 0),
+      ).format24h(),
+      pauseBeforeMealMinutes: ((map['pauseBeforeMealMinutes'] as num?)?.toInt() ?? 30)
+          .clamp(DomainBounds.minPauseMinutes, DomainBounds.maxPauseMinutes),
+      pauseAfterMealMinutes: ((map['pauseAfterMealMinutes'] as num?)?.toInt() ?? 45)
+          .clamp(DomainBounds.minPauseMinutes, DomainBounds.maxPauseMinutes),
+      customTargetWaterMl: customTarget,
+      soundEnabled: _parseFlag(map['soundEnabled'], defaultValue: true),
+      hapticsEnabled: _parseFlag(map['hapticsEnabled'], defaultValue: true),
+      themeMode: themeMode,
+      biometricLockEnabled: _parseFlag(map['biometricLockEnabled'], defaultValue: false),
+      autoRescheduleOnBoot: _parseFlag(map['autoRescheduleOnBoot'], defaultValue: true),
+      hasCompletedOnboarding:
+          _parseFlag(map['hasCompletedOnboarding'], defaultValue: false),
     );
+  }
+
+  static bool _parseFlag(Object? raw, {required bool defaultValue}) {
+    return switch (raw) {
+      final bool b => b,
+      final num n => n.toInt() == 1,
+      _ => defaultValue,
+    };
   }
 
   @override

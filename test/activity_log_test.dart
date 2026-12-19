@@ -1,14 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
-import 'package:jal_aushadhi/data/repositories/water_repository.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/activity_log_screen.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/dashboard_screen.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -18,23 +15,25 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-  });
-
   testWidgets('ActivityLogScreen renders, filters, searches, and reverts entries cleanly',
       (WidgetTester tester) async {
-    final medRepo = MedicineRepository();
-    final waterRepo = WaterRepository();
-    final settingsRepo = SettingsRepository();
+    final deps = createScopedTestDependencies();
+    final medRepo = deps.medicineRepo;
+    final waterRepo = deps.waterRepo;
+    final settingsRepo = deps.settingsRepo;
     final vm = DashboardViewModel(
+      dependencies: deps,
       medRepo: medRepo,
       waterRepo: waterRepo,
       settingsRepo: settingsRepo,
     );
+    addTearDown(() async {
+      vm.dispose();
+      await disposeScopedTestDependencies(deps);
+    });
 
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
+      await deps.dbService.database;
       // Log sample water
       await waterRepo.logWater(300, mealContext: 'morning hydrate');
       await waterRepo.logWater(500, mealContext: 'lunch hydrate');
@@ -127,36 +126,38 @@ void main() {
     final undoButtons = find.text('undo');
     expect(undoButtons, findsWidgets);
 
-    await tester.runAsync(() async {
-      await tester.tap(undoButtons.first);
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(undoButtons.first);
+    for (int i = 0; i < 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      if (find.byType(SnackBar).evaluate().isNotEmpty) break;
+    }
 
     // Verify feedback toast appeared
     expect(find.byType(SnackBar), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await LocalDbService.instance.closeDatabase();
-    });
   });
 
   testWidgets('DashboardScreen has full log button navigating to ActivityLogScreen',
       (WidgetTester tester) async {
-    final medRepo = MedicineRepository();
-    final waterRepo = WaterRepository();
-    final settingsRepo = SettingsRepository();
+    final deps = createScopedTestDependencies();
+    final medRepo = deps.medicineRepo;
+    final waterRepo = deps.waterRepo;
+    final settingsRepo = deps.settingsRepo;
     final vm = DashboardViewModel(
+      dependencies: deps,
       medRepo: medRepo,
       waterRepo: waterRepo,
       settingsRepo: settingsRepo,
     );
+    addTearDown(() async {
+      vm.dispose();
+      await disposeScopedTestDependencies(deps);
+    });
 
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
+      await deps.dbService.database;
       await waterRepo.logWater(250, mealContext: 'morning');
       await vm.loadDashboard();
     });
@@ -175,9 +176,11 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
+    for (int i = 0; i < 20; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump();
+      if (!vm.isLoading) break;
+    }
     await tester.pumpAndSettle();
 
     // Verify 'full log →' button is present on Dashboard
@@ -188,15 +191,20 @@ void main() {
     await tester.tap(fullLogBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // route animation
+    for (int i = 0; i < 40; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+      await tester.pump();
+      if (find.byType(CircularProgressIndicator).evaluate().isEmpty &&
+          find.text('+250ml water').evaluate().isNotEmpty) {
+        break;
+      }
+    }
 
-    // Verify navigated to full ActivityLogScreen
+    // Verify navigated to full ActivityLogScreen and initial loadData settled completely
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('intake log'), findsOneWidget);
     expect(find.text('+250ml water'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await LocalDbService.instance.closeDatabase();
-    });
   });
 }

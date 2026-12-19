@@ -2,10 +2,10 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/water_widget_layout"
     android:minWidth="180dp"
-    android:minHeight="110dp"
+    android:minHeight="160dp"
     android:resizeMode="horizontal|vertical"
     android:targetCellWidth="3"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
     android:previewLayout="@layout/water_widget_layout">

@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../../core/constants/app_metadata.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/focusable_surface.dart';
 import '../../../../core/widgets/offline_badge.dart';
-import '../../../../core/widgets/tactile_pressable.dart';
 import 'settings_section_card.dart';
 
 /// Legal notices, open-source licenses, diagnostics support, and onboarding replay section.
@@ -29,21 +30,29 @@ class SettingsAboutSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Semantics(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Semantics(
                   header: true,
                   child: Text(
                     'about & legal compliance',
-                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+                    style: AppTypography.headlineSmall.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              OfflineBadge(text: 'v1.0.0 (build 1)', dotColor: colors.slateBlue),
-            ],
+                OfflineBadge(
+                  text: AppMetadata.versionLabel,
+                  dotColor: colors.slateBlue,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -107,54 +116,55 @@ class _LegalTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return TactilePressable(
+    return FocusableSurface(
+      semanticLabel: '$title. $subtitle',
+      shrinkWrap: false,
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colors.surfaceElevated,
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: colors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: colors.border),
-              ),
-              child: Icon(icon, size: 18, color: colors.slateBlue),
+      borderRadius: BorderRadius.circular(6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.surfaceElevated,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: colors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: colors.border),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: AppTypography.mono(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                    ),
+            child: Icon(icon, size: 18, color: colors.slateBlue),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.mono(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: AppTypography.bodySmall.copyWith(
-                      fontSize: 11,
-                      color: colors.textSecondary,
-                    ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: AppTypography.bodySmall.copyWith(
+                    fontSize: 11,
+                    color: colors.textSecondary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Icon(Icons.chevron_right, size: 18, color: colors.textTertiary),
-          ],
-        ),
+          ),
+          Icon(Icons.chevron_right, size: 18, color: colors.textTertiary),
+        ],
       ),
     );
   }

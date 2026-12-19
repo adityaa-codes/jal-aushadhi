@@ -1,9 +1,14 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../../data/repositories/medicine_repository.dart';
 import '../../../../data/repositories/water_repository.dart';
 import '../../../../domain/models/dose_log.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../../domain/models/water_log.dart';
+import '../../../../domain/use_cases/log_water_use_case.dart';
+import '../../../../domain/use_cases/undo_dose_use_case.dart';
+import '../../../../domain/utils/adherence_calculator.dart';
+import '../../../../domain/utils/calendar_date.dart';
 
 /// Unified representation of a logged intake event (water intake or medication dose).
 class ActivityLogItem {
@@ -52,12 +57,17 @@ class ActivityLogItem {
 class ActivityLogViewModel extends ChangeNotifier {
   final MedicineRepository _medRepo;
   final WaterRepository _waterRepo;
+  final LogWaterUseCase? _logWaterUseCase;
+  final UndoDoseUseCase _undoDoseUseCase;
+  static const AdherenceCalculator _adherenceCalculator = AdherenceCalculator();
 
   String _selectedType = 'all';
   String _selectedStatus = 'all status';
   String _selectedRange = 'today';
   String _searchQuery = '';
   bool _isLoading = true;
+  bool _hasLoaded = false;
+  String? _errorMessage;
   bool _disposed = false;
 
   List<Medicine> _medicines = [];
@@ -71,13 +81,20 @@ class ActivityLogViewModel extends ChangeNotifier {
   int? _complianceRate;
 
   ActivityLogViewModel({
-    required MedicineRepository medRepo,
-    required WaterRepository waterRepo,
+    AppDependencies? dependencies,
+    MedicineRepository? medRepo,
+    WaterRepository? waterRepo,
+    LogWaterUseCase? logWaterUseCase,
+    UndoDoseUseCase? undoDoseUseCase,
     List<Medicine> initialMedicines = const [],
     List<DoseLog> initialDoseLogs = const [],
     List<WaterLog> initialWaterLogs = const [],
-  })  : _medRepo = medRepo,
-        _waterRepo = waterRepo,
+  })  : _medRepo = medRepo ?? dependencies!.medicineRepo,
+        _waterRepo = waterRepo ?? dependencies!.waterRepo,
+        _logWaterUseCase = logWaterUseCase ?? dependencies?.logWaterUseCase,
+        _undoDoseUseCase = undoDoseUseCase ??
+            dependencies?.undoDoseUseCase ??
+            UndoDoseUseCase(medRepo: medRepo ?? dependencies!.medicineRepo),
         _medicines = List.of(initialMedicines),
         _allDoseLogs = List.of(initialDoseLogs),
         _allWaterLogs = List.of(initialWaterLogs) {
@@ -92,10 +109,14 @@ class ActivityLogViewModel extends ChangeNotifier {
   String get selectedRange => _selectedRange;
   String get searchQuery => _searchQuery;
   bool get isLoading => _isLoading;
+  bool get hasLoaded => _hasLoaded;
+  String? get errorMessage => _errorMessage;
   List<ActivityLogItem> get filteredItems => _filteredItems;
   int get totalWaterMl => _totalWaterMl;
   int get takenDoses => _takenDoses;
   int? get complianceRate => _complianceRate;
+
+  bool isUndoing(String id) => _undoDoseUseCase.isInFlight(id);
 
   bool get hasActiveFilters {
     return _selectedType != 'all' ||
@@ -115,16 +136,21 @@ class ActivityLogViewModel extends ChangeNotifier {
   }
 
   Future<void> loadData() async {
+    _errorMessage = null;
     try {
-      final meds = await _medRepo.getMedicines();
-      final doseLogs = await _medRepo.getAllDoseLogs();
-      final waterLogs = await _waterRepo.getAllLogs();
+      final results = await Future.wait<Object?>([
+        _medRepo.getMedicines(),
+        _medRepo.getAllDoseLogs(),
+        _waterRepo.getAllLogs(),
+      ]);
 
-      _medicines = meds;
-      _allDoseLogs = doseLogs;
-      _allWaterLogs = waterLogs;
+      _medicines = results[0]! as List<Medicine>;
+      _allDoseLogs = results[1]! as List<DoseLog>;
+      _allWaterLogs = results[2]! as List<WaterLog>;
+      _hasLoaded = true;
       _rebuildUnifiedAndFilter();
     } catch (e) {
+      _errorMessage = 'failed to load activity logs: $e';
       if (kDebugMode) {
         debugPrint('ActivityLogViewModel.loadData failed: $e');
       }
@@ -177,8 +203,33 @@ class ActivityLogViewModel extends ChangeNotifier {
   }
 
   Future<void> deleteWaterEntry(ActivityLogItem item) async {
-    await _waterRepo.deleteWaterLog(item.id);
-    await loadData();
+    _errorMessage = null;
+    try {
+      if (_logWaterUseCase != null) {
+        await _logWaterUseCase.deleteWaterLog(item.id);
+      } else {
+        await _waterRepo.deleteWaterLog(item.id);
+      }
+      await loadData();
+    } catch (e) {
+      _errorMessage = 'failed to delete water log: $e';
+      _safeNotify();
+    }
+  }
+
+  Future<bool> deleteDoseEntry(ActivityLogItem item) async {
+    _errorMessage = null;
+    try {
+      final deleted = await _undoDoseUseCase.execute(item.id);
+      if (deleted) {
+        await loadData();
+      }
+      return deleted;
+    } catch (e) {
+      _errorMessage = 'failed to revert dose log: $e';
+      _safeNotify();
+      return false;
+    }
   }
 
   void _rebuildUnifiedAndFilter() {
@@ -222,10 +273,10 @@ class ActivityLogViewModel extends ChangeNotifier {
 
   void _applyFilters() {
     final now = DateTime.now();
-    final todayStart = DateTime(now.year, now.month, now.day);
-    final tomorrowStart = todayStart.add(const Duration(days: 1));
-    final yesterdayStart = todayStart.subtract(const Duration(days: 1));
-    final weekStart = todayStart.subtract(const Duration(days: 6));
+    final todayStart = CalendarDate.startOfDay(now);
+    final tomorrowStart = CalendarDate.addDays(todayStart, 1);
+    final yesterdayStart = CalendarDate.addDays(todayStart, -1);
+    final weekStart = CalendarDate.addDays(todayStart, -6);
 
     bool matchesRange(DateTime ts) {
       switch (_selectedRange) {
@@ -243,7 +294,6 @@ class ActivityLogViewModel extends ChangeNotifier {
 
     int waterSum = 0;
     int takenCount = 0;
-    int skippedCount = 0;
     final visible = <ActivityLogItem>[];
 
     for (final item in _allItems) {
@@ -251,13 +301,8 @@ class ActivityLogViewModel extends ChangeNotifier {
 
       if (item.isWater) {
         waterSum += item.amountMl ?? 0;
-      } else {
-        final act = item.action?.toLowerCase();
-        if (act == 'taken') {
-          takenCount++;
-        } else if (act == 'skip' || act == 'skipped') {
-          skippedCount++;
-        }
+      } else if (item.action?.toLowerCase() == 'taken') {
+        takenCount++;
       }
 
       if (_selectedType == 'water only' && !item.isWater) continue;
@@ -286,12 +331,36 @@ class ActivityLogViewModel extends ChangeNotifier {
       visible.add(item);
     }
 
-    final totalScheduledDoses = takenCount + skippedCount;
+    final (rangeStart, rangeEnd) = switch (_selectedRange) {
+      'today' => (todayStart, tomorrowStart),
+      'yesterday' => (yesterdayStart, todayStart),
+      'this week' => (weekStart, tomorrowStart),
+      _ => (_earliestTimestamp(todayStart), tomorrowStart),
+    };
+    final adherence = _adherenceCalculator.calculate(
+      medicines: _medicines,
+      doseLogs: _allDoseLogs,
+      rangeStart: rangeStart,
+      rangeEndExclusive: rangeEnd,
+      referenceTime: now,
+    );
+
     _totalWaterMl = waterSum;
     _takenDoses = takenCount;
-    _complianceRate = totalScheduledDoses > 0
-        ? ((takenCount / totalScheduledDoses) * 100).round()
-        : null;
+    _complianceRate = adherence.percentage;
     _filteredItems = visible;
+  }
+
+  DateTime _earliestTimestamp(DateTime fallback) {
+    DateTime earliest = fallback;
+    for (final m in _medicines) {
+      final start = CalendarDate.startOfDay(m.createdAt);
+      if (start.isBefore(earliest)) earliest = start;
+    }
+    for (final l in _allDoseLogs) {
+      final start = CalendarDate.startOfDay(l.timestamp);
+      if (start.isBefore(earliest)) earliest = start;
+    }
+    return earliest;
   }
 }

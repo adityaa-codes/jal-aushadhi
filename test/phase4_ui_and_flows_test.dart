@@ -1,15 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
-import 'package:jal_aushadhi/data/repositories/water_repository.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
+import 'helpers/test_dependencies.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
-import 'package:jal_aushadhi/ui/core/theme/theme_controller.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/activity_log_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/activity_log_screen.dart';
@@ -31,16 +27,16 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-    ThemeController.instance.setMode(ThemeMode.dark);
-  });
-
   group('Phase 4 UI & Flow Tests', () {
     testWidgets('MedicineFormModal validates numeric dosage and updates existing prescription',
         (WidgetTester tester) async {
-      final medRepo = MedicineRepository();
-      final vm = MedicineViewModel(medRepo: medRepo);
+      final deps = createScopedTestDependencies();
+      final medRepo = deps.medicineRepo;
+      final vm = MedicineViewModel(dependencies: deps, medRepo: medRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
       final existingMed = Medicine(
         id: 'med-edit-1',
         name: 'atorvastatin',
@@ -72,8 +68,8 @@ void main() {
       );
 
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
-        await LocalDbService.instance.clearAllData();
+        await deps.dbService.database;
+        await deps.dbService.clearAllData();
         await medRepo.addMedicine(existingMed);
         await medRepo.addMedicine(secondLowStock);
         await vm.loadMedicines();
@@ -167,9 +163,14 @@ void main() {
 
     testWidgets('Settings restore dialog disposes controller safely across cancel and reopen',
         (WidgetTester tester) async {
-      final vm = SettingsViewModel(settingsRepo: SettingsRepository());
+      final deps = createScopedTestDependencies();
+      final vm = SettingsViewModel(dependencies: deps, settingsRepo: deps.settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
+        await deps.dbService.database;
         await vm.loadSettings();
       });
 
@@ -208,21 +209,27 @@ void main() {
 
     testWidgets('Dashboard theme toggle persists light/dark choice to SQLite settings',
         (WidgetTester tester) async {
-      final settingsRepo = SettingsRepository();
-      final vm = DashboardViewModel(settingsRepo: settingsRepo);
+      final deps = createScopedTestDependencies();
+      deps.themeController.setMode(ThemeMode.dark);
+      final settingsRepo = deps.settingsRepo;
+      final vm = DashboardViewModel(dependencies: deps, settingsRepo: settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
+        await deps.dbService.database;
         await vm.loadDashboard();
       });
 
       await tester.pumpWidget(
         ListenableBuilder(
-          listenable: ThemeController.instance,
+          listenable: deps.themeController,
           builder: (context, _) => MaterialApp(
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeController.instance.themeMode,
+            themeMode: deps.themeController.themeMode,
             home: DashboardScreen(
               viewModel: vm,
               onNavigateToMeds: () {},
@@ -236,24 +243,30 @@ void main() {
       expect(find.text('white'), findsOneWidget);
       await tester.tap(find.text('white'));
       await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pumpAndSettle();
 
       final savedAfterLight = await tester.runAsync(() => settingsRepo.getSettings());
       expect(savedAfterLight!.themeMode, equals('light'));
-      expect(ThemeController.instance.themeMode, equals(ThemeMode.light));
+      expect(deps.themeController.themeMode, equals(ThemeMode.light));
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
     testWidgets('WaterHubScreen guards 0ml slots when goal met and shows goal met label',
         (WidgetTester tester) async {
-      final waterRepo = WaterRepository();
-      final settingsRepo = SettingsRepository();
-      final vm = WaterViewModel(waterRepo: waterRepo, settingsRepo: settingsRepo);
+      final deps = createScopedTestDependencies();
+      final waterRepo = deps.waterRepo;
+      final settingsRepo = deps.settingsRepo;
+      final vm = WaterViewModel(dependencies: deps, waterRepo: waterRepo, settingsRepo: settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.runAsync(() async {
-        await LocalDbService.instance.database;
-        await LocalDbService.instance.initializeCleanVault(
+        await deps.dbService.database;
+        await deps.dbService.initializeCleanVault(
           const UserSettings(customTargetWaterMl: 500, hasCompletedOnboarding: true),
         );
         await waterRepo.logWater(600, mealContext: 'morning hydrate');
@@ -292,24 +305,29 @@ void main() {
 
     testWidgets('ActivityLogScreen renders -- instead of fake 100% when zero doses recorded',
         (WidgetTester tester) async {
-      final waterRepo = WaterRepository();
-      final medRepo = MedicineRepository();
-
-      await tester.runAsync(() async {
-        await LocalDbService.instance.database;
-        await LocalDbService.instance.initializeCleanVault(
-          const UserSettings(hasCompletedOnboarding: true),
-        );
-        await waterRepo.logWater(250, mealContext: 'quick');
-      });
-
-      final dashVm = DashboardViewModel(medRepo: medRepo, waterRepo: waterRepo);
-      await tester.runAsync(() => dashVm.loadDashboard());
-
+      final deps = createScopedTestDependencies();
+      final waterRepo = deps.waterRepo;
+      final medRepo = deps.medicineRepo;
+      final dashVm = DashboardViewModel(dependencies: deps, medRepo: medRepo, waterRepo: waterRepo);
       final logVm = ActivityLogViewModel(
         medRepo: medRepo,
         waterRepo: waterRepo,
       );
+      addTearDown(() async {
+        logVm.dispose();
+        dashVm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
+
+      await tester.runAsync(() async {
+        await deps.dbService.database;
+        await deps.dbService.initializeCleanVault(
+          const UserSettings(hasCompletedOnboarding: true),
+        );
+        await waterRepo.logWater(250, mealContext: 'quick');
+        await dashVm.loadDashboard();
+      });
+
       expect(logVm.complianceRate, isNull);
 
       await tester.pumpWidget(
@@ -318,18 +336,27 @@ void main() {
           home: ActivityLogScreen(dashboardVm: dashVm),
         ),
       );
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-      });
+      await tester.pump();
+      for (int i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+        if (find.text('--').evaluate().isNotEmpty) break;
+      }
       await tester.pumpAndSettle();
 
       expect(find.text('--'), findsOneWidget);
       expect(find.text('100%'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
     });
 
     testWidgets('Onboarding Step 4 clears custom medicine when name becomes empty and uses unique IDs',
         (WidgetTester tester) async {
-      final vm = OnboardingViewModel(initialStep: 4);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
@@ -339,7 +366,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
-          home: OnboardingScreen(viewModel: vm, isReplay: true),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps, isReplay: true),
         ),
       );
       await tester.pumpAndSettle();
@@ -375,10 +402,6 @@ void main() {
       expect(vm.firstMedicine, isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await LocalDbService.instance.closeDatabase();
-      });
     });
   });
 }

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../../data/services/vibration_service.dart';
 import '../theme/app_colors.dart';
+import 'vibration_scope.dart';
 
 /// Tactile, keyboard- and switch-accessible interactive container with visible focus ring.
 class TactilePressable extends StatefulWidget {
@@ -10,6 +11,8 @@ class TactilePressable extends StatefulWidget {
   final VoidCallback? onLongPress;
   final double scaleFactor;
   final bool enableHaptics;
+  final VibrationService? vibrationService;
+  final VoidCallback? onHaptic;
   final String? semanticLabel;
 
   const TactilePressable({
@@ -19,6 +22,8 @@ class TactilePressable extends StatefulWidget {
     this.onLongPress,
     this.scaleFactor = 0.96,
     this.enableHaptics = true,
+    this.vibrationService,
+    this.onHaptic,
     this.semanticLabel,
   });
 
@@ -59,35 +64,77 @@ class _TactilePressableState extends State<TactilePressable>
     super.dispose();
   }
 
+  void _playTapHaptic() {
+    if (!widget.enableHaptics) return;
+    if (widget.onHaptic != null) {
+      widget.onHaptic!();
+      return;
+    }
+    final scoped = widget.vibrationService ?? VibrationScope.maybeOf(context);
+    scoped?.tap();
+  }
+
+  void _playSelectionHaptic() {
+    if (!widget.enableHaptics) return;
+    if (widget.onHaptic != null) {
+      widget.onHaptic!();
+      return;
+    }
+    final scoped = widget.vibrationService ?? VibrationScope.maybeOf(context);
+    scoped?.selection();
+  }
+
   void _triggerTap({bool fromKeyboard = false}) {
     if (widget.onTap == null) return;
-    if (fromKeyboard && widget.enableHaptics) {
-      VibrationService.instance.tap();
+    if (fromKeyboard) {
+      _playTapHaptic();
     }
     widget.onTap!();
   }
 
   void _onTapDown(TapDownDetails details) {
     if (widget.onTap == null) return;
-    if (widget.enableHaptics) {
-      VibrationService.instance.tap();
-    }
+    _playTapHaptic();
     if (!MediaQuery.disableAnimationsOf(context)) {
       _controller.forward();
     }
   }
 
   void _onTapUp(TapUpDetails details) {
-    _controller.reverse();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 0.0;
+    } else {
+      _controller.reverse();
+    }
   }
 
   void _onTapCancel() {
-    _controller.reverse();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 0.0;
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  void _handleLongPress() {
+    if (widget.onLongPress == null) return;
+    _playSelectionHaptic();
+    widget.onLongPress!();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (widget.onTap == null && widget.onLongPress == null) {
+    final isEnabled = widget.onTap != null || widget.onLongPress != null;
+    if (!isEnabled) {
+      if (widget.semanticLabel != null) {
+        return Semantics(
+          button: true,
+          enabled: false,
+          label: widget.semanticLabel,
+          excludeSemantics: true,
+          child: widget.child,
+        );
+      }
       return widget.child;
     }
 
@@ -101,14 +148,7 @@ class _TactilePressableState extends State<TactilePressable>
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,
       onTap: widget.onTap,
-      onLongPress: widget.onLongPress == null
-          ? null
-          : () {
-              if (widget.enableHaptics) {
-                VibrationService.instance.selection();
-              }
-              widget.onLongPress?.call();
-            },
+      onLongPress: widget.onLongPress == null ? null : _handleLongPress,
       child: disableAnimations
           ? widget.child
           : AnimatedBuilder(
@@ -163,6 +203,7 @@ class _TactilePressableState extends State<TactilePressable>
         label: widget.semanticLabel,
         excludeSemantics: widget.semanticLabel != null,
         onTap: widget.onTap == null ? null : () => _triggerTap(),
+        onLongPress: widget.onLongPress == null ? null : _handleLongPress,
         child: content,
       ),
     );

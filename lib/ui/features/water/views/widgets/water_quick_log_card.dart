@@ -1,10 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
-import '../../../../../data/services/vibration_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/focusable_surface.dart';
 import '../../../../core/widgets/stepper_control.dart';
-import '../../../../core/widgets/tactile_pressable.dart';
 import '../../view_models/water_view_model.dart';
 
 /// Quick water volume buttons and custom stepper/timestamp logger scoped to quick add.
@@ -39,8 +38,9 @@ class WaterQuickLogCard extends StatelessWidget {
         : '$nowTime (now)';
 
     void logPreset(int amount) {
-      final activeDue =
-          viewModel.dynamicCadenceSlots.where((s) => !s.isBuffer && !s.isLogged).firstOrNull;
+      final activeDue = viewModel.dynamicCadenceSlots
+          .where((s) => !s.isBuffer && !s.isLogged && !s.isMissed)
+          .firstOrNull;
       final contextLabel = activeDue?.label ?? 'quick';
       onQuickLog(amount, contextLabel);
     }
@@ -55,35 +55,45 @@ class WaterQuickLogCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'quick add',
-                  style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-                  overflow: TextOverflow.ellipsis,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'quick add',
+                    style: AppTypography.labelMono.copyWith(
+                      color: colors.textTertiary,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Tooltip(
-                    message: 'Select log time',
-                    excludeFromSemantics: true,
-                    child: TactilePressable(
-                      semanticLabel: 'Select log time: $displayTime',
-                      onTap: onPickCustomTime,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Tooltip(
+                      message: 'Select log time',
+                      excludeFromSemantics: true,
+                      child: FocusableSurface(
+                        semanticLabel: 'Select log time: $displayTime',
+                        onTap: onPickCustomTime,
+                        borderRadius: BorderRadius.circular(4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: colors.surfaceElevated,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color: customTime != null ? colors.slateBlue : colors.border,
+                            color: customTime != null
+                                ? colors.slateBlue
+                                : colors.border,
                             width: 1,
                           ),
                         ),
@@ -93,7 +103,9 @@ class WaterQuickLogCard extends StatelessWidget {
                             Icon(
                               Icons.access_time,
                               size: 12,
-                              color: customTime != null ? colors.slateBlue : colors.textSecondary,
+                              color: customTime != null
+                                  ? colors.slateBlue
+                                  : colors.textSecondary,
                             ),
                             const SizedBox(width: 4),
                             Text(
@@ -110,23 +122,19 @@ class WaterQuickLogCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                  if (customTime != null) ...[
-                    const SizedBox(width: 2),
-                    Tooltip(
-                      message: 'Reset to default time',
-                      excludeFromSemantics: true,
-                      child: TactilePressable(
-                        scaleFactor: 0.9,
-                        semanticLabel: 'Reset to default time',
-                        onTap: () {
-                          VibrationService.instance.selection();
-                          onResetCustomTime();
-                        },
-                        child: Container(
-                          width: 48,
-                          height: 48,
+                    if (customTime != null) ...[
+                      const SizedBox(width: 2),
+                      Tooltip(
+                        message: 'Reset to default time',
+                        excludeFromSemantics: true,
+                        child: FocusableSurface(
+                          semanticLabel: 'Reset to default time',
+                          borderRadius: BorderRadius.circular(24),
                           alignment: Alignment.center,
+                          onTap: () {
+                            viewModel.playSelectionHaptic();
+                            onResetCustomTime();
+                          },
                           child: Container(
                             width: 24,
                             height: 24,
@@ -135,15 +143,19 @@ class WaterQuickLogCard extends StatelessWidget {
                               shape: BoxShape.circle,
                               border: Border.all(color: colors.border),
                             ),
-                            child: Icon(Icons.close, size: 13, color: colors.textTertiary),
+                            child: Icon(
+                              Icons.close,
+                              size: 13,
+                              color: colors.textTertiary,
+                            ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 10),
           Row(
@@ -174,7 +186,10 @@ class WaterQuickLogCard extends StatelessWidget {
               children: [
                 Text(
                   'custom:',
-                  style: AppTypography.mono(fontSize: 12.5, color: colors.textSecondary),
+                  style: AppTypography.mono(
+                    fontSize: 12.5,
+                    color: colors.textSecondary,
+                  ),
                 ),
                 Wrap(
                   spacing: 6,
@@ -184,28 +199,29 @@ class WaterQuickLogCard extends StatelessWidget {
                     StepperControl(
                       itemLabel: 'custom water',
                       valueText: '$customStepperMl ml',
-                      onDecrement: onDecrementStepper,
-                      onIncrement: onIncrementStepper,
+                      onDecrement: customStepperMl > 50 ? onDecrementStepper : null,
+                      onIncrement: customStepperMl < 2000 ? onIncrementStepper : null,
                       accentColor: colors.slateBlue,
                     ),
-                    TactilePressable(
+                    FocusableSurface(
                       semanticLabel: 'Log $customStepperMl ml water',
                       onTap: () => onQuickLog(customStepperMl, 'custom'),
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: colors.slateBlue,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'log',
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: colors.onPrimary,
-                          ),
+                      borderRadius: BorderRadius.circular(4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: colors.slateBlue,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'log',
+                        style: AppTypography.mono(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: colors.onPrimary,
                         ),
                       ),
                     ),
@@ -230,22 +246,21 @@ class _PresetButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Expanded(
-      child: TactilePressable(
+      child: FocusableSurface(
         semanticLabel: 'Quick log $label water',
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-          decoration: BoxDecoration(
-            color: colors.surfaceElevated,
-            borderRadius: BorderRadius.circular(3),
-            border: Border.all(color: colors.border),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: AppTypography.mono(fontSize: 11.5, color: colors.textPrimary),
-          ),
+        shrinkWrap: false,
+        borderRadius: BorderRadius.circular(3),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceElevated,
+          borderRadius: BorderRadius.circular(3),
+          border: Border.all(color: colors.border),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.mono(fontSize: 11.5, color: colors.textPrimary),
         ),
       ),
     );

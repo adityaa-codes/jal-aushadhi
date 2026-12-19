@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/offline_badge.dart';
 import '../../../core/widgets/themed_time_picker.dart';
@@ -34,14 +33,6 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
     }
   }
 
-  DateTime _slotDateTime(String scheduledTime) {
-    final now = DateTime.now();
-    final parts = scheduledTime.split(':');
-    final h = parts.isNotEmpty ? (int.tryParse(parts[0]) ?? now.hour) : now.hour;
-    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? now.minute) : now.minute;
-    return DateTime(now.year, now.month, now.day, h, m);
-  }
-
   Future<void> _logWaterWithFeedback(
     WaterViewModel vm,
     int amount, {
@@ -52,14 +43,28 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
 
     final now = DateTime.now();
     DateTime logTime = customTime ?? now;
-    if (customTime == null && _customTime != null) {
-      logTime = DateTime(now.year, now.month, now.day, _customTime!.hour, _customTime!.minute);
+    final usedCustomPickerTime = customTime == null && _customTime != null;
+    if (usedCustomPickerTime) {
+      logTime = DateTime(
+        now.year,
+        now.month,
+        now.day,
+        _customTime!.hour,
+        _customTime!.minute,
+      );
     }
 
-    final log = await vm.logWater(amount, mealContext: mealContext, timestamp: logTime);
+    final log = await vm.logWater(
+      amount,
+      mealContext: mealContext,
+      timestamp: logTime,
+    );
+    if (usedCustomPickerTime && mounted) {
+      setState(() => _customTime = null);
+    }
+    if (log == null || !mounted) return;
     final timeStr = DateFormat('HH:mm').format(logTime);
 
-    if (!mounted) return;
     final colors = AppColors.of(context);
     AppFeedback.show(
       context,
@@ -79,9 +84,75 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
     );
   }
 
+  Future<void> _confirmMissedSlotLog(
+    WaterViewModel vm,
+    CadenceSlot slot,
+  ) async {
+    final colors = AppColors.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: colors.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: colors.border, width: 1.2),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        title: Semantics(
+          header: true,
+          child: Text(
+            'log missed slot?',
+            style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+          ),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            'record ${slot.recommendedMl} ml retroactively for "${slot.label}" at ${slot.scheduledTime}?',
+            style: AppTypography.mono(fontSize: 12.5, color: colors.textSecondary),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'cancel',
+              style: AppTypography.mono(fontSize: 13, color: colors.textSecondary),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.slateBlue,
+              foregroundColor: colors.onPrimary,
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'log ${slot.recommendedMl}ml',
+              style: AppTypography.mono(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.onPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await _logWaterWithFeedback(
+        vm,
+        slot.recommendedMl,
+        mealContext: slot.label,
+        customTime: slot.scheduledAt,
+      );
+    }
+  }
+
   Future<void> _pickCustomTime() async {
     final initial = _customTime ?? TimeOfDay.now();
-    final picked = await showThemedTimeOfDayPicker(context, initialTime: initial);
+    final picked = await showThemedTimeOfDayPicker(
+      context,
+      initialTime: initial,
+    );
     if (picked != null && mounted) {
       setState(() => _customTime = picked);
     }
@@ -90,7 +161,7 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.viewModel, ThemeController.instance]),
+      listenable: widget.viewModel,
       builder: (context, _) {
         final vm = widget.viewModel;
         final colors = AppColors.of(context);
@@ -103,7 +174,10 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
               backgroundColor: colors.surface,
               onRefresh: vm.loadWaterData,
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -116,7 +190,9 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                               header: true,
                               child: Text(
                                 'water',
-                                style: AppTypography.headlineLarge.copyWith(color: colors.textPrimary),
+                                style: AppTypography.headlineLarge.copyWith(
+                                  color: colors.textPrimary,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -137,6 +213,29 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  if (vm.errorMessage != null) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colors.alertRedMuted,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: colors.alertRed.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          vm.errorMessage!,
+                          style: AppTypography.mono(
+                            fontSize: 12,
+                            color: colors.alertRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   WaterHeroCard(viewModel: vm, percentage: percentage),
                   const SizedBox(height: 14),
                   WaterQuickLogCard(
@@ -147,10 +246,16 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                     onResetCustomTime: () => setState(() => _customTime = null),
                     onDecrementStepper: () {
                       if (_customStepperMl > 50) {
-                        setState(() => _customStepperMl -= 50);
+                        vm.playSelectionHaptic();
+                        setState(() => _customStepperMl = (_customStepperMl - 50).clamp(50, 2000));
                       }
                     },
-                    onIncrementStepper: () => setState(() => _customStepperMl += 50),
+                    onIncrementStepper: () {
+                      if (_customStepperMl < 2000) {
+                        vm.playSelectionHaptic();
+                        setState(() => _customStepperMl = (_customStepperMl + 50).clamp(50, 2000));
+                      }
+                    },
                     onQuickLog: (amount, mealContext) => _logWaterWithFeedback(
                       vm,
                       amount,
@@ -178,8 +283,9 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                       vm,
                       slot.recommendedMl,
                       mealContext: slot.label,
-                      customTime: _slotDateTime(slot.scheduledTime),
+                      customTime: slot.scheduledAt,
                     ),
+                    onConfirmMissedSlot: (slot) => _confirmMissedSlotLog(vm, slot),
                     onUnlogSlot: (matchedLog) async {
                       await vm.deleteWaterLog(matchedLog.id);
                       if (context.mounted) {

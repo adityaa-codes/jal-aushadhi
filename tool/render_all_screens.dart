@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/main.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
+import 'package:jal_aushadhi/core/di/app_dependencies.dart';
 import 'package:jal_aushadhi/ui/core/theme/theme_controller.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/dashboard_screen.dart';
@@ -43,10 +43,17 @@ void main() {
 
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   testWidgets('capture all app screens for visual audit', (WidgetTester tester) async {
+    final themeController = ThemeController()..setMode(ThemeMode.light);
+    final deps = AppDependencies.createDefault(
+      dbPathOverride: inMemoryDatabasePath,
+      themeController: themeController,
+      notificationTestOverride: true,
+      widgetTestOverride: true,
+    );
+
     // Exact phone viewport (392 x 874 logical points, 2.75x density = 1080 x 2404)
     tester.view.physicalSize = const Size(1080, 2404);
     tester.view.devicePixelRatio = 2.75;
@@ -60,18 +67,16 @@ void main() {
       if (outDir.existsSync()) outDir.deleteSync(recursive: true);
     });
 
-    ThemeController.instance.setMode(ThemeMode.light);
-
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
-      await LocalDbService.instance.getMedicines();
+      await deps.dbService.database;
+      await deps.dbService.getMedicines();
     });
 
     final boundaryKey = GlobalKey();
     await tester.pumpWidget(
       RepaintBoundary(
         key: boundaryKey,
-        child: const JalAushadhiApp(),
+        child: JalAushadhiApp(hasCompletedOnboarding: true, dependencies: deps),
       ),
     );
     await tester.pump();
@@ -144,6 +149,8 @@ void main() {
       await tester.pump();
     }
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() => LocalDbService.instance.closeDatabase());
+    await tester.pump();
+    await tester.runAsync(deps.dbService.closeDatabase);
+    themeController.dispose();
   });
 }

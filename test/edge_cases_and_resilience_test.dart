@@ -7,15 +7,16 @@ import 'package:jal_aushadhi/domain/models/dose_log.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/domain/models/water_log.dart';
 import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/services/backup_service.dart';
 import 'package:jal_aushadhi/data/services/clinical_report_service.dart';
+import 'package:jal_aushadhi/data/services/hydration_schedule_service.dart';
 import 'package:jal_aushadhi/data/services/notification_service.dart';
+import 'package:jal_aushadhi/data/services/vibration_service.dart';
 import 'package:jal_aushadhi/data/services/widget_sync_service.dart';
 import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
 import 'package:jal_aushadhi/data/repositories/water_repository.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -24,38 +25,43 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-  });
-
   group('BackupService Vault Integrity & Tamper Defenses', () {
     test('rejects empty and whitespace-only backup strings', () async {
-      final emptyResult = await BackupService.instance.restoreVault('');
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
+      final emptyResult = await backup.restoreVault('');
       expect(emptyResult.success, isFalse);
       expect(emptyResult.message, contains('empty backup payload'));
 
-      final spaceResult = await BackupService.instance.restoreVault('   \n\t  ');
+      final spaceResult = await backup.restoreVault('   \n\t  ');
       expect(spaceResult.success, isFalse);
       expect(spaceResult.message, contains('empty backup payload'));
     });
 
     test('rejects malformed JSON syntax gracefully', () async {
-      final malformed = await BackupService.instance.restoreVault('{ "incomplete": true');
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
+      final malformed = await backup.restoreVault('{ "incomplete": true');
       expect(malformed.success, isFalse);
       expect(malformed.message, contains('json syntax error'));
     });
 
     test('rejects non-object JSON payloads (lists, primitives)', () async {
-      final listPayload = await BackupService.instance.restoreVault('[1, 2, 3, "fake"]');
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
+      final listPayload = await backup.restoreVault('[1, 2, 3, "fake"]');
       expect(listPayload.success, isFalse);
 
-      final primitivePayload = await BackupService.instance.restoreVault('"just a string"');
+      final primitivePayload = await backup.restoreVault('"just a string"');
       expect(primitivePayload.success, isFalse);
 
-      final emptyObjPayload = await BackupService.instance.restoreVault('{}');
+      final emptyObjPayload = await backup.restoreVault('{}');
       expect(emptyObjPayload.success, isFalse);
 
-      final unsignedLegacyPayload = await BackupService.instance.restoreVault(
+      final unsignedLegacyPayload = await backup.restoreVault(
         json.encode({
           'medicines': <dynamic>[],
           'water_logs': <dynamic>[],
@@ -67,6 +73,9 @@ void main() {
     });
 
     test('rejects unsupported future schema versions', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
       final futureEnvelope = json.encode({
         'schema': 'jal_aushadhi_integrity_v99',
         'exportedAt': DateTime.now().toIso8601String(),
@@ -74,17 +83,20 @@ void main() {
         'payload': '{"data": true}',
       });
 
-      final result = await BackupService.instance.restoreVault(futureEnvelope);
+      final result = await backup.restoreVault(futureEnvelope);
       expect(result.success, isFalse);
       expect(result.message, contains('unsupported schema version: jal_aushadhi_integrity_v99'));
     });
 
     test('rejects envelopes with empty or missing checksum/payload keys', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
       final missingChecksum = json.encode({
         'schema': 'jal_aushadhi_integrity_v1',
         'payload': '{"test": 1}',
       });
-      final res1 = await BackupService.instance.restoreVault(missingChecksum);
+      final res1 = await backup.restoreVault(missingChecksum);
       expect(res1.success, isFalse);
       expect(res1.message, contains('invalid envelope structure'));
 
@@ -93,13 +105,16 @@ void main() {
         'checksum': '   ',
         'payload': '{"test": 1}',
       });
-      final res2 = await BackupService.instance.restoreVault(emptyChecksum);
+      final res2 = await backup.restoreVault(emptyChecksum);
       expect(res2.success, isFalse);
       expect(res2.message, contains('checksum or payload is empty'));
     });
 
     test('detects 1-character bit-flip tamper in SHA-256 hash', () async {
-      final exportJson = await BackupService.instance.exportVault();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
+      final exportJson = await backup.exportVault();
       final envelope = json.decode(exportJson) as Map<String, dynamic>;
       final originalHash = envelope['checksum'] as String;
 
@@ -108,13 +123,16 @@ void main() {
       final tamperedHash = '$flippedChar${originalHash.substring(1)}';
       envelope['checksum'] = tamperedHash;
 
-      final result = await BackupService.instance.restoreVault(json.encode(envelope));
+      final result = await backup.restoreVault(json.encode(envelope));
       expect(result.success, isFalse);
       expect(result.message, contains('checksum verification failed'));
     });
 
     test('rolls back and preserves existing data when valid hash wraps corrupted tables', () async {
-      final initialMeds = await LocalDbService.instance.getMedicines();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final backup = deps.backupService;
+      final initialMeds = await deps.dbService.getMedicines();
       expect(initialMeds.isNotEmpty, isTrue);
 
       // Create an envelope with a valid SHA-256 hash, but where the payload has corrupted row data
@@ -133,19 +151,21 @@ void main() {
         'payload': corruptPayload,
       });
 
-      final result = await BackupService.instance.restoreVault(envelope);
+      final result = await backup.restoreVault(envelope);
       expect(result.success, isFalse);
       expect(result.message, contains('database transaction failed'));
 
       // Verify original medicines are fully intact
-      final medsAfter = await LocalDbService.instance.getMedicines();
+      final medsAfter = await deps.dbService.getMedicines();
       expect(medsAfter.length, equals(initialMeds.length));
     });
   });
 
   group('Medicine Inventory & Frequency Boundary Resilience', () {
     test('stock never decrements below 0 when doses are logged at zero stock', () async {
-      final repo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final repo = deps.medicineRepo;
       final zeroStockMed = Medicine(
         id: 'zero_med',
         name: 'zero stock med',
@@ -181,7 +201,9 @@ void main() {
     });
 
     test('refillStock ignores negative and zero quantities', () async {
-      final repo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final repo = deps.medicineRepo;
       final med = (await repo.getMedicines()).first;
       final initialStock = med.currentStock;
 
@@ -256,6 +278,8 @@ void main() {
     });
 
     test('Medicine, DoseLog, and WaterLog preserve mixed-case fields across SQLite round-trips', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
       final now = DateTime(2026, 12, 17, 10, 30);
       final med = Medicine(
         id: 'mixed_med',
@@ -268,7 +292,7 @@ void main() {
         frequency: 'Daily',
         createdAt: now,
       );
-      await LocalDbService.instance.insertMedicine(med);
+      await deps.dbService.insertMedicine(med);
 
       final dose = DoseLog(
         id: 'mixed_dose',
@@ -280,7 +304,7 @@ void main() {
         timestamp: now,
         notes: 'Taken With Warm Water',
       );
-      await LocalDbService.instance.insertDoseLog(dose);
+      await deps.dbService.insertDoseWithStockTransaction(dose);
 
       final water = WaterLog(
         id: 'mixed_water',
@@ -288,27 +312,29 @@ void main() {
         timestamp: now,
         mealContext: 'Post-Run Recovery',
       );
-      await LocalDbService.instance.insertWaterLog(water);
+      await deps.dbService.insertWaterLog(water);
 
-      final fetchedMed = (await LocalDbService.instance.getMedicines())
+      final fetchedMed = (await deps.dbService.getMedicines())
           .firstWhere((m) => m.id == 'mixed_med');
       expect(fetchedMed.name, equals('Vitamin D3 (Cholecalciferol)'));
       expect(fetchedMed.unit, equals('IU'));
       expect(fetchedMed.foodTiming, equals('With Breakfast'));
 
-      final fetchedDose = (await LocalDbService.instance.getDoseLogs(date: now))
+      final fetchedDose = (await deps.dbService.getDoseLogs(date: now))
           .firstWhere((d) => d.id == 'mixed_dose');
       expect(fetchedDose.medicineName, equals('Vitamin D3 (Cholecalciferol)'));
       expect(fetchedDose.notes, equals('Taken With Warm Water'));
 
-      final fetchedWater = (await LocalDbService.instance.getWaterLogsForDate(now))
+      final fetchedWater = (await deps.dbService.getWaterLogsForDate(now))
           .firstWhere((w) => w.id == 'mixed_water');
       expect(fetchedWater.mealContext, equals('Post-Run Recovery'));
     });
 
     test('getWeeklyAdherence counts unlogged scheduled doses and returns null when empty', () async {
-      final repo = MedicineRepository();
-      final db = await LocalDbService.instance.database;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final repo = deps.medicineRepo;
+      final db = await deps.dbService.database;
 
       // 1a. Empty vault -> no scheduled or logged doses -> null score (rendered as '--')
       await db.delete('dose_logs');
@@ -327,7 +353,7 @@ void main() {
         frequency: 'daily',
         createdAt: DateTime.now().subtract(const Duration(days: 6)),
       );
-      await LocalDbService.instance.insertMedicine(oldDaily);
+      await deps.dbService.insertMedicine(oldDaily);
       adherence = await repo.getWeeklyAdherence();
       expect(adherence['missed'], greaterThanOrEqualTo(6));
       expect(adherence['score'], equals(0));
@@ -345,7 +371,7 @@ void main() {
         currentStock: 10,
         createdAt: now,
       );
-      await LocalDbService.instance.insertMedicine(medToday);
+      await deps.dbService.insertMedicine(medToday);
 
       for (int i = 0; i < 3; i++) {
         await repo.takeDose(medToday);
@@ -369,11 +395,13 @@ void main() {
     });
 
     test('atomic dose transactions use live DB stock and deleteDoseLog clears snoozes', () async {
-      final db = await LocalDbService.instance.database;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final db = await deps.dbService.database;
       await db.delete('medicines');
       await db.delete('dose_logs');
 
-      final repo = MedicineRepository();
+      final repo = deps.medicineRepo;
       final staleMed = Medicine(
         id: 'atomic_med',
         name: 'Lisinopril',
@@ -390,11 +418,7 @@ void main() {
       expect(todayLogs.length, equals(1));
       expect(todayLogs.first.action, equals('snooze'));
 
-      await repo.deleteDoseLog(
-        todayLogs.first.id,
-        medicineId: staleMed.id,
-        action: 'snooze',
-      );
+      await repo.deleteDoseLog(todayLogs.first.id);
       todayLogs = await repo.getTodayDoseLogs();
       expect(todayLogs, isEmpty);
 
@@ -406,18 +430,22 @@ void main() {
     });
 
     test('DashboardViewModel filters scheduled meds and keeps side-effect parity with Water/Medicine ViewModels', () async {
-      final db = await LocalDbService.instance.database;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final db = await deps.dbService.database;
       await db.delete('medicines');
       await db.delete('dose_logs');
       await db.delete('water_logs');
 
-      final trackingNotifications = _SpyNotificationService();
-      final trackingWidgets = _SpyWidgetSyncService();
+      final trackingNotifications = _SpyNotificationService(deps.dbService);
+      final trackingWidgets = _SpyWidgetSyncService(deps.dbService);
       final medRepo = MedicineRepository(
+        dbService: deps.dbService,
         notificationService: trackingNotifications,
         widgetSyncService: trackingWidgets,
       );
       final dashVm = DashboardViewModel(
+        dependencies: deps,
         medRepo: medRepo,
         notificationService: trackingNotifications,
         widgetSyncService: trackingWidgets,
@@ -461,10 +489,11 @@ void main() {
       expect(trackingNotifications.scheduledMedicineIds, contains('d1'));
 
       final waterLog = await dashVm.quickAddWater(300);
+      expect(waterLog, isNotNull);
       expect(trackingNotifications.waterScheduleCalls, greaterThanOrEqualTo(1));
       expect(trackingWidgets.syncCalls, greaterThanOrEqualTo(1));
 
-      await dashVm.deleteWaterLog(waterLog.id);
+      await dashVm.deleteWaterLog(waterLog!.id);
       expect(trackingNotifications.waterScheduleCalls, greaterThanOrEqualTo(2));
       dashVm.dispose();
     });
@@ -472,16 +501,18 @@ void main() {
 
   group('Hydration Boundary & Cadence Invariants', () {
     test('logWater filters out negative and zero intake amounts', () async {
-      final repo = WaterRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final repo = deps.waterRepo;
       final initialLogs = await repo.getTodayLogs();
 
       // Negative intake
       final negLog = await repo.logWater(-250, mealContext: 'invalid');
-      expect(negLog.amountMl, equals(0));
+      expect(negLog, isNull);
 
       // Zero intake
       final zeroLog = await repo.logWater(0, mealContext: 'zero');
-      expect(zeroLog.amountMl, equals(0));
+      expect(zeroLog, isNull);
 
       final logsAfter = await repo.getTodayLogs();
       expect(logsAfter.length, equals(initialLogs.length),
@@ -515,9 +546,14 @@ void main() {
     });
 
     test('WaterViewModel dynamic cadence slots handles customized meal times and digestion pause', () async {
-      final waterRepo = WaterRepository();
-      final settingsRepo = SettingsRepository();
-      final vm = WaterViewModel(waterRepo: waterRepo, settingsRepo: settingsRepo);
+      final deps = createScopedTestDependencies();
+      final waterRepo = deps.waterRepo;
+      final settingsRepo = deps.settingsRepo;
+      final vm = WaterViewModel(dependencies: deps, waterRepo: waterRepo, settingsRepo: settingsRepo);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       // Save custom user settings with 60-min digestion pause
       await settingsRepo.saveSettings(const UserSettings(
@@ -647,6 +683,16 @@ void main() {
 }
 
 class _SpyNotificationService extends NotificationService {
+  _SpyNotificationService(LocalDbService dbService)
+      : super(
+          dbService: dbService,
+          scheduleService: HydrationScheduleService.instance,
+          vibrationService: VibrationService.instance,
+          widgetSyncService: _SpyWidgetSyncService(dbService),
+          waterRepo: WaterRepository(dbService: dbService),
+          isTestOverride: true,
+        );
+
   final List<String> scheduledMedicineIds = [];
   int waterScheduleCalls = 0;
 
@@ -662,6 +708,13 @@ class _SpyNotificationService extends NotificationService {
 }
 
 class _SpyWidgetSyncService extends WidgetSyncService {
+  _SpyWidgetSyncService(LocalDbService dbService)
+      : super(
+          dbService: dbService,
+          scheduleService: HydrationScheduleService.instance,
+          isTestOverride: true,
+        );
+
   int syncCalls = 0;
 
   @override

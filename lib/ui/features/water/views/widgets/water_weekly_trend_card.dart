@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../view_models/water_view_model.dart';
@@ -21,54 +21,65 @@ class WaterWeeklyTrendCard extends StatelessWidget {
         ? '7-day water intake chart, no intake history yet'
         : '7-day water intake chart, average $avgMl ml per day';
 
-    return Semantics(
-      container: true,
-      label: chartSummary,
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: colors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Expanded(
+                Semantics(
+                  header: true,
                   child: Text(
                     '7-day trend',
-                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
-                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.headlineSmall.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 Text(
                   'avg $avgMl ml/d',
                   style: AppTypography.mono(fontSize: 11, color: colors.slateBlue),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            if (points.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                child: Center(
-                  child: Text(
-                    'no intake history yet',
-                    style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
-                  ),
-                ),
-              )
-            else
-              SizedBox(
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            container: true,
+            label: chartSummary,
+            child: points.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        'no intake history yet',
+                        style: AppTypography.mono(
+                          fontSize: 11,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                    ),
+                  )
+                : SizedBox(
                 height: 135,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: points.map((p) {
-                    final barFraction = (p.totalMl / maxMl).clamp(0.08, 1.0);
+                    final double barFraction = p.totalMl <= 0
+                        ? 0.0
+                        : (p.totalMl / maxMl).clamp(0.08, 1.0).toDouble();
                     final isHighlight = p.isToday;
 
                     return Expanded(
@@ -97,13 +108,19 @@ class WaterWeeklyTrendCard extends StatelessWidget {
                                 child: Container(
                                   width: 20,
                                   decoration: BoxDecoration(
-                                    color: isHighlight
-                                        ? colors.slateBlue
-                                        : colors.surfaceElevated,
+                                    color: p.totalMl <= 0
+                                        ? Colors.transparent
+                                        : (isHighlight
+                                            ? colors.slateBlue
+                                            : colors.surfaceElevated),
                                     borderRadius: BorderRadius.circular(2),
-                                    border: Border.all(
-                                      color: isHighlight ? colors.slateBlue : colors.border,
-                                    ),
+                                    border: p.totalMl <= 0
+                                        ? null
+                                        : Border.all(
+                                            color: isHighlight
+                                                ? colors.slateBlue
+                                                : colors.border,
+                                          ),
                                   ),
                                 ),
                               ),
@@ -128,8 +145,8 @@ class WaterWeeklyTrendCard extends StatelessWidget {
                 }).toList(),
                 ),
               ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

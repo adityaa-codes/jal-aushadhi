@@ -1,9 +1,6 @@
-import 'package:flutter/material.dart';
-import '../../../../data/repositories/medicine_repository.dart';
-import '../../../../data/repositories/water_repository.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/tactile_pressable.dart';
 import '../view_models/activity_log_view_model.dart';
@@ -15,14 +12,12 @@ export '../view_models/activity_log_view_model.dart' show ActivityLogItem;
 
 class ActivityLogScreen extends StatefulWidget {
   final DashboardViewModel dashboardVm;
-  final MedicineRepository? medRepo;
-  final WaterRepository? waterRepo;
+  final ActivityLogViewModel? viewModel;
 
   const ActivityLogScreen({
     super.key,
     required this.dashboardVm,
-    this.medRepo,
-    this.waterRepo,
+    this.viewModel,
   });
 
   @override
@@ -32,24 +27,24 @@ class ActivityLogScreen extends StatefulWidget {
 class _ActivityLogScreenState extends State<ActivityLogScreen> {
   final TextEditingController _searchController = TextEditingController();
   late final ActivityLogViewModel _viewModel;
+  late final bool _ownsViewModel;
 
   @override
   void initState() {
     super.initState();
-    _viewModel = ActivityLogViewModel(
-      medRepo: widget.medRepo ?? widget.dashboardVm.medRepo,
-      waterRepo: widget.waterRepo ?? widget.dashboardVm.waterRepo,
-      initialMedicines: widget.dashboardVm.allMeds,
-      initialDoseLogs: widget.dashboardVm.todayDoseLogs,
-      initialWaterLogs: widget.dashboardVm.todayWaterLogs,
-    );
-    _viewModel.loadData();
+    _ownsViewModel = widget.viewModel == null;
+    _viewModel = widget.viewModel ?? widget.dashboardVm.createActivityLogViewModel();
+    if (!_viewModel.hasLoaded) {
+      _viewModel.loadData();
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _viewModel.dispose();
+    if (_ownsViewModel) {
+      _viewModel.dispose();
+    }
     super.dispose();
   }
 
@@ -71,13 +66,9 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   }
 
   Future<void> _handleUndoDose(ActivityLogItem item) async {
-    await widget.dashboardVm.deleteDoseLogById(
-      item.id,
-      medicineId: item.medicineId,
-      action: item.action,
-      notes: item.notes,
-    );
-    await _viewModel.loadData();
+    final deleted = await _viewModel.deleteDoseEntry(item);
+    if (!deleted) return;
+    await widget.dashboardVm.loadDashboard();
     if (!mounted) return;
     final colors = AppColors.of(context);
     AppFeedback.show(
@@ -90,7 +81,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_viewModel, ThemeController.instance]),
+      listenable: _viewModel,
       builder: (context, _) {
         final colors = AppColors.of(context);
         final filteredItems = _viewModel.filteredItems;
@@ -107,8 +98,34 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                 await widget.dashboardVm.loadDashboard();
               },
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 children: [
+                  if (_viewModel.errorMessage != null) ...[
+                    Semantics(
+                      liveRegion: true,
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colors.alertRedMuted,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                            color: colors.alertRed.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          _viewModel.errorMessage!,
+                          style: AppTypography.mono(
+                            fontSize: 12,
+                            color: colors.alertRed,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   ActivityFilterPanel(
                     viewModel: _viewModel,
                     searchController: _searchController,
@@ -121,7 +138,12 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                   if (_viewModel.isLoading)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: 'Loading activity logs',
+                        ),
+                      ),
                     )
                   else if (filteredItems.isEmpty)
                     ActivityEmptyState(
@@ -134,8 +156,9 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                       (item) => ActivityTimelineTile(
                         item: item,
                         showDatePrefix: _viewModel.selectedRange != 'today',
-                        onUndo: () =>
-                            item.isWater ? _handleUndoWater(item) : _handleUndoDose(item),
+                        onUndo: () => item.isWater
+                            ? _handleUndoWater(item)
+                            : _handleUndoDose(item),
                       ),
                     ),
                   const SizedBox(height: 24),
@@ -154,7 +177,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
       backgroundColor: colors.surface,
       elevation: 0,
       scrolledUnderElevation: 0,
-      toolbarHeight: textScale > 1.3 ? 76 : kToolbarHeight,
+      toolbarHeight: textScale > 1.3 ? 52 * textScale : kToolbarHeight,
       leading: IconButton(
         icon: Icon(Icons.arrow_back, color: colors.textPrimary, size: 20),
         tooltip: 'Back',
@@ -168,16 +191,21 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
             header: true,
             child: Text(
               'intake log',
-              maxLines: 1,
+              maxLines: textScale > 1.3 ? 2 : 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.headlineMedium.copyWith(color: colors.textPrimary),
+              style: AppTypography.headlineMedium.copyWith(
+                color: colors.textPrimary,
+              ),
             ),
           ),
           Text(
             '$totalCount entries · ${_viewModel.selectedRange}',
-            maxLines: 1,
+            maxLines: textScale > 1.3 ? 2 : 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
+            style: AppTypography.mono(
+              fontSize: 11.5,
+              color: colors.textSecondary,
+            ),
           ),
         ],
       ),
@@ -192,8 +220,14 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                 semanticLabel: 'Clear all active filters',
                 onTap: _resetFilters,
                 child: Container(
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: colors.surfaceElevated,
@@ -203,7 +237,11 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.filter_alt_off, size: 12, color: colors.alertAmber),
+                      Icon(
+                        Icons.filter_alt_off,
+                        size: 12,
+                        color: colors.alertAmber,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'clear',

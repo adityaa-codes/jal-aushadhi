@@ -1,23 +1,72 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/di/app_dependencies.dart';
 import '../../../../data/repositories/medicine_repository.dart';
-import '../../../../domain/models/medicine.dart';
-import '../../../../domain/models/dose_log.dart';
+import '../../../../data/repositories/settings_repository.dart';
 import '../../../../data/services/notification_service.dart';
+import '../../../../data/services/vibration_service.dart';
+import '../../../../domain/models/dose_log.dart';
+import '../../../../domain/models/medicine.dart';
+import '../../../../domain/use_cases/log_dose_use_case.dart';
+import '../../../../domain/use_cases/manage_medicine_use_case.dart';
+import '../../../../domain/use_cases/undo_dose_use_case.dart';
 
+/// Manages medication inventory, weekly adherence, dose actions, and haptic helpers.
 class MedicineViewModel extends ChangeNotifier {
   final MedicineRepository _medRepo;
-  final NotificationService? _notificationService;
+  final VibrationService _vibration;
+  final LogDoseUseCase _logDoseUseCase;
+  final UndoDoseUseCase _undoDoseUseCase;
+  final ManageMedicineUseCase _manageMedicineUseCase;
 
-  MedicineViewModel({
+  MedicineViewModel._({
+    required MedicineRepository medRepo,
+    required VibrationService vibrationService,
+    required LogDoseUseCase logDoseUseCase,
+    required UndoDoseUseCase undoDoseUseCase,
+    required ManageMedicineUseCase manageMedicineUseCase,
+  })  : _medRepo = medRepo,
+        _vibration = vibrationService,
+        _logDoseUseCase = logDoseUseCase,
+        _undoDoseUseCase = undoDoseUseCase,
+        _manageMedicineUseCase = manageMedicineUseCase;
+
+  factory MedicineViewModel({
+    AppDependencies? dependencies,
     MedicineRepository? medRepo,
+    SettingsRepository? settingsRepo,
     NotificationService? notificationService,
-  })  : _medRepo = medRepo ?? MedicineRepository(),
-        _notificationService = notificationService;
-
-  NotificationService get _notifications => _notificationService ?? NotificationService.instance;
+    VibrationService? vibrationService,
+    LogDoseUseCase? logDoseUseCase,
+    UndoDoseUseCase? undoDoseUseCase,
+    ManageMedicineUseCase? manageMedicineUseCase,
+  }) {
+    final resolvedDeps = dependencies ?? AppDependencies.legacyBridge();
+    final resolvedMed = medRepo ?? resolvedDeps.medicineRepo;
+    final resolvedSettings = settingsRepo ?? resolvedDeps.settingsRepo;
+    final resolvedNotif = notificationService ?? resolvedDeps.notificationService;
+    final resolvedVibration = vibrationService ?? resolvedDeps.vibrationService;
+    return MedicineViewModel._(
+      medRepo: resolvedMed,
+      vibrationService: resolvedVibration,
+      logDoseUseCase: logDoseUseCase ?? LogDoseUseCase(medRepo: resolvedMed),
+      undoDoseUseCase: undoDoseUseCase ?? UndoDoseUseCase(medRepo: resolvedMed),
+      manageMedicineUseCase: manageMedicineUseCase ??
+          ManageMedicineUseCase(
+            medRepo: resolvedMed,
+            settingsRepo: resolvedSettings,
+            notificationService: resolvedNotif,
+          ),
+    );
+  }
 
   bool _isLoading = false;
   bool get isLoading => _isLoading;
+
+  bool _hasLoaded = false;
+  bool get hasLoaded => _hasLoaded;
+
+  String? _errorMessage;
+  String? get errorMessage => _errorMessage;
 
   List<Medicine> _medicines = [];
   List<Medicine> get medicines => _medicines;
@@ -28,7 +77,10 @@ class MedicineViewModel extends ChangeNotifier {
   Map<String, dynamic> _adherence = {'score': null, 'taken': 0, 'snoozed': 0, 'skipped': 0};
   Map<String, dynamic> get adherence => _adherence;
 
-  List<Medicine> get lowStockMedicines => _medicines.where((m) => m.isLowStock).toList();
+  List<Medicine> get activeLowStockMedicines =>
+      _medicines.where((m) => m.isActive && m.isLowStock).toList();
+
+  List<Medicine> get lowStockMedicines => activeLowStockMedicines;
 
   bool _disposed = false;
 
@@ -49,63 +101,89 @@ class MedicineViewModel extends ChangeNotifier {
     return null;
   }
 
+  List<DoseLog> getTodayDoseLogsFor(String medicineId) =>
+      _todayDoseLogs.where((l) => l.medicineId == medicineId).toList();
+
   Future<void> loadMedicines() async {
     _isLoading = true;
+    _errorMessage = null;
     _safeNotify();
 
     try {
-      _medicines = await _medRepo.getMedicines();
-      _todayDoseLogs = await _medRepo.getTodayDoseLogs();
-      _adherence = await _medRepo.getWeeklyAdherence();
+      final results = await Future.wait<Object?>([
+        _medRepo.getMedicines(),
+        _medRepo.getTodayDoseLogs(),
+        _medRepo.getWeeklyAdherence(),
+      ]);
+      _medicines = results[0]! as List<Medicine>;
+      _todayDoseLogs = results[1]! as List<DoseLog>;
+      _adherence = results[2]! as Map<String, dynamic>;
+      _hasLoaded = true;
+    } catch (e, st) {
+      _errorMessage = 'failed to load medications: $e';
+      if (kDebugMode) {
+        debugPrint('MEDICINE LOAD ERROR: $e\n$st');
+      }
     } finally {
       _isLoading = false;
       _safeNotify();
     }
   }
 
-  Future<void> toggleDose(Medicine med, String action) async {
-    await _medRepo.toggleDose(med, action);
+  Future<void> toggleDose(
+    Medicine med,
+    String action, {
+    int snoozeMinutes = 15,
+    int? slotIndex,
+  }) async {
+    await _logDoseUseCase.toggleDose(
+      med,
+      action,
+      snoozeMinutes: snoozeMinutes,
+      slotIndex: slotIndex,
+    );
     await loadMedicines();
+  }
+
+  bool isUndoing(String logId) => _undoDoseUseCase.isInFlight(logId);
+
+  Future<bool> undoDose(String logId) async {
+    final deleted = await _undoDoseUseCase.execute(logId);
+    if (deleted) {
+      await loadMedicines();
+    }
+    return deleted;
   }
 
   Future<void> addMedicine(Medicine med) async {
-    await _medRepo.addMedicine(med);
-    if (med.isActive) {
-      await _notifications.scheduleMedicineReminder(med);
-    }
+    await _manageMedicineUseCase.addMedicine(med);
     await loadMedicines();
   }
 
-  /// Updates an existing prescription and refreshes its local notification schedule.
+  /// Updates an existing prescription and refreshes its local notification and refill alert schedule.
   Future<void> updateMedicine(Medicine med) async {
-    await _medRepo.updateMedicine(med);
-    if (med.isActive) {
-      await _notifications.scheduleMedicineReminder(med);
-    } else {
-      await _notifications.cancelMedicineReminder(med.id);
-    }
+    await _manageMedicineUseCase.updateMedicine(med);
     await loadMedicines();
   }
 
   Future<void> toggleActive(Medicine med) async {
-    final updated = med.copyWith(isActive: !med.isActive);
-    await _medRepo.updateMedicine(updated);
-    if (updated.isActive) {
-      await _notifications.scheduleMedicineReminder(updated);
-    } else {
-      await _notifications.cancelMedicineReminder(updated.id);
-    }
+    await _manageMedicineUseCase.toggleActive(med);
     await loadMedicines();
   }
 
   Future<void> refill(Medicine med, int count) async {
-    await _medRepo.refillStock(med, count);
+    await _manageMedicineUseCase.refillStock(med, count);
     await loadMedicines();
   }
 
   Future<void> deleteMedicine(String id) async {
-    await _medRepo.deleteMedicine(id);
-    await _notifications.cancelMedicineReminder(id);
+    await _manageMedicineUseCase.deleteMedicine(id);
     await loadMedicines();
   }
+
+  void playSelectionHaptic() => _vibration.selection();
+
+  void playSuccessHaptic() => _vibration.success();
+
+  void playAlertHaptic() => _vibration.alert();
 }

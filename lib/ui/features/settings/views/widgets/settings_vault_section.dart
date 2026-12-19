@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
-import '../../../../../data/services/biometric_service.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../core/widgets/focusable_surface.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_feedback.dart';
@@ -10,7 +10,6 @@ import 'settings_section_card.dart';
 /// Offline SQLite storage stats, biometric gate switch, backup export/restore, and data wipe.
 class SettingsVaultSection extends StatelessWidget {
   final SettingsViewModel viewModel;
-  final BiometricService biometricService;
   final VoidCallback onExportBackup;
   final VoidCallback onRestoreBackup;
   final VoidCallback onConfirmClear;
@@ -18,7 +17,6 @@ class SettingsVaultSection extends StatelessWidget {
   const SettingsVaultSection({
     super.key,
     required this.viewModel,
-    required this.biometricService,
     required this.onExportBackup,
     required this.onRestoreBackup,
     required this.onConfirmClear,
@@ -36,75 +34,83 @@ class SettingsVaultSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'vault',
-                  style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'vault',
+                    style: AppTypography.headlineSmall.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
                 ),
-              ),
-              Text(
-                '$kb kb · $total records',
-                style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-              ),
-            ],
+                Text(
+                  '$kb kb · $total records',
+                  style: AppTypography.mono(
+                    fontSize: 12,
+                    color: colors.textTertiary,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           Text(
             'sqlite · 100% offline local storage with sha-256 backup verification',
-            style: AppTypography.mono(fontSize: 12, color: colors.textSecondary),
+            style: AppTypography.mono(
+              fontSize: 12,
+              color: colors.textSecondary,
+            ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'biometric lock',
-                      style: AppTypography.mono(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
+          MergeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'biometric lock',
+                        style: AppTypography.mono(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textPrimary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      'fingerprint / face ID vault unlock',
-                      style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-                    ),
-                  ],
+                      Text(
+                        'fingerprint / face ID vault unlock',
+                        style: AppTypography.mono(
+                          fontSize: 12,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              CompactSwitch(
-                semanticLabel: 'biometric lock',
-                value: s.biometricLockEnabled,
-                activeThumbColor: colors.sage,
-                activeTrackColor: colors.sageMuted,
-                onChanged: (val) async {
-                  if (val) {
-                    final result = await biometricService.authenticateWithStatus(
-                      reason: 'enable biometric vault lock',
-                    );
-                    if (!result.success) {
-                      if (context.mounted) {
-                        AppFeedback.showToast(
-                          context,
-                          result.message ?? 'biometric authentication failed',
-                        );
-                      }
-                      return;
+                const SizedBox(width: 8),
+                CompactSwitch(
+                  semanticLabel: 'biometric lock',
+                  value: s.biometricLockEnabled,
+                  activeThumbColor: colors.sage,
+                  activeTrackColor: colors.sageMuted,
+                  onChanged: (val) async {
+                    final res = await viewModel.toggleBiometricLock(val);
+                    if (!res.ok && context.mounted && res.message != null) {
+                      AppFeedback.showToast(context, res.message!);
                     }
-                  }
-                  await viewModel.updateSettings(s.copyWith(biometricLockEnabled: val));
-                },
-              ),
-            ],
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           const Divider(),
@@ -114,7 +120,7 @@ class SettingsVaultSection extends StatelessWidget {
               Expanded(
                 child: SettingsActionButton(
                   label: 'export',
-                  onTap: onExportBackup,
+                  onTap: viewModel.isExportingBackup ? null : onExportBackup,
                 ),
               ),
               const SizedBox(width: 8),
@@ -129,31 +135,26 @@ class SettingsVaultSection extends StatelessWidget {
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onConfirmClear,
+            child: FocusableSurface(
+              semanticLabel: 'clear all data',
+              shrinkWrap: false,
+              onTap: viewModel.isClearingData ? null : onConfirmClear,
+              borderRadius: BorderRadius.circular(6),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(6),
-                focusColor: colors.borderFocused.withValues(alpha: 0.25),
-                child: Ink(
-                  decoration: BoxDecoration(
-                    color: colors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: colors.alertRed.withValues(alpha: 0.5)),
-                  ),
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'clear all data',
-                      style: AppTypography.mono(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.alertRed,
-                      ),
-                    ),
-                  ),
+                border: Border.all(color: colors.alertRed),
+              ),
+              child: Text(
+                'clear all data',
+                style: AppTypography.mono(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: viewModel.isClearingData
+                      ? colors.textTertiary
+                      : colors.alertRed,
                 ),
               ),
             ),

@@ -1,15 +1,16 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
+import 'package:jal_aushadhi/core/di/app_dependencies.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/water_log.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_colors.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/core/theme/theme_controller.dart';
+import 'helpers/test_dependencies.dart';
 import 'package:jal_aushadhi/ui/core/widgets/tactile_pressable.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/activity_log_screen.dart';
@@ -31,23 +32,21 @@ double _contrastRatio(Color a, Color b) {
   return (math.max(l1, l2) + 0.05) / (math.min(l1, l2) + 0.05);
 }
 
-Future<void> _flushDbAndTeardown(WidgetTester tester) async {
-  for (int i = 0; i < 6; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
-    await tester.pump();
-  }
-  await tester.pumpWidget(const SizedBox.shrink());
-  await tester.runAsync(() => LocalDbService.instance.closeDatabase());
+Future<void> _flushDbAndTeardown(
+  WidgetTester tester,
+  AppDependencies deps,
+) async {
+  await disposeScopedTestDependencies(deps, tester: tester);
 }
 
-Future<void> _seedAccessibilityData() async {
-  LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-  final db = await LocalDbService.instance.database;
+Future<AppDependencies> _seedAccessibilityData() async {
+  final deps = createScopedTestDependencies();
+  final db = await deps.dbService.database;
   await db.delete('dose_logs');
   await db.delete('medicines');
   await db.delete('water_logs');
   final now = DateTime.now();
-  await LocalDbService.instance.insertMedicine(
+  await deps.dbService.insertMedicine(
     Medicine(
       id: 'a11y_med_1',
       name: 'metformin',
@@ -65,7 +64,7 @@ Future<void> _seedAccessibilityData() async {
       createdAt: now,
     ),
   );
-  await LocalDbService.instance.insertWaterLog(
+  await deps.dbService.insertWaterLog(
     WaterLog(
       id: 'a11y_water_1',
       amountMl: 350,
@@ -73,6 +72,7 @@ Future<void> _seedAccessibilityData() async {
       mealContext: 'breakfast',
     ),
   );
+  return deps;
 }
 
 Widget _wrapForA11y(
@@ -139,6 +139,10 @@ void main() {
     AppTypography.useGoogleFonts = false;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+  });
+
+  tearDown(() {
+    ThemeController.instance.setMode(ThemeMode.dark);
   });
 
   group('WCAG 2.1 Color Contrast Verification', () {
@@ -297,12 +301,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       late DashboardViewModel vm;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
-        vm = DashboardViewModel();
+        deps = await _seedAccessibilityData();
+        vm = DashboardViewModel(dependencies: deps);
         await vm.loadDashboard();
       });
+      addTearDown(vm.dispose);
 
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         await tester.pumpWidget(
@@ -335,7 +341,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('MedicineLockerScreen meets tap target and labeled target guidelines',
@@ -347,12 +353,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       late MedicineViewModel vm;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
-        vm = MedicineViewModel();
+        deps = await _seedAccessibilityData();
+        vm = MedicineViewModel(dependencies: deps);
         await vm.loadMedicines();
       });
+      addTearDown(vm.dispose);
 
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         await tester.pumpWidget(
@@ -375,7 +383,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('WaterHubScreen meets tap target and labeled target guidelines',
@@ -387,12 +395,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       late WaterViewModel vm;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
-        vm = WaterViewModel();
+        deps = await _seedAccessibilityData();
+        vm = WaterViewModel(dependencies: deps);
         await vm.loadWaterData();
       });
+      addTearDown(vm.dispose);
 
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         await tester.pumpWidget(
@@ -416,7 +426,7 @@ void main() {
       await tester.drag(find.byType(Scrollable).first, const Offset(0, -600));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('SettingsScreen meets tap target, labeled target, and 1.75x text scale guidelines',
@@ -428,17 +438,23 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       late SettingsViewModel vm;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
-        vm = SettingsViewModel();
+        deps = await _seedAccessibilityData();
+        vm = SettingsViewModel(dependencies: deps);
         await vm.loadSettings();
       });
+      addTearDown(vm.dispose);
 
       for (final mode in [ThemeMode.dark, ThemeMode.light]) {
         await tester.pumpWidget(
           _wrapForA11y(
-            SettingsScreen(key: ValueKey('settings_$mode'), viewModel: vm),
+            SettingsScreen(
+              key: ValueKey('settings_$mode'),
+              viewModel: vm,
+              dependencies: deps,
+            ),
             themeMode: mode,
           ),
         );
@@ -449,7 +465,11 @@ void main() {
       // Extreme font scale check across top and lower scrolled sections
       await tester.pumpWidget(
         _wrapForA11y(
-          SettingsScreen(key: const ValueKey('settings_scaled'), viewModel: vm),
+          SettingsScreen(
+            key: const ValueKey('settings_scaled'),
+            viewModel: vm,
+            dependencies: deps,
+          ),
           size: const Size(360, 740),
           textScale: 1.75,
         ),
@@ -461,7 +481,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       }
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('ActivityLogScreen meets tap target, labeled target, and 1.75x text scale guidelines',
@@ -473,12 +493,14 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       late DashboardViewModel dashVm;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
-        dashVm = DashboardViewModel();
+        deps = await _seedAccessibilityData();
+        dashVm = DashboardViewModel(dependencies: deps);
         await dashVm.loadDashboard();
       });
+      addTearDown(dashVm.dispose);
 
       await tester.pumpWidget(
         _wrapForA11y(ActivityLogScreen(dashboardVm: dashVm)),
@@ -498,7 +520,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('OnboardingScreen steps meet tap target, labeled target, and 1.75x text scale guidelines',
@@ -510,19 +532,36 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+
       for (int step = 0; step <= 4; step++) {
-        final vm = OnboardingViewModel(initialStep: step);
+        final vm = OnboardingViewModel(dependencies: deps, initialStep: step);
+        addTearDown(vm.dispose);
         await tester.pumpWidget(
-          _wrapForA11y(OnboardingScreen(key: ValueKey('onb_$step'), viewModel: vm)),
+          _wrapForA11y(
+            OnboardingScreen(
+              key: ValueKey('onb_$step'),
+              viewModel: vm,
+              dependencies: deps,
+            ),
+          ),
         );
         await tester.pumpAndSettle();
         await _verifyA11yGuidelines(tester, 'OnboardingScreen step $step');
       }
 
       // Verify Step 4 with custom medicine form expanded
-      final step4Vm = OnboardingViewModel(initialStep: 4);
+      final step4Vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
+      addTearDown(step4Vm.dispose);
       await tester.pumpWidget(
-        _wrapForA11y(OnboardingScreen(key: const ValueKey('onb_4_expanded'), viewModel: step4Vm)),
+        _wrapForA11y(
+          OnboardingScreen(
+            key: const ValueKey('onb_4_expanded'),
+            viewModel: step4Vm,
+            dependencies: deps,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       final customMedFinder = find.text('+ custom medicine');
@@ -533,10 +572,15 @@ void main() {
 
       // Extreme font scale check across all 5 steps
       for (int step = 0; step <= 4; step++) {
-        final scaledVm = OnboardingViewModel(initialStep: step);
+        final scaledVm = OnboardingViewModel(dependencies: deps, initialStep: step);
+        addTearDown(scaledVm.dispose);
         await tester.pumpWidget(
           _wrapForA11y(
-            OnboardingScreen(key: ValueKey('onb_scaled_$step'), viewModel: scaledVm),
+            OnboardingScreen(
+              key: ValueKey('onb_scaled_$step'),
+              viewModel: scaledVm,
+              dependencies: deps,
+            ),
             size: const Size(360, 740),
             textScale: 1.75,
           ),
@@ -545,9 +589,6 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
     });
 
     testWidgets('MainShellScreen navigation bar and biometric gate meet accessibility guidelines',
@@ -559,19 +600,27 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      late AppDependencies deps;
       await tester.runAsync(() async {
-        await _seedAccessibilityData();
+        deps = await _seedAccessibilityData();
       });
 
       await tester.pumpWidget(
         _wrapForA11y(
-          const MainShellScreen(initialBiometricLockEnabled: false),
+          MainShellScreen(
+            initialBiometricLockEnabled: false,
+            dependencies: deps,
+          ),
         ),
       );
-      await tester.pump(const Duration(milliseconds: 150));
+      await pumpUntilCondition(
+        tester,
+        () => find.text('jal aushadhi').evaluate().isNotEmpty,
+      );
+      await drainScopedTestAsync(tester);
       await _verifyA11yGuidelines(tester, 'MainShellScreen unlocked');
 
-      await _flushDbAndTeardown(tester);
+      await _flushDbAndTeardown(tester, deps);
     });
 
     testWidgets('MedicineFormModal meets tap target, label, and 1.75x scale guidelines',

@@ -1,716 +1,351 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="text-scale" content="scale">
-  <title>jal aushadhi · privacy policy & regulatory disclosure</title>
-  <meta name="description" content="100% Offline, Zero Telemetry Privacy Policy and Regulatory Medical Disclaimer for Jal-Aushadhi medication & hydration tracker.">
-  <meta name="theme-color" content="#0d0d0d">
-  <link rel="icon" type="image/png" href="/favicon.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>jal aushadhi · privacy policy &amp; technical disclosure</title>
+  <meta name="description" content="Official privacy policy for jal aushadhi: offline SQLite architecture, 8 Android permissions, explicit clipboard disclosure, open-source licenses, and security contact." />
+  <link rel="canonical" href="https://jal-aushadhi.pages.dev/privacy" />
 
-  <!-- OpenGraph / Twitter -->
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://jal-aushadhi.pages.dev/privacy">
-  <meta property="og:title" content="jal aushadhi · privacy policy & regulatory disclosure">
-  <meta property="og:description" content="100% Offline, Zero Telemetry Privacy Policy and Regulatory Medical Disclaimer for Jal-Aushadhi medication & hydration tracker.">
-  <meta property="og:image" content="https://jal-aushadhi.pages.dev/favicon.png">
-  <meta name="twitter:card" content="summary_large_image">
+  <meta property="og:title" content="jal aushadhi · privacy policy" />
+  <meta property="og:description" content="Zero accounts, zero telemetry, on-device SQLite storage, and full permission transparency." />
+  <meta property="og:type" content="article" />
+  <meta property="og:url" content="https://jal-aushadhi.pages.dev/privacy" />
+  <meta property="og:image" content="https://jal-aushadhi.pages.dev/favicon.png" />
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Space Mono, JetBrains Mono, Geist -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500;600&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            void: '#0d0d0d',
-            surface: {
-              DEFAULT: '#131313',
-              card: '#171717',
-              elevated: '#1f1f1f',
-              border: '#262626',
-              borderMuted: '#1d1d1d'
-            },
-            slateWater: {
-              DEFAULT: '#7093b0',
-              dim: '#3e566d',
-              bg: 'rgba(112, 147, 176, 0.08)'
-            },
-            herbalSage: {
-              DEFAULT: '#839788',
-              dim: '#4f6053',
-              bg: 'rgba(131, 151, 136, 0.08)'
-            },
-            amberWarn: {
-              DEFAULT: '#c89255',
-              dim: '#6b5413',
-              bg: 'rgba(200, 146, 85, 0.08)'
-            }
-          },
-          fontFamily: {
-            space: ['"Space Mono"', 'monospace'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-            sans: ['"Geist"', 'system-ui', 'sans-serif']
-          }
-        }
-      }
-    }
-  </script>
-  <style>
-    * {
-      border-color: #262626;
-      text-transform: lowercase;
-    }
-    body {
-      background-color: #0d0d0d;
-      color: #cfd0d2;
-      font-family: 'Geist', sans-serif;
-      text-rendering: optimizeLegibility;
-      -webkit-font-smoothing: antialiased;
-    }
-    .font-space {
-      font-family: 'Space Mono', monospace;
-    }
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-    .bg-grid-pattern {
-      background-size: 32px 32px;
-      background-image: 
-        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-    }
-    html {
-      scroll-behavior: smooth;
-    }
-    .pill-badge {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      padding: 3px 8px;
-      border-radius: 3px;
-      border: 1px solid #262626;
-      background: #131313;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      letter-spacing: -0.01em;
-    }
-  </style>
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="preload" href="/assets/fonts/SpaceMono-Regular.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="preload" href="/assets/fonts/SpaceMono-Bold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
 </head>
-<body class="min-h-screen bg-void text-zinc-300 bg-grid-pattern antialiased selection:bg-slateWater/30 selection:text-white">
+<body>
+  <a class="skip-link" href="#main-content">skip to main content</a>
 
-  <!-- Top Announcement Bar -->
-  <aside aria-label="Runtime Status" class="w-full bg-[#0a0a0a] border-b border-surface-border text-[11px] font-mono py-1.5 px-4 sm:px-8 text-zinc-400 flex flex-wrap justify-between items-center z-50">
-    <div class="flex items-center gap-2">
-      <span class="inline-block w-2 h-2 rounded-full bg-herbalSage animate-pulse"></span>
-      <span class="text-zinc-300 font-medium lowercase">local engine v1.0.0 active</span>
-      <span class="text-zinc-600">/</span>
-      <span class="lowercase text-zinc-400">100% offline / local sqlite | zero telemetry</span>
-    </div>
-    <div class="flex items-center gap-4 text-zinc-400 lowercase">
-      <span>integrity: sha-256 backup check</span>
-      <span class="text-zinc-600">•</span>
-      <span class="text-herbalSage font-medium">zero cloud egress verified</span>
-    </div>
-  </aside>
-
-  <!-- Sticky Navbar -->
-  <header class="sticky top-0 z-40 w-full bg-void/90 backdrop-blur-md border-b border-surface-border">
-    <div class="max-w-7xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
-      <!-- Logo + Wordmark -->
-      <a href="/" class="flex items-center gap-3 group">
-        <!-- Split-vault geometry icon -->
-        <div class="w-8 h-8 rounded-[4px] bg-[#141414] border border-[#2e2e2e] flex items-center justify-center p-1 transition-colors group-hover:border-slateWater">
-          <svg width="22" height="22" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#7093b0"/>
-            <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2"/>
-            <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#839788"/>
-            <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5"/>
-          </svg>
-        </div>
-        <div class="flex flex-col">
-          <span class="font-space font-bold text-base tracking-tight text-white lowercase">jal aushadhi</span>
-          <span class="text-[9px] font-mono text-zinc-500 -mt-1 lowercase">offline therapeutic runtime</span>
-        </div>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/" aria-label="jal aushadhi home">
+        <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#8aa8c2" />
+          <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2" />
+          <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#92aa97" />
+          <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5" />
+        </svg>
+        <span>jal aushadhi</span>
+        <span class="brand-badge">privacy v1.0.0+1</span>
       </a>
 
-      <!-- Navigation links -->
-      <nav class="hidden md:flex items-center gap-7 text-xs font-mono text-zinc-400 lowercase">
-        <a href="/#features" class="hover:text-white transition-colors">features</a>
-        <a href="/#preview" class="hover:text-white transition-colors">preview</a>
-        <a href="/#architecture" class="hover:text-white transition-colors">architecture</a>
-        <a href="/privacy" class="text-slateWater border-b border-slateWater pb-0.5 font-medium">privacy & disclosure</a>
-        <a href="/#clinical" class="hover:text-white transition-colors">clinical spec</a>
-        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">source (mit)</a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/">home</a>
+        <a href="/#features">features</a>
+        <a href="/#architecture">architecture</a>
+        <a href="/privacy" aria-current="page">privacy policy</a>
       </nav>
 
-      <!-- Back / Download actions -->
-      <div class="flex items-center gap-3">
-        <a href="/" class="text-xs font-mono px-3.5 py-1.5 rounded-[4px] border border-surface-border bg-surface text-zinc-300 hover:text-white hover:border-slateWater transition-all flex items-center gap-1.5 lowercase">
-          <span class="text-slateWater">&larr;</span> back to home
-        </a>
-        <a href="/#download" class="text-xs font-mono px-3.5 py-1.5 rounded-[4px] bg-white text-black font-semibold hover:bg-zinc-200 transition-all lowercase">
-          download apk
-        </a>
+      <div class="nav-cta-group">
+        <a class="btn btn-ghost-sm" href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
+        <a class="btn btn-primary" href="/#download">releases</a>
       </div>
     </div>
   </header>
 
-  <!-- Main Content Layout -->
-  <main class="max-w-7xl mx-auto px-4 sm:px-8 py-10 lg:py-16">
-    
-    <!-- Hero / Document Header -->
-    <header class="border-b border-surface-border pb-10">
-      <div class="flex flex-wrap items-center gap-2 mb-4 font-mono text-xs">
-        <span class="text-slateWater">&sect; legal &amp; compliance runtime</span>
-        <span class="text-zinc-600">/</span>
-        <span class="text-zinc-500">public audit spec v1.0.0</span>
-        <span class="text-zinc-600">/</span>
-        <span class="text-zinc-500">app version: 1.0.0+1</span>
-      </div>
-
-      <h1 class="text-3xl sm:text-4xl lg:text-5xl font-space font-bold tracking-tight text-white mb-4 lowercase">
-        privacy policy &amp; regulatory disclosure
-      </h1>
-
-      <p class="text-base sm:text-lg text-zinc-400 font-sans max-w-3xl leading-relaxed lowercase mb-6">
-        jal aushadhi is engineered as an offline-first medication and hydration adherence tracker. We collect zero personal identifiers, execute zero cloud analytics, transmit zero outbound telemetry packets, and store records locally inside an unencrypted SQLite database protected by your operating system sandbox and optional biometric app lock.
-      </p>
-
-      <!-- Telemetry Pills & Badges -->
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="pill-badge text-zinc-300">
-          <span class="text-zinc-500">runtime:</span>
-          <span class="text-white font-medium">v1.0.0 local release</span>
-        </div>
-        <div class="pill-badge text-herbalSage">
-          <span class="w-1.5 h-1.5 rounded-full bg-herbalSage"></span>
-          <span>outbound egress: 0 bytes</span>
-        </div>
-        <div class="pill-badge text-slateWater">
-          <span class="w-1.5 h-1.5 rounded-full bg-slateWater"></span>
-          <span>cloud accounts: 0 required</span>
-        </div>
-        <div class="pill-badge text-herbalSage">
-          <span class="w-1.5 h-1.5 rounded-full bg-herbalSage"></span>
-          <span>third-party trackers: 0 detected</span>
-        </div>
-        <div class="pill-badge text-amberWarn">
-          <span class="w-1.5 h-1.5 rounded-full bg-amberWarn"></span>
-          <span>wellness utility: non-diagnostic</span>
-        </div>
-        <div class="pill-badge text-zinc-400">
-          <span>license: mit open source</span>
-        </div>
-      </div>
-    </header>
-
-    <!-- Grid Layout: Sidebar Navigation + Content Sections -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-10">
-      
-      <!-- Sticky On-Page Nav (Desktop) -->
-      <aside class="hidden lg:block lg:col-span-3 sticky top-24 self-start space-y-6">
-        <div class="bg-surface border border-surface-border rounded-[4px] p-4 font-mono text-xs">
-          <div class="text-zinc-500 font-semibold mb-3 tracking-wide flex items-center justify-between lowercase">
-            <span>table of contents</span>
-            <span class="text-[10px] text-zinc-600">09 sections</span>
-          </div>
-          <nav class="space-y-1.5 text-zinc-400 lowercase">
-            <a href="#architecture-commitment" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; architecture commitment</a>
-            <a href="#section-01" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 01 data collection (zero bytes)</a>
-            <a href="#section-02" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 02 sqlite &amp; sqflite persistence</a>
-            <a href="#section-03" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 03 hardware &amp; biometrics</a>
-            <a href="#section-04" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 04 backups &amp; clinical export</a>
-            <a href="#section-05" class="block py-1 hover:text-amberWarn transition-colors truncate">&sect; 05 medical disclaimer &amp; fda status</a>
-            <a href="#section-06" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 06 third-party sdk matrix</a>
-            <a href="#section-07" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 07 gdpr / ccpa / hipaa scope</a>
-            <a href="#section-08" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 08 open source dependencies</a>
-            <a href="#section-09" class="block py-1 hover:text-slateWater transition-colors truncate">&sect; 09 contact &amp; disclosure</a>
-          </nav>
-        </div>
-
-        <!-- Quick Verification Box -->
-        <div class="bg-void border border-surface-border rounded-[4px] p-4 font-mono text-[11px] space-y-2">
-          <div class="text-herbalSage font-medium lowercase flex items-center gap-1.5">
-            <span class="material-symbols-outlined text-[16px]">verified_user</span>
-            reproducible verification
-          </div>
-          <p class="text-zinc-400 lowercase leading-relaxed">
-            Inspect APK network permissions in your manifest viewer. <code class="text-zinc-200 bg-surface px-1 py-0.5 rounded">android.permission.INTERNET</code> is omitted from <code class="text-zinc-200 bg-surface px-1 py-0.5 rounded">AndroidManifest.xml</code>.
-          </p>
-          <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="inline-block text-slateWater hover:underline text-[11px] lowercase pt-1">
-            inspect androidmanifest.xml &rarr;
-          </a>
-        </div>
+  <main id="main-content" class="container">
+    <div class="privacy-layout">
+      <aside class="privacy-toc" aria-label="Policy table of contents">
+        <strong class="toc-heading">policy sections</strong>
+        <ol>
+          <li><a href="#section-01">01 · zero telemetry &amp; network</a></li>
+          <li><a href="#section-02">02 · local sqlite &amp; paths</a></li>
+          <li><a href="#section-03">03 · android permissions</a></li>
+          <li><a href="#section-04">04 · backups &amp; pdf export</a></li>
+          <li><a href="#section-05">05 · medical disclaimer</a></li>
+          <li><a href="#section-06">06 · zero sdk audit matrix</a></li>
+          <li><a href="#section-07">07 · gdpr, ccpa &amp; hipaa</a></li>
+          <li><a href="#section-08">08 · open-source manifest</a></li>
+          <li><a href="#section-09">09 · security contact</a></li>
+        </ol>
       </aside>
 
-      <!-- Main Body Content Sections -->
-      <div class="lg:col-span-9 space-y-12">
-        
-        <!-- Architecture Commitment Callout Card -->
-        <section id="architecture-commitment" class="relative bg-surface-card border border-slateWater/40 rounded-[4px] p-6 sm:p-8 overflow-hidden shadow-2xl">
-          <div class="absolute top-0 right-0 bg-slateWater/10 border-b border-l border-slateWater/30 px-3 py-1 text-[11px] font-mono text-slateWater lowercase">
-            offline-first local baseline
-          </div>
-          <div class="flex items-start gap-4">
-            <div class="w-10 h-10 rounded-[4px] bg-slateWater/10 border border-slateWater/30 flex items-center justify-center shrink-0 text-slateWater mt-1">
-              <span class="material-symbols-outlined text-[22px]">shield</span>
-            </div>
-            <div class="space-y-2">
-              <h2 class="font-space text-lg font-bold text-white lowercase">our foundational architectural contract</h2>
-              <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-                jal aushadhi was founded on an unapologetic premise: your medication adherence logs, circadian hydration patterns, and physiological biometrics belong exclusively inside your physical hardware enclave. We do not maintain user databases, we do not require authentication tokens, and we cannot access your records even under judicial subpoena because no servers, egress proxies, or analytics endpoints exist in our build.
-              </p>
-            </div>
-          </div>
+      <article class="policy-article">
+        <div class="hero-eyebrow">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>effective date: dec 19, 2026 · matches v1.0.0+1 source</span>
+        </div>
+
+        <h1 class="hero-title privacy-hero-title">
+          privacy policy &amp; local-first disclosure
+        </h1>
+
+        <p class="policy-prose">
+          Jal Aushadhi is an open-source medication adherence and hydration companion built for sovereign on-device use. This document states clearly what stays on your device, which OS permissions are declared in source manifests, and what security boundaries apply.
+        </p>
+
+        <section id="section-01" class="policy-section">
+          <div class="section-kicker">&sect; 01</div>
+          <h2>zero telemetry, network &amp; explicit clipboard behavior</h2>
+          <p class="policy-prose">
+            Jal Aushadhi operates zero servers, zero cloud databases, and zero user accounts. Application logic makes zero outbound network requests. Your medication names, dosages, timestamps, body weight, and hydration intake never leave your device.
+          </p>
+          <p class="policy-prose">
+            <strong>Manifest network distinction:</strong> Release manifests in <code>android/app/src/main/AndroidManifest.xml</code> do not declare <code>android.permission.INTERNET</code>. Only the debug manifest (<code>android/app/src/debug/AndroidManifest.xml</code>) declares <code>INTERNET</code> so Flutter development builds can attach a debugger and hot-reload during local development.
+          </p>
+          <p class="policy-prose">
+            <strong>Clipboard transparency:</strong> Jal Aushadhi never polls or reads your clipboard in the background. Clipboard access occurs strictly when you tap explicit buttons: copying an anonymous system diagnostics summary, copying JSON backup text (or pasting JSON backup text during restore), or copying the public privacy summary URL.
+          </p>
         </section>
 
-        <!-- Section 01: Zero Data Collection -->
-        <section id="section-01" class="space-y-4 pt-2">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 01</span>
-            <span>·</span>
-            <span>telemetry &amp; data audit</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">zero data collection &amp; zero telemetry</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            Traditional health applications routinely log every tap, dosage, and medication timestamp, funneling behavioral telemetry to commercial brokers or third-party CRM systems. The table below represents the complete, exhaustive record of data handled by jal aushadhi.
+        <section id="section-02" class="policy-section">
+          <div class="section-kicker">&sect; 02</div>
+          <h2>local architecture &amp; SQLite database paths</h2>
+          <p class="policy-prose">
+            All state resides inside a local SQLite database file named <code>jal_aushadhi.db</code> (schema version 3 with foreign key cascade constraints enabled):
           </p>
-
-          <!-- Audit Matrix Table -->
-          <div class="overflow-x-auto border border-surface-border rounded-[4px] bg-surface">
-            <table class="w-full text-left font-mono text-xs">
-              <thead class="bg-[#161616] border-b border-surface-border text-zinc-400">
+          <div class="table-wrap">
+            <table>
+              <thead>
                 <tr>
-                  <th class="py-3 px-4 lowercase font-semibold">data category</th>
-                  <th class="py-3 px-4 lowercase font-semibold">where it lives</th>
-                  <th class="py-3 px-4 lowercase font-semibold">cloud transfer</th>
-                  <th class="py-3 px-4 lowercase font-semibold">retention lifecycle</th>
+                  <th scope="col">Platform</th>
+                  <th scope="col">Storage location in code</th>
+                  <th scope="col">Runtime note</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-surface-border text-zinc-300">
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">medication schedule &amp; pill stock</td>
-                  <td class="py-3 px-4 text-zinc-400">local sqlite (sandboxed storage)</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (never leaves device)</td>
-                  <td class="py-3 px-4 text-zinc-400">user controlled / app deletion</td>
+              <tbody>
+                <tr>
+                  <td>Android</td>
+                  <td><code>getApplicationDocumentsDirectory()/jal_aushadhi.db</code></td>
+                  <td>App sandboxed; <code>android:allowBackup="false"</code> disables cloud backup.</td>
                 </tr>
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">hydration intake &amp; meal timing</td>
-                  <td class="py-3 px-4 text-zinc-400">local sqlite (sandboxed storage)</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (never leaves device)</td>
-                  <td class="py-3 px-4 text-zinc-400">user controlled / app deletion</td>
+                <tr>
+                  <td>iOS</td>
+                  <td><code>Documents/jal_aushadhi.db</code> (via <code>path_provider</code>)</td>
+                  <td>Standard Flutter scaffold; sandboxed inside container.</td>
                 </tr>
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">bodyweight &amp; daily kcal baseline</td>
-                  <td class="py-3 px-4 text-zinc-400">local sqlite (sandboxed storage)</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (never leaves device)</td>
-                  <td class="py-3 px-4 text-zinc-400">user controlled / app deletion</td>
+                <tr>
+                  <td>Linux, macOS &amp; Windows</td>
+                  <td><code>getApplicationSupportDirectory()/jal_aushadhi.db</code></td>
+                  <td>Uses <code>sqflite_common_ffi</code>; automatically migrates legacy Documents files.</td>
                 </tr>
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">biometric authentication tokens</td>
-                  <td class="py-3 px-4 text-zinc-400">hardware secure enclave (tee)</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (inaccessible to app)</td>
-                  <td class="py-3 px-4 text-zinc-400">managed by mobile os kernel</td>
+                <tr>
+                  <td>Web</td>
+                  <td>Unsupported (blocked at startup)</td>
+                  <td>Displays <code>WebUnsupportedApp</code> instead of storing health records in browser storage.</td>
                 </tr>
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">crash analytics &amp; diagnostic logs</td>
-                  <td class="py-3 px-4 text-zinc-400">not generated / disabled</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (no crashlytics/sentry)</td>
-                  <td class="py-3 px-4 text-zinc-400">none created</td>
+              </tbody>
+            </table>
+          </div>
+          <p class="policy-prose">
+            <strong>At-rest boundary:</strong> SQLite records rely on operating system sandbox isolation and device storage encryption rather than SQLCipher database-file encryption. On rooted devices or unlocked physical sessions, local OS users with shell/root privileges can read app container files.
+          </p>
+        </section>
+
+        <section id="section-03" class="policy-section">
+          <div class="section-kicker">&sect; 03</div>
+          <h2>hardware &amp; Android manifest permissions (all 8)</h2>
+          <p class="policy-prose">
+            Below are all eight Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code>, plus file picker invocation:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Permission</th>
+                  <th scope="col">Exact purpose in code</th>
                 </tr>
-                <tr class="hover:bg-surface-elevated/40">
-                  <td class="py-3 px-4 font-medium text-white">device identifiers (imei, idfa, gaid)</td>
-                  <td class="py-3 px-4 text-zinc-400">never queried or stored</td>
-                  <td class="py-3 px-4 text-herbalSage font-semibold">0 bytes (0 trackers)</td>
-                  <td class="py-3 px-4 text-zinc-400">n/a</td>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>POST_NOTIFICATIONS</code></td>
+                  <td>Displays local medication, water cadence, refill, and vault event alerts on Android 13+.</td>
+                </tr>
+                <tr>
+                  <td><code>SCHEDULE_EXACT_ALARM</code></td>
+                  <td>Schedules exact medication and hydration triggers, falling back to inexact alarms if revoked.</td>
+                </tr>
+                <tr>
+                  <td><code>USE_FULL_SCREEN_INTENT</code></td>
+                  <td>Permits full-screen urgent reminder presentation when opted in via settings.</td>
+                </tr>
+                <tr>
+                  <td><code>ACCESS_NOTIFICATION_POLICY</code></td>
+                  <td>Reads and lets users open Do Not Disturb bypass access for critical medication channels.</td>
+                </tr>
+                <tr>
+                  <td><code>USE_BIOMETRIC</code></td>
+                  <td>Prompts OS hardware biometrics or device credentials via <code>local_auth</code> for optional vault lock.</td>
+                </tr>
+                <tr>
+                  <td><code>RECEIVE_BOOT_COMPLETED</code></td>
+                  <td>Allows <code>ScheduledNotificationBootReceiver</code> to restore local alarms after reboot.</td>
+                </tr>
+                <tr>
+                  <td><code>WAKE_LOCK</code></td>
+                  <td>Wakes CPU briefly while firing scheduled local alarms and AppWidget midnight rollovers.</td>
+                </tr>
+                <tr>
+                  <td><code>VIBRATE</code></td>
+                  <td>Plays local tactile haptic feedback on dose/water actions when haptics are enabled.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="policy-prose">
+            Importing or saving <code>.json</code> backups uses the OS document picker (<code>file_picker</code>) only on explicit user action and requires no persistent broad storage permission.
+          </p>
+        </section>
+
+        <section id="section-04" class="policy-section">
+          <div class="section-kicker">&sect; 04</div>
+          <h2>integrity-checked backups &amp; clinical PDF export</h2>
+          <p class="policy-prose">
+            Exported backup files (<code>jal_aushadhi_vault_*.json</code>, schema <code>jal_aushadhi_integrity_v1</code>) contain plaintext JSON serialized from your four SQLite tables along with a <code>SHA-256</code> checksum of the normalized payload. This checksum verifies file integrity and detects truncation or accidental modification during transfer; it does <strong>not</strong> encrypt the file contents. Keep exported backup files in trusted storage and delete temporary copies when no longer needed.
+          </p>
+          <p class="policy-prose">
+            Clinical reports generate a single-page offline PDF named <code>jal_aushadhi_clinical_summary</code> locally using <code>pdf</code> and <code>printing</code>. You choose if and how to share or print that PDF with your healthcare provider.
+          </p>
+        </section>
+
+        <section id="section-05" class="policy-section">
+          <div class="section-kicker">&sect; 05</div>
+          <h2>medical disclaimer &amp; regulatory status</h2>
+          <p class="policy-prose">
+            Jal Aushadhi is a personal adherence organizer and logging utility, not a licensed medical device under FDA, EU MDR, or CDSCO rules. It provides no clinical diagnoses or dosage advice. Do not use it in emergencies. If you suspect toxicity, adverse drug reaction, or any life-threatening emergency, contact emergency services immediately (<strong>112 / 911 / 999 / 102 / 108</strong>).
+          </p>
+        </section>
+
+        <section id="section-06" class="policy-section">
+          <div class="section-kicker">&sect; 06</div>
+          <h2>zero third-party SDK audit matrix</h2>
+          <p class="policy-prose">
+            Verified directly against <code>pubspec.yaml</code> and native Gradle/Android configs:
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Audit status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Analytics (Firebase Analytics, Mixpanel, Amplitude, PostHog)</td>
+                  <td class="accent-sage">absent · 0 dependencies</td>
+                </tr>
+                <tr>
+                  <td>Crash reporting (Crashlytics, Sentry, Bugsnag)</td>
+                  <td class="accent-sage">absent · 0 dependencies</td>
+                </tr>
+                <tr>
+                  <td>Ad &amp; attribution networks (AdMob, Meta SDK, AppsFlyer)</td>
+                  <td class="accent-sage">absent · 0 dependencies</td>
+                </tr>
+                <tr>
+                  <td>Cloud database or authentication backends</td>
+                  <td class="accent-sage">absent · 0 endpoints</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        <!-- Section 02: Local Architecture & SQLite -->
-        <section id="section-02" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 02</span>
-            <span>·</span>
-            <span>storage mechanics</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">local architecture &amp; sqlite persistence</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            jal aushadhi employs a relational storage engine built with sqflite (Flutter SQLite plugin). Database files reside inside the sandboxed app directory allocated by the Android and iOS kernels, isolated from other apps on your device, without separate SQLite database-level encryption applied by the app.
+        <section id="section-07" class="policy-section">
+          <div class="section-kicker">&sect; 07</div>
+          <h2>GDPR, CCPA/CPRA, and HIPAA scope</h2>
+          <p class="policy-prose">
+            <strong>GDPR (EU 2016/679):</strong> Because no personal data is collected, transmitted, or stored on maintainer-controlled servers, Jal Aushadhi acts neither as a data controller nor a processor of user health records. Portability (Article 20) and erasure (Article 17) are handled autonomously on-device via JSON backup export and Settings data wipe.
           </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="bg-surface border border-surface-border rounded-[4px] p-5 space-y-2">
-              <div class="font-mono text-xs text-slateWater font-semibold lowercase flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-slateWater"></span>
-                sandboxed file location
-              </div>
-              <p class="text-xs font-mono text-zinc-400 leading-normal">
-                android: /data/user/0/com.jalaushadhi.jal_aushadhi/app_flutter/jal_aushadhi.db<br>
-                ios: ~/Library/Application Support/com.jalaushadhi.jal_aushadhi/jal_aushadhi.db
-              </p>
-              <p class="text-xs text-zinc-400 font-sans leading-relaxed lowercase pt-1">
-                operating system sandbox constraints prevent external apps from reading database files without elevated OS privileges. Rely on device-level passcode encryption for full-disk protection at rest.
-              </p>
-            </div>
-
-            <div class="bg-surface border border-surface-border rounded-[4px] p-5 space-y-2">
-              <div class="font-mono text-xs text-herbalSage font-semibold lowercase flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-herbalSage"></span>
-                instant zero-latency execution
-              </div>
-              <p class="text-xs font-mono text-zinc-400 leading-normal">
-                storage: on-device flash &middot; driver: sqflite &middot; egress packets: 0
-              </p>
-              <p class="text-xs text-zinc-400 font-sans leading-relaxed lowercase pt-1">
-                every query executes against on-device flash memory. The app does not poll remote sync queues, eliminating network failover delays or offline staleness.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Section 03: Hardware Permissions & Biometrics -->
-        <section id="section-03" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 03</span>
-            <span>·</span>
-            <span>device access boundaries</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">hardware permissions &amp; biometric protection</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            We request the absolute bare minimum set of device privileges required to wake your screen for critical medication dosing and authenticate your physical presence.
+          <p class="policy-prose">
+            <strong>CCPA / CPRA:</strong> Zero personal information is collected, sold, or shared with third parties.
           </p>
-
-          <div class="space-y-3 font-mono text-xs">
-            <!-- Perm 1 -->
-            <div class="bg-surface border border-surface-border p-4 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div class="space-y-1">
-                <div class="text-white font-medium lowercase flex items-center gap-2">
-                  <span class="text-zinc-500">[permission]</span>
-                  <code class="text-slateWater font-semibold">android.permission.SCHEDULE_EXACT_ALARM</code>
-                </div>
-                <div class="text-zinc-400 text-[11px] lowercase font-sans">
-                  wakes the device CPU at scheduled dosage times for time-sensitive medicines (e.g. metformin 08:30 with breakfast).
-                </div>
-              </div>
-              <span class="pill-badge text-herbalSage self-start md:self-center shrink-0">local only &middot; zero internet</span>
-            </div>
-
-            <!-- Perm 2 -->
-            <div class="bg-surface border border-surface-border p-4 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div class="space-y-1">
-                <div class="text-white font-medium lowercase flex items-center gap-2">
-                  <span class="text-zinc-500">[permission]</span>
-                  <code class="text-slateWater font-semibold">USE_BIOMETRIC / local_auth (Face ID &amp; Fingerprint)</code>
-                </div>
-                <div class="text-zinc-400 text-[11px] lowercase font-sans">
-                  gates access to your medication locker using your phone's Secure Enclave / Hardware Keymaster. Biometric scan data never enters app RAM.
-                </div>
-              </div>
-              <span class="pill-badge text-herbalSage self-start md:self-center shrink-0">hardware enclave isolated</span>
-            </div>
-
-            <!-- Perm 3 (Negative constraint verification) -->
-            <div class="bg-[#101010] border border-surface-border p-4 rounded-[4px] flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div class="space-y-1">
-                <div class="text-zinc-400 font-medium lowercase flex items-center gap-2">
-                  <span class="text-zinc-500">[permission]</span>
-                  <code class="text-zinc-400 line-through">android.permission.INTERNET</code>
-                </div>
-                <div class="text-zinc-400 text-[11px] lowercase font-sans">
-                  completely omitted from manifest. The mobile operating system actively prevents the app binary from opening socket connections.
-                </div>
-              </div>
-              <span class="pill-badge text-herbalSage self-start md:self-center shrink-0">omitted from binary</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- Section 04: Integrity-Checked Backups & Export Portability -->
-        <section id="section-04" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 04</span>
-            <span>·</span>
-            <span>portability &amp; integrity</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">integrity-checked backups &amp; clinical export portability</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            You own your adherence records in perpetuity. jal aushadhi avoids proprietary lock-in, providing portable plaintext JSON backups verified with SHA-256 checksums and clean PDF reports for clinician visits.
+          <p class="policy-prose">
+            <strong>US HIPAA:</strong> Jal Aushadhi is open-source client software running offline on your hardware, not a HIPAA covered entity or business associate handling protected health information over external infrastructure.
           </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
-            <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-slateWater font-semibold lowercase">01 &middot; sha-256 json backup</span>
-              <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                export a plaintext local JSON snapshot accompanied by a SHA-256 integrity checksum. Files are unencrypted so store exported backups only in trusted personal locations.
-              </p>
-            </div>
-            <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-herbalSage font-semibold lowercase">02 &middot; clinical pdf summary</span>
-              <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                generates a locally rendered PDF summary for clinicians showing active schedules, medication stock levels, and recent intake and hydration logs.
-              </p>
-            </div>
-            <div class="bg-surface border border-surface-border rounded-[4px] p-4 space-y-2">
-              <span class="text-zinc-300 font-semibold lowercase">03 &middot; portable json schema</span>
-              <p class="text-zinc-300 text-[11px] font-sans lowercase leading-normal">
-                inspect or validate your exported JSON snapshot with standard tools before restoring it across devices with SHA-256 verification.
-              </p>
-            </div>
-          </div>
         </section>
 
-        <!-- Section 05: Medical Disclaimer & Regulatory Status -->
-        <section id="section-05" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-amberWarn lowercase">
-            <span>&sect; 05</span>
-            <span>·</span>
-            <span>regulatory &amp; clinical classification</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">medical disclaimer &amp; regulatory status</h2>
-
-          <!-- Medical Disclaimer Card -->
-          <div class="bg-surface border border-amberWarn/40 rounded-[4px] p-6 space-y-4">
-            <div class="flex items-center gap-2 text-amberWarn font-mono text-xs font-semibold lowercase">
-              <span class="material-symbols-outlined text-[18px]">warning</span>
-              wellness tracking tool &mdash; not a certified diagnostic device
-            </div>
-
-            <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-              jal aushadhi is designed as an informational adherence tracker and habit-pacing companion for general wellness. <strong>jal aushadhi is not a medical device</strong> as defined by the United States Food and Drug Administration (FDA 21 CFR 801), the European Union Medical Device Regulation (EU MDR 2017/745), or the Central Drugs Standard Control Organisation (CDSCO).
-            </p>
-
-            <ul class="list-disc list-inside space-y-1.5 text-xs text-zinc-300 font-sans lowercase pl-1">
-              <li>It does not provide clinical diagnosis, medical triage, or pharmacological dosage calculation.</li>
-              <li>Calculations for hydration baseline (e.g. 35mL per kg bodyweight) and gastric digestion buffers are informational heuristics derived from ayurvedic principles and clinical nutrition guidelines, not individualized prescriptions.</li>
-              <li>Always consult a licensed medical physician, pharmacist, or specialist before modifying medication schedules, stopping doses, or adjusting fluid restrictions.</li>
-              <li>If experiencing an adverse drug interaction, acute anaphylaxis, or medical crisis, immediately call emergency services (911 in the United States, 112 in the European Union, 102/108 in India).</li>
-            </ul>
-          </div>
-        </section>
-
-        <!-- Section 06: Zero Third-Party SDKs -->
-        <section id="section-06" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 06</span>
-            <span>·</span>
-            <span>third-party sdk audit matrix</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">zero third-party sdk inspection matrix</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            Most mobile health applications bundle analytics or ad SDKs to monitor usage patterns. Below is the static code inspection for jal aushadhi v1.0.0:
+        <section id="section-08" class="policy-section">
+          <div class="section-kicker">&sect; 08</div>
+          <h2>open-source runtime dependency manifest</h2>
+          <p class="policy-prose">
+            Jal Aushadhi is MIT licensed. Every direct package declared in <code>pubspec.yaml</code> is listed below with its repository license header:
           </p>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-xs">
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">google firebase / crashlytics</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">meta (facebook) graph sdk</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">mixpanel / segment / amplitude</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">appsflyer / adjust telemetry</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">sentry error telemetry</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
-            <div class="p-3 bg-surface border border-surface-border rounded-[4px] flex items-center justify-between">
-              <span class="text-zinc-300 lowercase">ad networks / admob / applovin</span>
-              <span class="text-herbalSage font-semibold lowercase">[absent &middot; 0 code]</span>
-            </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Package</th>
+                  <th scope="col">Constraint</th>
+                  <th scope="col">Purpose</th>
+                  <th scope="col">License</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>sqflite</code></td><td><code>^2.4.4+1</code></td><td>Mobile SQLite database persistence</td><td>BSD-2-Clause</td></tr>
+                <tr><td><code>sqflite_common_ffi</code></td><td><code>^2.4.3</code></td><td>Desktop &amp; test SQLite FFI bridge</td><td>BSD-2-Clause</td></tr>
+                <tr><td><code>path_provider</code></td><td><code>^2.1.6</code></td><td>OS sandbox storage directory resolution</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>path</code></td><td><code>^1.9.1</code></td><td>Cross-platform file path joins</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>flutter_local_notifications</code></td><td><code>^22.3.1</code></td><td>Local alarm &amp; channel scheduling</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>timezone</code></td><td><code>^0.11.1</code></td><td>IANA timezone scheduling math</td><td>BSD-2-Clause</td></tr>
+                <tr><td><code>flutter_timezone</code></td><td><code>^5.1.1</code></td><td>Device timezone identifier lookup</td><td>Apache-2.0</td></tr>
+                <tr><td><code>vibration</code></td><td><code>^3.2.1</code></td><td>Haptic alert &amp; tap vibration patterns</td><td>BSD-2-Clause</td></tr>
+                <tr><td><code>local_auth</code></td><td><code>^3.0.2</code></td><td>OS biometric &amp; credential gate</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>crypto</code></td><td><code>^3.0.7</code></td><td>SHA-256 backup envelope checksums</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>file_picker</code></td><td><code>^13.1.0</code></td><td>User-selected JSON backup import/export</td><td>MIT</td></tr>
+                <tr><td><code>pdf</code></td><td><code>^3.13.1</code></td><td>Offline 1-page clinical report rendering</td><td>Apache-2.0</td></tr>
+                <tr><td><code>printing</code></td><td><code>^5.15.1</code></td><td>OS PDF preview and print share sheet</td><td>Apache-2.0</td></tr>
+                <tr><td><code>home_widget</code></td><td><code>^0.10.0</code></td><td>Android AppWidget data sync &amp; callbacks</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>intl</code></td><td><code>^0.20.3</code></td><td>Local date and clock formatting</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>uuid</code></td><td><code>^4.6.0</code></td><td>Unique record identifiers</td><td>MIT</td></tr>
+                <tr><td><code>material_ui</code></td><td><code>^1.11.1</code></td><td>Material UI primitives &amp; theming</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>cupertino_icons</code></td><td><code>^1.0.8</code></td><td>Cupertino icon glyphs</td><td>MIT</td></tr>
+              </tbody>
+            </table>
           </div>
         </section>
 
-        <!-- Section 07: Global Privacy Compliance -->
-        <section id="section-07" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 07</span>
-            <span>·</span>
-            <span>jurisdictional standards</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">global privacy compliance (gdpr, ccpa/cpra, hipaa)</h2>
-          
-          <div class="space-y-4 text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            <div class="bg-surface border border-surface-border p-5 rounded-[4px] space-y-2">
-              <h3 class="font-mono text-xs font-bold text-white lowercase">european general data protection regulation (gdpr - eu 2016/679)</h3>
-              <p class="text-xs text-zinc-400">
-                under gdpr, jal aushadhi acts neither as a "data controller" nor as a "data processor." Because zero personal data is gathered, transmitted, or stored on external servers, no international data transfers (chapter v) take place. User rights under article 17 (right to erasure) and article 20 (data portability) are fully autonomous: users may clear data or export local databases at any second directly within the app settings.
-              </p>
-            </div>
-
-            <div class="bg-surface border border-surface-border p-5 rounded-[4px] space-y-2">
-              <h3 class="font-mono text-xs font-bold text-white lowercase">california consumer privacy act &amp; cpra</h3>
-              <p class="text-xs text-zinc-400">
-                we do not sell, rent, share, or broker personal information. There is no personal data to opt out of, as we possess zero records of your name, email, IP address, device ID, or medical schedule.
-              </p>
-            </div>
-
-            <div class="bg-surface border border-surface-border p-5 rounded-[4px] space-y-2">
-              <h3 class="font-mono text-xs font-bold text-white lowercase">united states hipaa compliance scope</h3>
-              <p class="text-xs text-zinc-400">
-                jal aushadhi is a direct-to-consumer software package, not a "covered entity" or "business associate" under the Health Insurance Portability and Accountability Act (HIPAA) of 1996. Because no protected health information (PHI) is transmitted or held by jal aushadhi personnel, no Business Associate Agreements (BAAs) are executed.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Section 08: Open Source Transparency & Core Dependencies -->
-        <section id="section-08" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 08</span>
-            <span>·</span>
-            <span>open source manifest</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">open source transparency &amp; core runtime dependencies</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            jal aushadhi is licensed under the permissive MIT Open Source License. We believe therapeutic software holding health records must be verifiable line-by-line. The core runtime relies on these audited packages:
+        <section id="section-09" class="policy-section">
+          <div class="section-kicker">&sect; 09</div>
+          <h2>maintainer contact &amp; security reporting</h2>
+          <p class="policy-prose">
+            To report a security issue, privacy concern, or bug, contact the project maintainer directly:
           </p>
-
-          <div class="border border-surface-border rounded-[4px] bg-surface overflow-hidden">
-            <div class="divide-y divide-surface-border font-mono text-xs">
-              <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
-                <div>
-                  <span class="text-white font-medium">sqflite</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">^2.4.4+1 &middot; local sqlite persistence</span>
-                </div>
-                <span class="text-zinc-400 text-[11px]">BSD-2-Clause</span>
-              </div>
-              <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
-                <div>
-                  <span class="text-white font-medium">flutter_local_notifications</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">^22.3.1 &middot; local notification scheduling</span>
-                </div>
-                <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
-              </div>
-              <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
-                <div>
-                  <span class="text-white font-medium">local_auth</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">^3.0.2 &middot; hardware biometric authentication hooks</span>
-                </div>
-                <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
-              </div>
-              <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-elevated/40">
-                <div>
-                  <span class="text-white font-medium">crypto</span>
-                  <span class="text-zinc-500 ml-2 text-[11px]">^3.0.7 &middot; sha-256 backup integrity checksums</span>
-                </div>
-                <span class="text-zinc-400 text-[11px]">BSD-3 license</span>
-              </div>
+          <div class="sim-card">
+            <div class="spec-row">
+              <span class="spec-label">maintainer</span>
+              <span class="spec-val">Aditya Gupta</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-label">email</span>
+              <span class="spec-val"><a class="accent-water" href="mailto:adityaa.developer@gmail.com">adityaa.developer@gmail.com</a></span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-label">repository</span>
+              <span class="spec-val"><a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github.com/adityaa-codes/jal-aushadhi</a></span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-label">disclosure policy</span>
+              <span class="spec-val"><a class="accent-water" href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md on GitHub</a></span>
             </div>
           </div>
         </section>
-
-        <!-- Section 09: Developer Contact & Security Disclosure -->
-        <section id="section-09" class="space-y-4 border-t border-surface-border pt-8">
-          <div class="flex items-center gap-2 font-mono text-xs text-slateWater lowercase">
-            <span>&sect; 09</span>
-            <span>·</span>
-            <span>developer contact &amp; disclosure</span>
-          </div>
-          <h2 class="font-space text-2xl font-bold text-white lowercase">security contact &amp; vulnerability disclosure</h2>
-          <p class="text-sm text-zinc-300 font-sans leading-relaxed lowercase">
-            If you discover an architectural flaw, potential data leakage pathway, or local security vulnerability in jal aushadhi, please report it immediately directly to the maintainer:
-          </p>
-
-          <div class="bg-surface border border-surface-border rounded-[4px] p-6 space-y-4 font-mono text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div class="space-y-1">
-                <span class="text-zinc-500 text-[11px] block lowercase">primary maintainer</span>
-                <span class="text-white font-medium text-sm">Aditya Gupta</span>
-              </div>
-              <div class="space-y-1">
-                <span class="text-zinc-500 text-[11px] block lowercase">security &amp; disclosure email</span>
-                <a href="mailto:adityaa.developer@gmail.com" class="text-slateWater hover:underline text-sm font-medium">
-                  adityaa.developer@gmail.com
-                </a>
-              </div>
-              <div class="space-y-1">
-                <span class="text-zinc-500 text-[11px] block lowercase">public git repository</span>
-                <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="text-zinc-300 hover:text-white flex items-center gap-1.5 text-sm">
-                  <span>github.com/adityaa-codes/jal-aushadhi</span>
-                  <span class="text-zinc-500">&nearr;</span>
-                </a>
-              </div>
-              <div class="space-y-1">
-                <span class="text-zinc-500 text-[11px] block lowercase">pgp fingerprint</span>
-                <span class="text-zinc-400 text-[11px] font-mono break-all">4A92 C108 55F2 83D1 90A2 B561 0271 88EE</span>
-              </div>
-            </div>
-            
-            <div class="border-t border-surface-border pt-3 text-[11px] text-zinc-400 font-sans lowercase leading-relaxed">
-              we pledge to acknowledge vulnerability reports within 24 hours and publish cryptographic patches via github releases within 72 hours of verification.
-            </div>
-          </div>
-        </section>
-
-      </div>
+      </article>
     </div>
   </main>
 
-  <!-- Desktop Footer -->
-  <footer class="mt-20 border-t border-surface-border bg-[#0b0b0b] font-mono text-xs text-zinc-400 py-12 px-4 sm:px-8">
-    <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
-      
-      <!-- Brand & Status -->
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
-          <!-- Split-Vault Icon Geometry from Stitch -->
-          <svg width="20" height="20" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#7093b0"/>
-            <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2"/>
-            <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#839788"/>
-            <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5"/>
-          </svg>
-          <span class="font-space font-bold text-white lowercase">jal aushadhi</span>
-          <span class="text-zinc-600">&middot;</span>
-          <span class="text-zinc-400 lowercase">offline therapeutic software</span>
-        </div>
-        <p class="text-[11px] text-zinc-400 max-w-md lowercase font-sans">
-          zero accounts. zero telemetry. pure local-first sqlite persistence. an open sovereign health utility.
-        </p>
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="footer-title">jal aushadhi · offline privacy policy</div>
+        <div class="footer-meta">maintained by Aditya Gupta · MIT licensed · zero telemetry</div>
       </div>
-
-      <!-- Footer Navigation Links -->
-      <div class="flex flex-wrap gap-6 text-zinc-400 lowercase">
-        <a href="/" class="hover:text-white transition-colors">home</a>
-        <a href="/#features" class="hover:text-white transition-colors">features</a>
-        <a href="/#architecture" class="hover:text-white transition-colors">architecture</a>
-        <a href="/#clinical" class="hover:text-white transition-colors">clinical spec</a>
-        <a href="/privacy" class="text-slateWater hover:underline">privacy policy</a>
-        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">github (mit)</a>
-      </div>
-
-      <!-- Copyright & Zero Telemetry Guarantee -->
-      <div class="text-right space-y-1">
-        <div class="text-herbalSage font-semibold lowercase flex items-center md:justify-end gap-1.5">
-          <span class="w-1.5 h-1.5 rounded-full bg-herbalSage"></span>
-          zero telemetry guaranteed &middot; 2026
-        </div>
-        <div class="text-[11px] text-zinc-400 lowercase">
-          maintained by aditya gupta &amp; open source contributors
-        </div>
+      <div class="footer-links">
+        <a href="/">home</a>
+        <a href="/#features">features</a>
+        <a href="/#architecture">architecture</a>
+        <a href="/privacy">privacy policy</a>
+        <a href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security policy</a>
+        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
       </div>
     </div>
   </footer>
-
 </body>
 </html>

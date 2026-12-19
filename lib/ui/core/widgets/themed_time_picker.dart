@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../domain/models/clock_time.dart';
 import '../theme/app_colors.dart';
 
 /// Shows a theme-aligned 24-hour time picker returning the picked [TimeOfDay].
@@ -7,7 +8,6 @@ Future<TimeOfDay?> showThemedTimeOfDayPicker(
   required TimeOfDay initialTime,
 }) async {
   final colors = AppColors.of(context);
-  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   return showTimePicker(
     context: context,
@@ -15,17 +15,22 @@ Future<TimeOfDay?> showThemedTimeOfDayPicker(
     builder: (pickerContext, child) {
       return Theme(
         data: Theme.of(pickerContext).copyWith(
-          colorScheme: isDark
-              ? ColorScheme.dark(
-                  primary: colors.slateBlue,
-                  surface: colors.surface,
-                  onSurface: colors.textPrimary,
-                )
-              : ColorScheme.light(
-                  primary: colors.slateBlue,
-                  surface: colors.surface,
-                  onSurface: colors.textPrimary,
-                ),
+          colorScheme: Theme.of(pickerContext).colorScheme.copyWith(
+                primary: colors.slateBlue,
+                onPrimary: colors.onPrimary,
+                primaryContainer: colors.slateBlueMuted,
+                onPrimaryContainer: colors.slateBlueLight,
+                tertiaryContainer: colors.sageMuted,
+                onTertiaryContainer: colors.sageLight,
+                surface: colors.surface,
+                surfaceContainerHigh: colors.surface,
+                surfaceContainerHighest: colors.surfaceElevated,
+                onSurface: colors.textPrimary,
+                onSurfaceVariant: colors.textSecondary,
+                outline: colors.border,
+                error: colors.alertRed,
+                onError: colors.onPrimary,
+              ),
         ),
         child: child!,
       );
@@ -39,16 +44,12 @@ Future<void> showThemedTimePicker(
   required String currentHhMm,
   required ValueChanged<String> onSelected,
 }) async {
-  final parts = currentHhMm.split(':');
-  final initial = TimeOfDay(
-    hour: int.tryParse(parts[0]) ?? 8,
-    minute: parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0,
-  );
+  final parsed = ClockTime.parse(currentHhMm);
+  final initial = TimeOfDay(hour: parsed.hour, minute: parsed.minute);
   final picked = await showThemedTimeOfDayPicker(context, initialTime: initial);
+  if (picked == null || !context.mounted) return;
 
-  if (picked != null) {
-    final formatted =
-        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
-    onSelected(formatted);
-  }
+  final formatted =
+      '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+  onSelected(formatted);
 }

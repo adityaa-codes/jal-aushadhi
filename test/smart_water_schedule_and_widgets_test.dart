@@ -1,22 +1,19 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:jal_aushadhi/core/di/app_dependencies.dart';
+import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/water_log.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/data/services/hydration_schedule_service.dart';
 import 'package:jal_aushadhi/data/services/widget_sync_service.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   group('HydrationScheduleService - Smart Circadian Water Fulfillment', () {
@@ -248,7 +245,9 @@ void main() {
 
   group('MedicineRepository - Repeat Snooze Fix', () {
     test('Tapping snooze again extends snooze alert instead of deleting log', () async {
-      final medRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final medRepo = deps.medicineRepo;
       final med = Medicine(
         id: 'test_med_1',
         name: 'metformin',
@@ -293,18 +292,23 @@ void main() {
 
   group('WidgetSyncService - State & Serialization Safety', () {
     test('syncWidgets runs gracefully and safely in test environment', () async {
-      await WidgetSyncService.instance.init();
-      await WidgetSyncService.instance.syncWidgets();
-      expect(WidgetSyncService.instance.isTest, isTrue);
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final widgetSync = deps.widgetSyncService;
+      await widgetSync.init();
+      await widgetSync.syncWidgets();
+      expect(widgetSync.isTest, isTrue);
     });
 
     test('homeWidgetBackgroundCallback handles log_water and log_med URIs', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
       // 1. Test log_water URI
-      final initialLogs = await LocalDbService.instance.getWaterLogsForDate(DateTime.now());
+      final initialLogs = await deps.dbService.getWaterLogsForDate(DateTime.now());
       final initialWaterCount = initialLogs.length;
 
-      await homeWidgetBackgroundCallback(Uri.parse('jalaushadhi://log_water?amount=250'));
-      final afterWaterLogs = await LocalDbService.instance.getWaterLogsForDate(DateTime.now());
+      await dispatchHomeWidgetUri(deps, Uri.parse('jalaushadhi://log_water?amount=250'));
+      final afterWaterLogs = await deps.dbService.getWaterLogsForDate(DateTime.now());
       expect(afterWaterLogs.length, equals(initialWaterCount + 1));
       final widgetLog = afterWaterLogs.firstWhere((l) => l.mealContext == 'widget-quick-log');
       expect(widgetLog.amountMl, equals(250));
@@ -324,16 +328,71 @@ void main() {
         totalQuantity: 30,
         createdAt: DateTime.now(),
       );
-      await LocalDbService.instance.insertMedicine(med);
+      await deps.dbService.insertMedicine(med);
 
-      await homeWidgetBackgroundCallback(Uri.parse('jalaushadhi://log_med?med_id=bg_test_med&action=taken'));
-      final doseLogs = await LocalDbService.instance.getDoseLogs(date: DateTime.now());
+      await dispatchHomeWidgetUri(deps, Uri.parse('jalaushadhi://log_med?med_id=bg_test_med&action=taken'));
+      final doseLogs = await deps.dbService.getDoseLogs(date: DateTime.now());
       final takenLog = doseLogs.firstWhere((d) => d.medicineId == 'bg_test_med');
       expect(takenLog.action, equals('taken'));
 
       // Check stock decremented
-      final updatedMed = (await LocalDbService.instance.getMedicines()).firstWhere((m) => m.id == 'bg_test_med');
+      final updatedMed = (await deps.dbService.getMedicines()).firstWhere((m) => m.id == 'bg_test_med');
       expect(updatedMed.currentStock, equals(9));
+    });
+
+    test('refresh_widgets URI repopulates water and schedule widget preferences', () async {
+      final db = LocalDbService(dbPathOverride: inMemoryDatabasePath);
+      final saved = <String, Object?>{};
+      final updatedProviders = <String>[];
+      final schedule = HydrationScheduleService();
+      final widgetSync = WidgetSyncService(
+        dbService: db,
+        scheduleService: schedule,
+        isTestOverride: true,
+        writeDataOverride: (key, value) async => saved[key] = value,
+        updateWidgetOverride: (name) async => updatedProviders.add(name),
+      );
+      final deps = AppDependencies.createDefault(
+        dbService: db,
+        scheduleService: schedule,
+        widgetSyncService: widgetSync,
+        notificationTestOverride: true,
+        widgetTestOverride: true,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+
+      await deps.dbService.database;
+      await deps.dbService.insertMedicine(
+        Medicine(
+          id: 'midnight_med_1',
+          name: 'metformin',
+          dosage: '500',
+          unit: 'mg',
+          format: 'pill',
+          scheduledTime: '08:30',
+          foodTiming: 'after breakfast',
+          frequency: 'daily',
+          currentStock: 14,
+          refillThreshold: 5,
+          totalQuantity: 30,
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      await dispatchHomeWidgetUri(deps, Uri.parse('jalaushadhi://refresh_widgets'));
+
+      expect(saved['water_target'], isA<String>());
+      expect((saved['water_target'] as String).isNotEmpty, isTrue);
+      expect(saved['schedule_date'], isA<String>());
+      expect((saved['schedule_date'] as String).isNotEmpty, isTrue);
+      expect(saved['schedule_count'], isA<int>());
+      expect(saved['schedule_count'] as int, greaterThan(0));
+      expect(saved['schedule_item_1_title'], isA<String>());
+      expect((saved['schedule_item_1_title'] as String).isNotEmpty, isTrue);
+      expect(
+        updatedProviders,
+        containsAll(<String>['WaterWidgetProvider', 'ScheduleWidgetProvider']),
+      );
     });
   });
 }

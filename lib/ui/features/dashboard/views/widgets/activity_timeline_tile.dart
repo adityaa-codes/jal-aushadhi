@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/tactile_pressable.dart';
 import '../../view_models/activity_log_view_model.dart';
+
+export 'activity_empty_state.dart';
 
 /// Timeline entry card rendering a single water or dose event with one-tap undo.
 class ActivityTimelineTile extends StatelessWidget {
@@ -75,95 +77,97 @@ class ActivityTimelineTile extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      timeStr,
-                      style: AppTypography.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textTertiary,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Text(
-                        item.isWater ? 'water' : (item.action ?? 'dose'),
-                        style: AppTypography.mono(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: accentColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  item.isWater
-                      ? '+${item.amountMl ?? 0}ml water'
-                      : (item.medicineName ?? 'medicine'),
-                  style: AppTypography.mono(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (item.isWater && item.mealContext != null)
-                  Text(
-                    '${item.mealContext}',
-                    style: AppTypography.sans(fontSize: 12, color: colors.textSecondary),
-                  )
-                else if (!item.isWater)
+            child: MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Wrap(
-                    spacing: 4,
-                    runSpacing: 2,
+                    spacing: 6,
+                    runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (item.dosage != null && item.unit != null)
-                        Text(
-                          '${item.dosage} ${item.unit}',
+                      Text(
+                        timeStr,
+                        style: AppTypography.mono(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: Text(
+                          item.isWater ? 'water' : (item.action ?? 'dose'),
                           style: AppTypography.mono(
-                            fontSize: 11.5,
-                            color: colors.textSecondary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
                           ),
                         ),
-                      if (item.notes != null && item.notes!.isNotEmpty)
-                        Text(
-                          '· ${item.notes!}',
-                          style: AppTypography.sans(
-                            fontSize: 12,
-                            color: colors.textSecondary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      else if (item.instructions != null &&
-                          item.instructions!.isNotEmpty)
-                        Text(
-                          '· ${item.instructions!}',
-                          style: AppTypography.sans(
-                            fontSize: 12,
-                            color: colors.textSecondary,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      ),
                     ],
                   ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    item.isWater
+                        ? '+${item.amountMl ?? 0}ml water'
+                        : (item.medicineName ?? 'medicine'),
+                    style: AppTypography.mono(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
+                    ),
+                    maxLines: MediaQuery.textScalerOf(context).scale(1.0) > 1.35 ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (item.isWater && item.mealContext != null)
+                    Text(
+                      '${item.mealContext}',
+                      style: AppTypography.sans(fontSize: 12, color: colors.textSecondary),
+                    )
+                  else if (!item.isWater)
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (item.dosage != null && item.unit != null)
+                          Text(
+                            '${item.dosage} ${item.unit}',
+                            style: AppTypography.mono(
+                              fontSize: 11.5,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        if (item.notes != null && item.notes!.isNotEmpty)
+                          Text(
+                            '· ${item.notes!}',
+                            style: AppTypography.sans(
+                              fontSize: 12,
+                              color: colors.textSecondary,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        else if (item.instructions != null &&
+                            item.instructions!.isNotEmpty)
+                          Text(
+                            '· ${item.instructions!}',
+                            style: AppTypography.sans(
+                              fontSize: 12,
+                              color: colors.textSecondary,
+                            ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -202,94 +206,6 @@ class ActivityTimelineTile extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Empty state card shown when no timeline entries match the active range or filters.
-class ActivityEmptyState extends StatelessWidget {
-  final bool hasActiveFilters;
-  final String selectedRange;
-  final VoidCallback onResetFilters;
-
-  const ActivityEmptyState({
-    super.key,
-    required this.hasActiveFilters,
-    required this.selectedRange,
-    required this.onResetFilters,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.border),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: colors.surfaceElevated,
-              shape: BoxShape.circle,
-              border: Border.all(color: colors.border),
-            ),
-            child: Icon(Icons.history_toggle_off, size: 22, color: colors.textTertiary),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'no intake entries found',
-            style: AppTypography.mono(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: colors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            hasActiveFilters
-                ? 'no logs match the active filter criteria'
-                : 'no intake recorded for $selectedRange',
-            style: AppTypography.sans(fontSize: 12.5, color: colors.textSecondary),
-            textAlign: TextAlign.center,
-          ),
-          if (hasActiveFilters) ...[
-            const SizedBox(height: 14),
-            Tooltip(
-              message: 'Reset all active filters',
-              excludeFromSemantics: true,
-              child: TactilePressable(
-                semanticLabel: 'Reset all active filters',
-                onTap: onResetFilters,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: colors.border),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'reset all filters',
-                    style: AppTypography.mono(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );

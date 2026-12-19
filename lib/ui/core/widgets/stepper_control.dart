@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'tactile_pressable.dart';
@@ -6,8 +6,8 @@ import 'tactile_pressable.dart';
 /// Accessible +/- numeric stepper enforcing 48dp hit targets and domain-specific labels.
 class StepperControl extends StatelessWidget {
   final String valueText;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
+  final VoidCallback? onDecrement;
+  final VoidCallback? onIncrement;
   final Color? accentColor;
   final String itemLabel;
 
@@ -86,26 +86,39 @@ class StepperControl extends StatelessWidget {
   Widget _buildButton(
     BuildContext context, {
     required String text,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
     required String semanticLabel,
   }) {
     final colors = AppColors.of(context);
+    final isEnabled = onTap != null;
+    final content = Container(
+      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      alignment: Alignment.center,
+      child: Text(
+        text,
+        style: AppTypography.mono(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: isEnabled
+              ? colors.textSecondary
+              : colors.textTertiary.withValues(alpha: 0.4),
+        ),
+      ),
+    );
+    if (!isEnabled) {
+      return Semantics(
+        button: true,
+        enabled: false,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: content,
+      );
+    }
     return TactilePressable(
       onTap: onTap,
       scaleFactor: 0.92,
       semanticLabel: semanticLabel,
-      child: Container(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        alignment: Alignment.center,
-        child: Text(
-          text,
-          style: AppTypography.mono(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: colors.textSecondary,
-          ),
-        ),
-      ),
+      child: content,
     );
   }
 }

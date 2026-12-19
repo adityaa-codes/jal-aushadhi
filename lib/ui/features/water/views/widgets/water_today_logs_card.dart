@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../../domain/models/water_log.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -85,34 +85,36 @@ class WaterTodayLogsCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            timeStr,
-                            style: AppTypography.mono(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: colors.slateBlue,
+                      child: MergeSemantics(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              timeStr,
+                              style: AppTypography.mono(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: colors.slateBlue,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '+${log.amountMl}ml',
-                            style: AppTypography.mono(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
+                            Text(
+                              '+${log.amountMl}ml',
+                              style: AppTypography.mono(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            log.mealContext,
-                            style: AppTypography.mono(fontSize: 12, color: colors.textSecondary),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                          ),
-                        ],
+                            Text(
+                              log.mealContext,
+                              style: AppTypography.mono(fontSize: 12, color: colors.textSecondary),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     IconButton(

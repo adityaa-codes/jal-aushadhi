@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="📅 TODAY'S SCHEDULE"
-            android:textColor="#38BDF8"
+            android:textColor="#7FA4C2"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="TODAY"
-            android:textColor="#94A3B8"
+            android:textColor="#ADADAD"
             android:textSize="10.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -42,8 +42,8 @@
         android:layout_marginBottom="6dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="💧 0/2,500 ml · 💊 0/0 Meds"
-        android:textColor="#F1F5F9"
+        android:text="💧 0/2,900 ml · 💊 0/0 Meds"
+        android:textColor="#F4F4F4"
         android:textSize="12sp"
         android:textStyle="bold" />
 
@@ -71,7 +71,7 @@
                 android:layout_width="44dp"
                 android:layout_height="wrap_content"
                 android:text="08:00"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -88,7 +88,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Medicine or Water"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#F4F4F4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -99,9 +99,19 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Instructions"
-                    android:textColor="#94A3B8"
+                    android:textColor="#ADADAD"
                     android:textSize="9.5sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_item_1_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="UPCOMING"
+                android:textColor="#ADADAD"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btn_item_1_action"
@@ -115,20 +125,10 @@
                 android:paddingVertical="0dp"
                 android:text="Take"
                 android:textAllCaps="false"
-                android:textColor="#34D399"
+                android:textColor="#91A896"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_item_1_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="UPCOMING"
-                android:textColor="#CBD5E1"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Item 2 -->
@@ -148,7 +148,7 @@
                 android:layout_width="44dp"
                 android:layout_height="wrap_content"
                 android:text="10:30"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -165,7 +165,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Water 300ml"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#F4F4F4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -176,9 +176,19 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="mid-morning"
-                    android:textColor="#94A3B8"
+                    android:textColor="#ADADAD"
                     android:textSize="9.5sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_item_2_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="UPCOMING"
+                android:textColor="#ADADAD"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btn_item_2_action"
@@ -192,20 +202,10 @@
                 android:paddingVertical="0dp"
                 android:text="Drink"
                 android:textAllCaps="false"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_item_2_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="UPCOMING"
-                android:textColor="#CBD5E1"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Item 3 -->
@@ -225,7 +225,7 @@
                 android:layout_width="44dp"
                 android:layout_height="wrap_content"
                 android:text="13:00"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -242,7 +242,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Lunch pause"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#F4F4F4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -253,9 +253,19 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="digestion separation"
-                    android:textColor="#94A3B8"
+                    android:textColor="#ADADAD"
                     android:textSize="9.5sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_item_3_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="PAUSE"
+                android:textColor="#969696"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btn_item_3_action"
@@ -269,20 +279,10 @@
                 android:paddingVertical="0dp"
                 android:text="Take"
                 android:textAllCaps="false"
-                android:textColor="#34D399"
+                android:textColor="#91A896"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_item_3_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="PAUSE"
-                android:textColor="#94A3B8"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Item 4 -->
@@ -301,7 +301,7 @@
                 android:layout_width="44dp"
                 android:layout_height="wrap_content"
                 android:text="15:30"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
 
@@ -318,7 +318,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="Water 300ml"
-                    android:textColor="#F8FAFC"
+                    android:textColor="#F4F4F4"
                     android:textSize="11sp"
                     android:textStyle="bold" />
 
@@ -329,9 +329,19 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="afternoon water"
-                    android:textColor="#94A3B8"
+                    android:textColor="#ADADAD"
                     android:textSize="9.5sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_item_4_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="UPCOMING"
+                android:textColor="#ADADAD"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btn_item_4_action"
@@ -345,20 +355,10 @@
                 android:paddingVertical="0dp"
                 android:text="Drink"
                 android:textAllCaps="false"
-                android:textColor="#38BDF8"
+                android:textColor="#7FA4C2"
                 android:textSize="11sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/tv_item_4_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="UPCOMING"
-                android:textColor="#CBD5E1"
-                android:textSize="9.5sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
     </LinearLayout>
@@ -384,7 +384,7 @@
             android:padding="0dp"
             android:text="+250 ml Water"
             android:textAllCaps="false"
-            android:textColor="#38BDF8"
+            android:textColor="#A7CBEA"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 
@@ -400,7 +400,7 @@
             android:padding="0dp"
             android:text="📅 View Day"
             android:textAllCaps="false"
-            android:textColor="#E2E8F0"
+            android:textColor="#F4F4F4"
             android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>

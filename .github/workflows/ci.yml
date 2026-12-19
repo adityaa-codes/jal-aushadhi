@@ -6,25 +6,44 @@ on:
   pull_request:
 
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
         with:
-          flutter-version: 3.47.7
-          channel: stable
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
           cache: true
 
-      - name: Install SQLite FFI library
-        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
+      - name: Verify static site & metadata consistency
+        run: python3 scripts/verify_site.py
+
+      - name: Install native build and SQLite libraries
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev clang cmake ninja-build pkg-config libgtk-3-dev
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
+      - name: Strict static analysis
+        run: flutter analyze --fatal-infos --fatal-warnings
 
-      - name: Test
+      - name: Run full test suite
         run: flutter test
+
+      - name: Verify Web guard build
+        run: flutter build web --release
+
+      - name: Verify Android debug APK build
+        run: flutter build apk --debug
+
+      - name: Verify Linux desktop release build
+        run: flutter build linux --release

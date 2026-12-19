@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -128,6 +128,7 @@ class DashboardTodayLogCard extends StatelessWidget {
             const SizedBox(height: 10),
             ...allEvents.take(6).map((e) {
               final timeStr = DateFormat('HH:mm').format(e.timestamp);
+              final textScale = MediaQuery.textScalerOf(context).scale(1.0);
               return Container(
                 margin: const EdgeInsets.only(bottom: 6),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -138,36 +139,44 @@ class DashboardTodayLogCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: e.accentColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(e.icon, size: 13, color: e.accentColor),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      timeStr,
-                      style: AppTypography.mono(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textTertiary,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        e.title,
-                        style: AppTypography.mono(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textPrimary,
+                      child: MergeSemantics(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
+                                color: e.accentColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(e.icon, size: 13, color: e.accentColor),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              timeStr,
+                              style: AppTypography.mono(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textTertiary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                e.title,
+                                style: AppTypography.mono(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.textPrimary,
+                                ),
+                                maxLines: textScale > 1.35 ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Tooltip(
@@ -219,13 +228,8 @@ class DashboardTodayLogCard extends StatelessWidget {
         );
       }
     } else if (entry.medicineId != null) {
-      await viewModel.deleteDoseLogById(
-        entry.id,
-        medicineId: entry.medicineId,
-        action: entry.action,
-        notes: entry.notes,
-      );
-      if (context.mounted) {
+      final removed = await viewModel.deleteDoseLogById(entry.id);
+      if (removed && context.mounted) {
         AppFeedback.show(
           context,
           message: '↺ ${entry.title.split(': ').last} cleared',
