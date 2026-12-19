@@ -49,15 +49,22 @@ internal object WidgetIntentFactory {
         return PendingIntent.getActivity(context, requestCode, intent, flags)
     }
 
+    const val URI_REFRESH_WIDGETS = "jalaushadhi://refresh_widgets"
+
+    fun createBackgroundIntent(
+        context: Context,
+        uriString: String
+    ): Intent = Intent(context, HomeWidgetBackgroundReceiver::class.java).apply {
+        action = ACTION_HOME_WIDGET_BACKGROUND
+        data = Uri.parse(uriString)
+    }
+
     fun createBackgroundPendingIntent(
         context: Context,
         requestCode: Int,
         uriString: String
     ): PendingIntent {
-        val intent = Intent(context, HomeWidgetBackgroundReceiver::class.java).apply {
-            action = ACTION_HOME_WIDGET_BACKGROUND
-            data = Uri.parse(uriString)
-        }
+        val intent = createBackgroundIntent(context, uriString)
         var flags = PendingIntent.FLAG_UPDATE_CURRENT
         if (Build.VERSION.SDK_INT >= 23) {
             flags = flags or PendingIntent.FLAG_IMMUTABLE

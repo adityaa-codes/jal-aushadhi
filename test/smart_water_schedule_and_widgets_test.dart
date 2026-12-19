@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:jal_aushadhi/core/di/app_dependencies.dart';
+import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/water_log.dart';
@@ -336,6 +338,61 @@ void main() {
       // Check stock decremented
       final updatedMed = (await deps.dbService.getMedicines()).firstWhere((m) => m.id == 'bg_test_med');
       expect(updatedMed.currentStock, equals(9));
+    });
+
+    test('refresh_widgets URI repopulates water and schedule widget preferences', () async {
+      final db = LocalDbService(dbPathOverride: inMemoryDatabasePath);
+      final saved = <String, Object?>{};
+      final updatedProviders = <String>[];
+      final schedule = HydrationScheduleService();
+      final widgetSync = WidgetSyncService(
+        dbService: db,
+        scheduleService: schedule,
+        isTestOverride: true,
+        writeDataOverride: (key, value) async => saved[key] = value,
+        updateWidgetOverride: (name) async => updatedProviders.add(name),
+      );
+      final deps = AppDependencies.createDefault(
+        dbService: db,
+        scheduleService: schedule,
+        widgetSyncService: widgetSync,
+        notificationTestOverride: true,
+        widgetTestOverride: true,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+
+      await deps.dbService.database;
+      await deps.dbService.insertMedicine(
+        Medicine(
+          id: 'midnight_med_1',
+          name: 'metformin',
+          dosage: '500',
+          unit: 'mg',
+          format: 'pill',
+          scheduledTime: '08:30',
+          foodTiming: 'after breakfast',
+          frequency: 'daily',
+          currentStock: 14,
+          refillThreshold: 5,
+          totalQuantity: 30,
+          createdAt: DateTime.now(),
+        ),
+      );
+
+      await dispatchHomeWidgetUri(deps, Uri.parse('jalaushadhi://refresh_widgets'));
+
+      expect(saved['water_target'], isA<String>());
+      expect((saved['water_target'] as String).isNotEmpty, isTrue);
+      expect(saved['schedule_date'], isA<String>());
+      expect((saved['schedule_date'] as String).isNotEmpty, isTrue);
+      expect(saved['schedule_count'], isA<int>());
+      expect(saved['schedule_count'] as int, greaterThan(0));
+      expect(saved['schedule_item_1_title'], isA<String>());
+      expect((saved['schedule_item_1_title'] as String).isNotEmpty, isTrue);
+      expect(
+        updatedProviders,
+        containsAll(<String>['WaterWidgetProvider', 'ScheduleWidgetProvider']),
+      );
     });
   });
 }

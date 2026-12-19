@@ -54,6 +54,12 @@ class MidnightWidgetRolloverReceiver : BroadcastReceiver() {
         val appWidgetManager = AppWidgetManager.getInstance(context)
         broadcastWidgetUpdate(context, appWidgetManager, WaterWidgetProvider::class.java)
         broadcastWidgetUpdate(context, appWidgetManager, ScheduleWidgetProvider::class.java)
+        context.sendBroadcast(
+            WidgetIntentFactory.createBackgroundIntent(
+                context,
+                WidgetIntentFactory.URI_REFRESH_WIDGETS
+            )
+        )
         WidgetIntentFactory.scheduleMidnightRefresh(context)
     }
 

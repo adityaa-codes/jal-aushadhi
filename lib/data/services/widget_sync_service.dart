@@ -54,6 +54,9 @@ Future<void> dispatchHomeWidgetUri(AppDependencies deps, Uri uri) async {
         await deps.medicineRepo.toggleDose(match.first, targetAction);
       }
     }
+  } else if (uri.host == 'refresh_widgets' ||
+      uri.path.contains('refresh_widgets')) {
+    await deps.widgetSyncService.syncWidgets();
   }
 }
 
