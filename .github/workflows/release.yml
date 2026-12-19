@@ -7,9 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (for example v1.0.0)'
+        description: 'Release tag matching pubspec.yaml version (for example v1.0.0)'
         required: true
         default: 'v1.0.0'
+      allow_debug_signing:
+        description: 'Allow debug-signed fallback (workflow_dispatch verification only)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -20,18 +25,41 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Java 17
+      - name: Validate release tag matches pubspec.yaml
+        id: tag_check
+        env:
+          DISPATCH_TAG: ${{ inputs.tag }}
+          REF_TAG: ${{ github.ref_name }}
+        run: |
+          TAG="${DISPATCH_TAG:-$REF_TAG}"
+          PUBSPEC_VER=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml | head -n 1)
+          EXPECTED_BASE="v${PUBSPEC_VER}"
+          if [[ "$TAG" != "$EXPECTED_BASE" && "$TAG" != "${EXPECTED_BASE}-"* ]]; then
+            echo "::error::Tag '${TAG}' does not match pubspec.yaml version '${PUBSPEC_VER}'."
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.7'
+          flutter-version: '3.50.1'
           channel: 'stable'
           cache: true
+
+      - name: Verify static site & metadata consistency
+        run: python3 scripts/verify_site.py
 
       - name: Install SQLite FFI library
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev
@@ -39,10 +67,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
+      - name: Strict static analysis
+        run: flutter analyze --fatal-infos --fatal-warnings
 
-      - name: Test
+      - name: Run full test suite
         run: flutter test
 
       - name: Configure Android signing
@@ -52,6 +80,9 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          IS_PRERELEASE: ${{ steps.tag_check.outputs.is_prerelease }}
+          ALLOW_DISPATCH_DEBUG: ${{ inputs.allow_debug_signing }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_STORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             KEYSTORE_PATH="${RUNNER_TEMP}/release-keystore.jks"
@@ -63,13 +94,19 @@ jobs:
           keyPassword=${ANDROID_KEY_PASSWORD}
           EOF
             echo "mode=release" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$ALLOW_DISPATCH_DEBUG" = "true" ]; then
             echo "ORG_GRADLE_PROJECT_allowDebugReleaseSigning=true" >> "$GITHUB_ENV"
             echo "mode=debug-signed" >> "$GITHUB_OUTPUT"
-            echo "::notice::ANDROID_KEYSTORE_* secrets are not set; building verification APK with debug signing fallback."
+            echo "::warning::Building manual dispatch verification APK with debug signing fallback."
+          else
+            echo "::error::ANDROID_KEYSTORE_* secrets are required for release tags. Refusing silent debug-signed release."
+            exit 1
           fi
 
-      - name: Build Android release APK
+      - name: Build split-per-ABI Android release APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Build universal Android release APK
         run: flutter build apk --release
 
       - name: Build Android App Bundle (signed releases only)
@@ -79,21 +116,26 @@ jobs:
       - name: Stage artifacts and compute SHA-256 checksums
         id: stage
         env:
-          DISPATCH_TAG: ${{ inputs.tag }}
-          REF_TAG: ${{ github.ref_name }}
+          TAG: ${{ steps.tag_check.outputs.tag }}
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
         run: |
-          TAG="${DISPATCH_TAG:-$REF_TAG}"
           STAGE_DIR="${RUNNER_TEMP}/release-assets"
           mkdir -p "$STAGE_DIR"
 
           if [ "$SIGNING_MODE" = "release" ]; then
-            APK_NAME="jal-aushadhi-${TAG}.apk"
+            SUFFIX=""
           else
-            APK_NAME="jal-aushadhi-${TAG}-debug-signed.apk"
+            SUFFIX="-debug-signed"
           fi
 
-          cp build/app/outputs/flutter-apk/app-release.apk "${STAGE_DIR}/${APK_NAME}"
+          cp build/app/outputs/flutter-apk/app-release.apk "${STAGE_DIR}/jal-aushadhi-${TAG}-universal${SUFFIX}.apk"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            ABI_APK="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            if [ -f "$ABI_APK" ]; then
+              cp "$ABI_APK" "${STAGE_DIR}/jal-aushadhi-${TAG}-${abi}${SUFFIX}.apk"
+            fi
+          done
+
           if [ -f build/app/outputs/bundle/release/app-release.aab ]; then
             cp build/app/outputs/bundle/release/app-release.aab "${STAGE_DIR}/jal-aushadhi-${TAG}.aab"
           fi
@@ -103,8 +145,6 @@ jobs:
             sha256sum * > SHA256SUMS.txt
           )
 
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
           echo "stage_dir=${STAGE_DIR}" >> "$GITHUB_OUTPUT"
 
       - name: Clean up temporary keystore files
@@ -114,21 +154,26 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.stage.outputs.tag }}
-          APK_NAME: ${{ steps.stage.outputs.apk_name }}
+          TAG: ${{ steps.tag_check.outputs.tag }}
           SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+          IS_PRERELEASE: ${{ steps.tag_check.outputs.is_prerelease }}
           STAGE_DIR: ${{ steps.stage.outputs.stage_dir }}
         run: |
           NOTES="### Jal Aushadhi ${TAG}
 
           - **Signing mode**: \`${SIGNING_MODE}\`
-          - **Android APK**: \`${APK_NAME}\`
-          - **Checksums**: \`SHA256SUMS.txt\`"
+          - **Artifacts and verification**: See \`SHA256SUMS.txt\` attached to this release."
+
+          PRERELEASE_FLAG=""
+          if [ "$IS_PRERELEASE" = "true" ] || [ "$SIGNING_MODE" != "release" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${STAGE_DIR}"/* --clobber
           else
             gh release create "$TAG" "${STAGE_DIR}"/* \
+              $PRERELEASE_FLAG \
               --target "$GITHUB_SHA" \
               --title "Jal Aushadhi ${TAG}" \
               --notes "$NOTES" \

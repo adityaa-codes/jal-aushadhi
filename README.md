@@ -2,47 +2,55 @@
 
 A calm, local-first medicine adherence and hydration tracker built with Flutter.
 
-No accounts, no telemetry, no backend. Your medicine locker, dose history, and hydration logs live in an on-device SQLite database.
+No accounts, no telemetry, and no backend servers. Medication schedules, dose logs, hydration records, and user preferences live on your device inside a SQLite database (`jal_aushadhi.db`).
 
 - Landing page: <https://jal-aushadhi.pages.dev>
-- Privacy policy: <https://privacy-jal-aushadhi.pages.dev>
+- Privacy policy: <https://jal-aushadhi.pages.dev/privacy>
+- Security policy: [SECURITY.md](SECURITY.md)
 
 ## Features
 
-- **Medicine locker** — dosing schedules mapped to meal windows, multiple formats (pill, capsule, drops), stock counts with refill warnings, critical-medicine flags, and a full dose log (taken / snoozed / skipped).
-- **Hydration hub** — daily target based on body weight, calorie target, and activity level; circadian watering schedule with pre- and post-meal pause buffers; one-tap volume logging; 7-day intake trend.
-- **Reminders** — local notifications for doses and hydration slots, repeatable snooze, reschedule-all, and boot-time rescheduling. Android home-screen widgets for water and daily schedule.
-- **Privacy & ownership** — optional biometric vault lock, JSON backup and restore with SHA-256 integrity verification, and a clear-all-data wipe.
-- **Clinical summary** — one-page PDF adherence report for physician consultations.
-- **Interface** — lowercase monospace aesthetic, light and dark themes, onboarding flow, and offline privacy/medical-disclaimer disclosures.
+- **Medicine locker**: Dosing schedules tied to meal windows, multiple formats (pill, capsule, drops), stock tracking with low-stock threshold alerts, critical-medicine flags, and dose state logging (taken, snooze, skip, undo).
+- **Hydration hub**: Daily target calculated from body weight, calorie target, and activity level (rounded to 50 ml) or set via custom override, circadian water schedule respecting pre- and post-meal pause buffers, one-tap logging, and a 7-day trend chart.
+- **Local reminders and widgets**: Six Android notification channels covering standard, critical, silent, silent-critical, refill, and vault alerts, repeatable snooze actions, boot-time rescheduling, and native Kotlin Android home-screen AppWidgets (`WaterWidgetProvider`, `ScheduleWidgetProvider`, `MidnightWidgetRolloverReceiver`).
+- **Vault ownership**: Optional OS biometric gate (`VaultLockGateView`), plaintext JSON backup/restore (`jal_aushadhi_integrity_v1`) paired with `SHA-256` integrity checksums, and a full data wipe option.
+- **Clinical summary**: One-page offline PDF summary (`jal_aushadhi_clinical_summary`) generated locally via `pdf` and `printing`.
+- **Accessible interface**: Bundled `SpaceMono` typography, WCAG AA contrast across light and dark themes, keyboard focus traversal, reduced-motion support, and interactive onboarding.
 
 ## Tech stack
 
-- **Flutter** 3.47.7 (stable) / **Dart** 3.13.5
-- **Storage:** `sqflite` on mobile, `sqflite_common_ffi` on desktop
-- **State:** `ChangeNotifier` view models per feature
-- **Packages:** `flutter_local_notifications`, `local_auth`, `home_widget`, `pdf` + `printing`, `shared_preferences`, `google_fonts`, `vibration`, `timezone`
-- **Static site:** `deploy/cloudflare-pages` (plain HTML, deployed with Wrangler)
+- **Flutter** 3.50.1 (`stable`) / **Dart** 3.14.0
+- **Storage**: `sqflite` on mobile, `sqflite_common_ffi` on desktop
+- **Architecture**: Modular MVVM with `ChangeNotifier` view models, use cases, DAOs, and explicit dependency injection (`AppDependencies`)
+- **Packages**: `flutter_local_notifications`, `flutter_timezone`, `timezone`, `local_auth`, `home_widget`, `pdf`, `printing`, `file_picker`, `crypto`, `vibration`, `path_provider`, `path`, `intl`, `uuid`, `material_ui`, `cupertino_icons`
+- **Static site**: `deploy/cloudflare-pages` (pure semantic HTML, modular CSS, external JS, self-hosted `SpaceMono` fonts, strict CSP headers, and `_redirects` deployed via Cloudflare Pages)
 
 ## Project structure
 
 ```text
 lib/
-  domain/models/          Medicine, DoseLog, WaterLog, UserSettings
-  data/services/          SQLite, notifications, backup, PDF, biometrics, widgets, hydration schedule
+  core/constants/         AppMetadata (version, URLs, maintainer contact)
+  core/di/                AppDependencies composition root
+  core/platform/          Runtime platform abstraction (mobile, desktop, web)
+  domain/models/          Medicine, DoseLog, WaterLog, UserSettings, ClockTime, bounds
+  domain/use_cases/       LogDose, UndoDose, ManageMedicine, LogWater, UpdateSettings
+  domain/utils/           AdherenceCalculator and calendar date helpers
   data/repositories/      Medicine, water, and settings repositories
-  ui/core/                Theme tokens, typography, shared widgets
-  ui/features/            Dashboard, medicine, water, settings, onboarding, shell
-android/                  Android runner + native home-screen widget providers
+  data/services/          Notification, hydration schedule, backup, PDF, biometric, haptic, widget sync facades
+  data/services/db/       SQLite connection manager, schema migrator, DAOs, demo seeder
+  ui/core/                Theme tokens, bundled typography controller, accessible shared widgets
+  ui/features/            Feature view models, views, widgets, and dialogs (dashboard, medicine, water, settings, onboarding, shell)
+android/                  Android runner and Kotlin home-screen AppWidgets
 ios/ linux/ macos/ web/ windows/   Flutter platform scaffolds
-deploy/cloudflare-pages/  Landing page and privacy policy
-scripts/                  App icon generator
-test/                     Unit, widget, and render tests
+deploy/cloudflare-pages/  Landing page, /privacy page, styles.css, app.js, _headers, _redirects, fonts
+scripts/                  App icon generator and site/metadata verification check
+tool/                     Local render capture helpers
+test/                     Unit, security, scheduling, accessibility, and widget tests
 ```
 
 ## Getting started
 
-Requires Flutter 3.47.7 (stable) or newer with Dart 3.13+.
+Requires Flutter 3.50.1 (`stable`) or newer with Dart 3.14.0+.
 
 ```bash
 flutter pub get
@@ -52,42 +60,48 @@ flutter run
 ### Platforms
 
 - **Android** is the primary target. Native home-screen widgets live in `android/app/src/main/kotlin/com/jalaushadhi/jal_aushadhi/`.
-- **Desktop (Linux)** builds through `sqflite_common_ffi`.
-- **iOS, macOS, Windows, and web** have standard Flutter scaffolds. Mobile-only plugins (notifications, biometrics, widgets) behave differently there, and web does not provide the SQLite runtime used by the app.
+- **Linux desktop** builds via `sqflite_common_ffi` (`libsqlite3-dev` required).
+- **iOS, macOS, and Windows** include standard Flutter scaffolds, though mobile-only plugins (exact alarms, biometrics, AppWidgets) behave differently across platforms.
+- **Web** displays a startup unsupported guard because local SQLite vault storage is not available in browsers.
 
 ### Build
 
+Production Android releases require a signing keystore configured in `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Release tasks fail closed when `android/key.properties` is missing unless verification fallback is enabled explicitly:
+
 ```bash
-flutter build apk --release
+# Signed production release (requires android/key.properties)
+flutter build apk --release --split-per-abi
+flutter build appbundle --release
+
+# Local debug-signed verification build only
+flutter build apk --release -PallowDebugReleaseSigning=true
 ```
 
-Release builds currently use the debug signing config from the Flutter template; configure your own keystore before distributing.
-
-### Landing page
+### Static site (`deploy/cloudflare-pages`)
 
 ```bash
+python3 scripts/verify_site.py
 npx wrangler pages deploy deploy/cloudflare-pages --project-name jal-aushadhi
 ```
 
 ## Testing
 
 ```bash
-flutter analyze
+flutter analyze --fatal-infos --fatal-warnings
 flutter test
+python3 scripts/verify_site.py
 ```
 
-The suite covers database behavior, scheduling, view models, UI flows, notifications, backup/restore, and render checks. Tests use an in-memory SQLite database through `sqflite_common_ffi`; on Linux, install `libsqlite3-0` (or `libsqlite3-dev`) if the FFI library is missing.
-
-Render tests write screenshots to the system temp directory and never touch app data.
+All tests run against scoped in-memory SQLite instances via `sqflite_common_ffi` and fake platform adapters cleanly with zero host data writes. On Linux, install `libsqlite3-dev` so the SQLite dynamic library resolves. Render helpers in `tool/` write sample PNG screenshots only to the OS temp directory.
 
 ## Medical disclaimer
 
-Jal Aushadhi is an offline adherence companion and personal logging tool. It does not provide medical diagnoses, treatment, or prescriptions. Do not use it in medical emergencies, and do not rely on it solely for life-critical medications. Always follow your physician's or pharmacist's instructions. See the full disclaimer inside the app under **Settings → medical & regulatory disclaimer**.
+Jal Aushadhi is an offline adherence companion and personal logging tool. It does not provide medical diagnoses, treatment, or prescriptions. Do not use it in medical emergencies (call `112`, `911`, `999`, `102`, or `108` immediately), and do not rely on software alarms alone for life-critical medications. Always follow your physician's or pharmacist's instructions. See the full disclaimer in app under **Settings -> medical & regulatory disclaimer**.
 
 ## Contributing
 
-Issues and pull requests are welcome. For larger changes, open an issue first so the approach can be agreed on. Before sending a PR, run `flutter analyze` and `flutter test`.
+Issues and pull requests are welcome. Before opening a PR, run `flutter analyze --fatal-infos --fatal-warnings`, `flutter test`, and `python3 scripts/verify_site.py`. See [SECURITY.md](SECURITY.md) for reporting vulnerabilities privately.
 
 ## License
 
-[MIT](LICENSE) © Aditya Gupta
+[MIT](LICENSE) copyright Aditya Gupta

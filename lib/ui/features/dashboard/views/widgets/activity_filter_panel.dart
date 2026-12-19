@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/compact_chip.dart';
 import '../../view_models/activity_log_view_model.dart';
+import 'activity_stat_cell.dart';
 
 /// Search bar, range summary counters, and range/type/status filter chips for ActivityLogScreen.
 class ActivityFilterPanel extends StatelessWidget {
@@ -37,7 +37,10 @@ class ActivityFilterPanel extends StatelessWidget {
             onChanged: viewModel.setSearchQuery,
             style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
             decoration: InputDecoration(
-              hintText: 'search medicine, note, or amount...',
+              labelText: 'search logs',
+              labelStyle: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
+              floatingLabelBehavior: FloatingLabelBehavior.auto,
+              hintText: 'medicine, note, or amount...',
               hintStyle: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
               prefixIcon: Icon(Icons.search, size: 17, color: colors.textTertiary),
               suffixIcon: viewModel.searchQuery.isNotEmpty
@@ -65,7 +68,7 @@ class ActivityFilterPanel extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: _StatCell(
+                child: ActivityStatCell(
                   label: 'water (${viewModel.selectedRange})',
                   value: waterDisplay,
                   icon: Icons.water_drop_outlined,
@@ -74,7 +77,7 @@ class ActivityFilterPanel extends StatelessWidget {
               ),
               Container(width: 1, height: 32, color: colors.border.withValues(alpha: 0.6)),
               Expanded(
-                child: _StatCell(
+                child: ActivityStatCell(
                   label: 'doses taken',
                   value: '${viewModel.takenDoses}',
                   icon: Icons.check,
@@ -83,7 +86,7 @@ class ActivityFilterPanel extends StatelessWidget {
               ),
               Container(width: 1, height: 32, color: colors.border.withValues(alpha: 0.6)),
               Expanded(
-                child: _StatCell(
+                child: ActivityStatCell(
                   label: 'compliance',
                   value: compliance != null ? '$compliance%' : '--',
                   icon: Icons.insights,
@@ -106,13 +109,13 @@ class ActivityFilterPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _FilterRow(
+              ActivityFilterRow(
                 label: 'range',
                 chips: Row(
                   children: ['today', 'yesterday', 'this week', 'all time'].map((range) {
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
-                      child: _FilterChipItem(
+                      child: ActivityFilterChipItem(
                         label: range,
                         isSelected: viewModel.selectedRange == range,
                         selectedColor: colors.slateBlue,
@@ -123,18 +126,18 @@ class ActivityFilterPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              _FilterRow(
+              ActivityFilterRow(
                 label: 'type',
                 chips: Row(
                   children: [
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'all',
                       isSelected: viewModel.selectedType == 'all',
                       selectedColor: colors.sage,
                       onTap: () => viewModel.setType('all'),
                     ),
                     const SizedBox(width: 6),
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'water only',
                       isSelected: viewModel.selectedType == 'water only',
                       selectedColor: colors.slateBlue,
@@ -142,7 +145,7 @@ class ActivityFilterPanel extends StatelessWidget {
                       onTap: () => viewModel.setType('water only'),
                     ),
                     const SizedBox(width: 6),
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'medicine only',
                       isSelected: viewModel.selectedType == 'medicine only',
                       selectedColor: colors.sage,
@@ -153,18 +156,18 @@ class ActivityFilterPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              _FilterRow(
+              ActivityFilterRow(
                 label: 'status',
                 chips: Row(
                   children: [
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'all status',
                       isSelected: viewModel.selectedStatus == 'all status',
                       selectedColor: colors.sage,
                       onTap: () => viewModel.setStatus('all status'),
                     ),
                     const SizedBox(width: 6),
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'taken',
                       isSelected: viewModel.selectedStatus == 'taken',
                       selectedColor: colors.sage,
@@ -172,7 +175,7 @@ class ActivityFilterPanel extends StatelessWidget {
                       onTap: () => viewModel.setStatus('taken'),
                     ),
                     const SizedBox(width: 6),
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'skipped',
                       isSelected: viewModel.selectedStatus == 'skipped',
                       selectedColor: colors.alertRed,
@@ -180,7 +183,7 @@ class ActivityFilterPanel extends StatelessWidget {
                       onTap: () => viewModel.setStatus('skipped'),
                     ),
                     const SizedBox(width: 6),
-                    _FilterChipItem(
+                    ActivityFilterChipItem(
                       label: 'snoozed',
                       isSelected: viewModel.selectedStatus == 'snoozed',
                       selectedColor: colors.alertAmber,
@@ -194,123 +197,6 @@ class ActivityFilterPanel extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _FilterRow extends StatelessWidget {
-  final String label;
-  final Widget chips;
-
-  const _FilterRow({required this.label, required this.chips});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final isLargeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
-    final labelText = Text(
-      label,
-      style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
-    );
-    final scroller = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: chips,
-    );
-    if (isLargeText) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [labelText, const SizedBox(height: 4), scroller],
-      );
-    }
-    return Row(
-      children: [
-        SizedBox(width: 50, child: labelText),
-        Expanded(child: scroller),
-      ],
-    );
-  }
-}
-
-class _StatCell extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-  final Color accentColor;
-
-  const _StatCell({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.accentColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Semantics(
-      label: '${label.toLowerCase()}: $value',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 12, color: accentColor),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  value,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.mono(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label.toLowerCase(),
-            style: AppTypography.mono(fontSize: 10.5, color: colors.textTertiary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterChipItem extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-  final Color? selectedColor;
-  final IconData? icon;
-
-  const _FilterChipItem({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-    this.selectedColor,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Filter: $label',
-      excludeFromSemantics: true,
-      child: CompactChip(
-        label: label,
-        isSelected: isSelected,
-        onTap: onTap,
-        selectedColor: selectedColor,
-        icon: icon,
-      ),
     );
   }
 }

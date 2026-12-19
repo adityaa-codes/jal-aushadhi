@@ -1,42 +1,28 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
+import 'helpers/test_dependencies.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/onboarding/view_models/onboarding_view_model.dart';
 import 'package:jal_aushadhi/ui/features/onboarding/views/onboarding_screen.dart';
-
-import 'package:local_auth/local_auth.dart';
 import 'package:jal_aushadhi/data/services/biometric_service.dart';
-
-class _FakeLocalAuth extends Fake implements LocalAuthentication {
-  @override
-  Future<bool> isDeviceSupported() async => true;
-
-  @override
-  Future<bool> get canCheckBiometrics async => true;
-}
 
 void main() {
   setUpAll(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     AppTypography.useGoogleFonts = false;
-    BiometricService.instance = BiometricService(auth: _FakeLocalAuth());
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-  });
-
   group('OnboardingViewModel Unit Tests', () {
     test('initial state defaults to Step 0, clean slate true, and no staged medicine', () {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
       expect(vm.currentStep, equals(0));
       expect(vm.isFirstStep, isTrue);
       expect(vm.isLastStep, isFalse);
@@ -49,7 +35,10 @@ void main() {
     });
 
     test('step navigation respects 0 to 4 boundaries', () {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
 
       // Cannot go below 0
       vm.prevStep();
@@ -84,7 +73,10 @@ void main() {
     });
 
     test('hydration baseline updates modify working settings and calculate targets', () {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
 
       vm.updateWeight(80.0);
       expect(vm.settings.bodyWeightKg, equals(80.0));
@@ -111,7 +103,10 @@ void main() {
     });
 
     test('routine and meal rhythm updates properly modify meal times and digestion pause buffers', () {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
 
       vm.updateMealPause(pre: 15, post: 60);
       expect(vm.settings.pauseBeforeMealMinutes, equals(15));
@@ -131,11 +126,37 @@ void main() {
       expect(vm.settings.dinnerTime, equals('19:45'));
     });
 
-    test('system readiness updates and mode selection', () {
-      final vm = OnboardingViewModel();
+    test('system readiness updates and mode selection', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final unavailableVm = OnboardingViewModel(
+        dependencies: deps,
+        biometricService: BiometricService(
+          auth: FakeTestLocalAuthentication(
+            deviceSupported: false,
+            checkBiometrics: false,
+          ),
+        ),
+      );
+      addTearDown(unavailableVm.dispose);
+      expect(await unavailableVm.updateBiometricLock(true), isFalse);
+      expect(unavailableVm.settings.biometricLockEnabled, isFalse);
+      expect(unavailableVm.biometricLockError, isNotNull);
 
-      vm.updateBiometricLock(true);
+      final vm = OnboardingViewModel(
+        dependencies: deps,
+        biometricService: BiometricService(
+          auth: FakeTestLocalAuthentication(authResult: true),
+        ),
+      );
+      addTearDown(vm.dispose);
+
+      expect(await vm.updateBiometricLock(true), isTrue);
       expect(vm.settings.biometricLockEnabled, isTrue);
+      expect(vm.biometricLockError, isNull);
+
+      expect(await vm.updateBiometricLock(false), isTrue);
+      expect(vm.settings.biometricLockEnabled, isFalse);
 
       vm.setCleanSlate(false);
       expect(vm.isCleanSlate, isFalse);
@@ -145,7 +166,10 @@ void main() {
     });
 
     test('medicine staging stores and clears firstMedicine', () {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
       expect(vm.firstMedicine, isNull);
 
       final med = Medicine(
@@ -166,15 +190,19 @@ void main() {
     });
 
     test('completeOnboarding executes cleanly and invokes onComplete', () async {
-      await LocalDbService.instance.database;
-      final settingsRepo = SettingsRepository();
-      final medRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      await deps.dbService.database;
+      final settingsRepo = deps.settingsRepo;
+      final medRepo = deps.medicineRepo;
 
       final vm = OnboardingViewModel(
+        dependencies: deps,
         settingsRepo: settingsRepo,
         medicineRepo: medRepo,
         initialSettings: const UserSettings(bodyWeightKg: 70.0),
       );
+      addTearDown(vm.dispose);
 
       bool completedCalled = false;
       await vm.completeOnboarding(
@@ -192,11 +220,16 @@ void main() {
 
   group('OnboardingScreen Widget Tests', () {
     testWidgets('renders top progress segments and Step 0 Privacy Pledge', (WidgetTester tester) async {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(viewModel: vm),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps),
         ),
       );
       await tester.pump();
@@ -227,11 +260,16 @@ void main() {
 
     testWidgets('Step 1 allows weight and activity adjustments and custom target override',
         (WidgetTester tester) async {
-      final vm = OnboardingViewModel(initialStep: 1);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 1);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(viewModel: vm),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps),
         ),
       );
       await tester.pump();
@@ -262,11 +300,16 @@ void main() {
 
     testWidgets('Step 2 displays routine time pickers, meal pauses, and gastric enzyme rationale',
         (WidgetTester tester) async {
-      final vm = OnboardingViewModel(initialStep: 2);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 2);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(viewModel: vm),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps),
         ),
       );
       await tester.pump();
@@ -295,11 +338,16 @@ void main() {
 
     testWidgets('Step 3 displays system permissions, exact alarm explanation, and vault mode',
         (WidgetTester tester) async {
-      final vm = OnboardingViewModel(initialStep: 3);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 3);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(viewModel: vm),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps),
         ),
       );
       await tester.pump();
@@ -327,8 +375,15 @@ void main() {
 
     testWidgets('Step 4 showcases capabilities, starter presets, skip option, and vault entry',
         (WidgetTester tester) async {
-      await LocalDbService.instance.database;
-      final vm = OnboardingViewModel(initialStep: 4);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
+      await tester.runAsync(() async {
+        await deps.dbService.database;
+      });
 
       bool completed = false;
 
@@ -343,6 +398,7 @@ void main() {
                     MaterialPageRoute<void>(
                       builder: (_) => OnboardingScreen(
                         viewModel: vm,
+                        dependencies: deps,
                         onComplete: () {
                           completed = true;
                         },
@@ -379,7 +435,7 @@ void main() {
 
       expect(vm.firstMedicine, isNotNull);
       expect(vm.firstMedicine!.name, equals('vitamin d3'));
-      expect(find.text('staged: vitamin d3 (1000IU)'), findsOneWidget);
+      expect(find.text('staged: vitamin d3 (1000iu)'), findsOneWidget);
 
       // Tap skip to clear
       await tester.ensureVisible(find.text('skip for now (continue with clean empty locker)'));
@@ -409,11 +465,16 @@ void main() {
     });
 
     testWidgets('Step segments allow jumping directly between steps', (WidgetTester tester) async {
-      final vm = OnboardingViewModel();
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(viewModel: vm),
+          home: OnboardingScreen(viewModel: vm, dependencies: deps),
         ),
       );
       await tester.pump();
@@ -435,12 +496,18 @@ void main() {
 
     testWidgets('Replay mode displays replay title and save changes label',
         (WidgetTester tester) async {
-      final vm = OnboardingViewModel(initialStep: 4);
+      final deps = createScopedTestDependencies();
+      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
           home: OnboardingScreen(
             viewModel: vm,
+            dependencies: deps,
             isReplay: true,
           ),
         ),
@@ -460,15 +527,22 @@ void main() {
         biometricLockEnabled: true,
         hasCompletedOnboarding: true,
       );
+      final deps = createScopedTestDependencies();
       final vm = OnboardingViewModel(
+        dependencies: deps,
         initialSettings: existingSettings,
         initialStep: 1,
       );
+      addTearDown(() async {
+        vm.dispose();
+        await disposeScopedTestDependencies(deps);
+      });
 
       await tester.pumpWidget(
         MaterialApp(
           home: OnboardingScreen(
             viewModel: vm,
+            dependencies: deps,
             isReplay: true,
           ),
         ),

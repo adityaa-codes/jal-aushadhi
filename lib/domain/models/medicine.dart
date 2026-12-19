@@ -1,3 +1,6 @@
+import 'clock_time.dart';
+import 'domain_bounds.dart';
+
 class Medicine {
   final String id;
   final String name;
@@ -100,6 +103,32 @@ class Medicine {
     return scheduledWeekdays.contains(date.weekday);
   }
 
+  /// Number of scheduled doses per active day (`0` for PRN, `2` for twice/2x, `1` otherwise).
+  int get expectedDailyDoses {
+    if (isAsNeeded) return 0;
+    final freq = frequency.trim().toLowerCase();
+    return (freq.contains('twice') || freq.contains('2x')) ? 2 : 1;
+  }
+
+  /// Active daily scheduled dose count (`0` when paused or PRN).
+  int get dailyDoseCount => isActive ? expectedDailyDoses : 0;
+
+  /// Scheduled wall-clock dose instants for [date] in chronological order.
+  List<DateTime> scheduledSlotsOn(DateTime date) {
+    if (isAsNeeded || !scheduledWeekdays.contains(date.weekday)) {
+      return const [];
+    }
+    final clock = ClockTime.parse(scheduledTime);
+    final primary = clock.onDate(date);
+    if (expectedDailyDoses < 2) {
+      return [primary];
+    }
+    final secondHour = (clock.hour + 12) % 24;
+    final secondary = ClockTime(secondHour, clock.minute).onDate(date);
+    final slots = [primary, secondary]..sort();
+    return slots;
+  }
+
   bool get isLowStock => currentStock <= refillThreshold;
 
   int? get estimatedDaysLeft {
@@ -107,9 +136,7 @@ class Medicine {
     if (currentStock <= 0) return 0;
     final days = scheduledWeekdays;
     if (days.isEmpty) return null;
-    final freq = frequency.trim().toLowerCase();
-    final dosesPerDay = (freq.contains('twice') || freq.contains('2x')) ? 2 : 1;
-    final totalWeeklyDoses = days.length * dosesPerDay;
+    final totalWeeklyDoses = days.length * expectedDailyDoses;
     return ((currentStock * 7) / totalWeeklyDoses).ceil();
   }
 
@@ -177,22 +204,52 @@ class Medicine {
   }
 
   factory Medicine.fromMap(Map<String, dynamic> map) {
+    final rawTime = DomainBounds.requireNonEmptyString(
+      map,
+      'scheduledTime',
+      entityName: 'Medicine',
+    );
+    final normalizedTime = ClockTime.parse(rawTime).format24h();
+    final createdAtRaw = map['createdAt'] as String?;
+    final parsedCreatedAt =
+        (createdAtRaw != null ? DateTime.tryParse(createdAtRaw) : null) ??
+            DateTime.now();
+
     return Medicine(
-      id: map['id'] as String,
-      name: map['name'] as String,
-      dosage: map['dosage'] as String,
+      id: DomainBounds.requireNonEmptyString(map, 'id', entityName: 'Medicine'),
+      name: DomainBounds.requireNonEmptyString(map, 'name', entityName: 'Medicine'),
+      dosage: DomainBounds.requireNonEmptyString(map, 'dosage', entityName: 'Medicine'),
       unit: (map['unit'] as String?) ?? 'mg',
       format: (map['format'] as String?) ?? 'pill',
-      scheduledTime: map['scheduledTime'] as String,
+      scheduledTime: normalizedTime,
       foodTiming: (map['foodTiming'] as String?) ?? 'after food',
       frequency: (map['frequency'] as String?) ?? 'daily',
-      currentStock: (map['currentStock'] as num?)?.toInt() ?? 0,
-      refillThreshold: (map['refillThreshold'] as num?)?.toInt() ?? 7,
-      totalQuantity: (map['totalQuantity'] as num?)?.toInt() ?? 30,
-      isActive: (map['isActive'] as int? ?? 1) == 1,
-      isCritical: (map['isCritical'] as int? ?? 0) == 1,
+      currentStock: ((map['currentStock'] as num?)?.toInt() ?? 0).clamp(
+        DomainBounds.minStock,
+        DomainBounds.maxStock,
+      ),
+      refillThreshold:
+          ((map['refillThreshold'] as num?)?.toInt() ?? DomainBounds.defaultRefillThreshold).clamp(
+        DomainBounds.minStock,
+        DomainBounds.maxStock,
+      ),
+      totalQuantity:
+          ((map['totalQuantity'] as num?)?.toInt() ?? DomainBounds.defaultTotalQuantity).clamp(
+        DomainBounds.minStock,
+        DomainBounds.maxStock,
+      ),
+      isActive: _parseFlag(map['isActive'], defaultValue: true),
+      isCritical: _parseFlag(map['isCritical'], defaultValue: false),
       instructions: (map['instructions'] as String?) ?? '',
-      createdAt: (DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now()).toLocal(),
+      createdAt: parsedCreatedAt.toLocal(),
     );
+  }
+
+  static bool _parseFlag(Object? raw, {required bool defaultValue}) {
+    return switch (raw) {
+      final bool b => b,
+      final num n => n.toInt() == 1,
+      _ => defaultValue,
+    };
   }
 }

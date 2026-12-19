@@ -4,11 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetBackgroundIntent
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 class ScheduleWidgetProvider : HomeWidgetProvider() {
@@ -22,21 +19,24 @@ class ScheduleWidgetProvider : HomeWidgetProvider() {
         appWidgetIds.forEach { widgetId ->
             val views = RemoteViews(context.packageName, R.layout.schedule_widget_layout).apply {
                 // 1. Root click opens the app dashboard
-                val launchIntent = HomeWidgetLaunchIntent.getActivity(
+                val launchIntent = WidgetIntentFactory.createLaunchPendingIntent(
                     context,
-                    MainActivity::class.java,
-                    Uri.parse("jalaushadhi://open_dashboard")
+                    WidgetIntentFactory.REQ_SCHEDULE_ROOT,
+                    "jalaushadhi://open_dashboard"
                 )
                 setOnClickPendingIntent(R.id.schedule_widget_root, launchIntent)
 
                 // 2. Read headers
                 val dateStr = widgetData.getString("schedule_date", "TODAY") ?: "TODAY"
-                val summaryStr = widgetData.getString("schedule_summary", "💧 0/0 ml · 💊 0/0 Meds") ?: "💧 0/0 ml · 💊 0/0 Meds"
+                val summaryStr = widgetData.getString(
+                    "schedule_summary",
+                    "💧 0/2,900 ml · 💊 0/0 Meds"
+                ) ?: "💧 0/2,900 ml · 💊 0/0 Meds"
 
                 setTextViewText(R.id.tv_schedule_date, dateStr)
                 setTextViewText(R.id.tv_schedule_summary, summaryStr)
 
-                // 3. Populate rows 1 to 4 with interactive actions
+                // 3. Populate rows 1 to 4 with interactive actions and visible statuses
                 val count = widgetData.getInt("schedule_count", 0)
 
                 bindRow(this, context, 1, R.id.row_item_1, R.id.tv_item_1_time, R.id.tv_item_1_title, R.id.tv_item_1_sub, R.id.tv_item_1_status, R.id.btn_item_1_action, widgetData, count >= 1)
@@ -45,22 +45,24 @@ class ScheduleWidgetProvider : HomeWidgetProvider() {
                 bindRow(this, context, 4, R.id.row_item_4, R.id.tv_item_4_time, R.id.tv_item_4_title, R.id.tv_item_4_sub, R.id.tv_item_4_status, R.id.btn_item_4_action, widgetData, count >= 4)
 
                 // 4. Quick Action Buttons at the bottom
-                val waterQuickIntent = HomeWidgetBackgroundIntent.getBroadcast(
+                val waterQuickIntent = WidgetIntentFactory.createBackgroundPendingIntent(
                     context,
-                    Uri.parse("jalaushadhi://log_water?amount=250")
+                    WidgetIntentFactory.REQ_SCHEDULE_DRINK,
+                    "jalaushadhi://log_water?amount=250"
                 )
                 setOnClickPendingIntent(R.id.btn_schedule_drink, waterQuickIntent)
 
-                val openDayIntent = HomeWidgetLaunchIntent.getActivity(
+                val openDayIntent = WidgetIntentFactory.createLaunchPendingIntent(
                     context,
-                    MainActivity::class.java,
-                    Uri.parse("jalaushadhi://open_dashboard")
+                    WidgetIntentFactory.REQ_SCHEDULE_OPEN,
+                    "jalaushadhi://open_dashboard"
                 )
                 setOnClickPendingIntent(R.id.btn_schedule_open, openDayIntent)
             }
 
             appWidgetManager.updateAppWidget(widgetId, views)
         }
+        WidgetIntentFactory.scheduleMidnightRefresh(context)
     }
 
     private fun bindRow(
@@ -100,42 +102,50 @@ class ScheduleWidgetProvider : HomeWidgetProvider() {
         views.setTextViewText(titleId, title)
         views.setTextViewText(subId, sub)
 
-        // Row click opens the schedule dashboard
-        val rowIntent = HomeWidgetLaunchIntent.getActivity(
+        // Row click opens the schedule dashboard with a per-row requestCode
+        val rowIntent = WidgetIntentFactory.createLaunchPendingIntent(
             context,
-            MainActivity::class.java,
-            Uri.parse("jalaushadhi://open_dashboard")
+            WidgetIntentFactory.scheduleRowLaunchRequestCode(index),
+            "jalaushadhi://open_dashboard"
         )
         views.setOnClickPendingIntent(rowId, rowIntent)
 
-        // If actionable (not done and has action URI) -> show action button
-        if (!isDone && actionUri.isNotEmpty()) {
-            views.setViewVisibility(actionBtnId, View.VISIBLE)
+        // Keep status badge visible alongside actionable rows so OVERDUE/SKIPPED/SNOOZED stay readable
+        if (status.isNotEmpty()) {
+            views.setViewVisibility(statusId, View.VISIBLE)
+            views.setTextViewText(statusId, status)
+            val statusColor = when {
+                isDone && type == "med" -> Color.parseColor("#91A896")
+                isDone && type == "water" -> Color.parseColor("#7FA4C2")
+                status == "OVERDUE" || status == "MISSED" -> Color.parseColor("#E07D86")
+                status == "SNOOZED" || status == "CATCH-UP" -> Color.parseColor("#C48A54")
+                status == "SKIPPED" || type == "pause" -> Color.parseColor("#969696")
+                else -> Color.parseColor("#ADADAD")
+            }
+            views.setTextColor(statusId, statusColor)
+        } else {
             views.setViewVisibility(statusId, View.GONE)
+        }
+
+        if (!isDone && actionUri.isNotEmpty() && actionLabel.isNotEmpty()) {
+            views.setViewVisibility(actionBtnId, View.VISIBLE)
             views.setTextViewText(actionBtnId, actionLabel)
 
-            val btnTextColor = if (type == "med") Color.parseColor("#34D399") else Color.parseColor("#38BDF8")
+            val btnTextColor = if (type == "med") {
+                Color.parseColor("#91A896")
+            } else {
+                Color.parseColor("#7FA4C2")
+            }
             views.setTextColor(actionBtnId, btnTextColor)
 
-            val actionIntent = HomeWidgetBackgroundIntent.getBroadcast(
+            val actionIntent = WidgetIntentFactory.createBackgroundPendingIntent(
                 context,
-                Uri.parse(actionUri)
+                WidgetIntentFactory.scheduleRowActionRequestCode(index),
+                actionUri
             )
             views.setOnClickPendingIntent(actionBtnId, actionIntent)
         } else {
-            // Not actionable or already completed -> show status badge
             views.setViewVisibility(actionBtnId, View.GONE)
-            views.setViewVisibility(statusId, View.VISIBLE)
-            views.setTextViewText(statusId, status)
-
-            val statusColor = when {
-                isDone && type == "med" -> Color.parseColor("#34D399")
-                isDone && type == "water" -> Color.parseColor("#38BDF8")
-                status == "OVERDUE" -> Color.parseColor("#F87171")
-                type == "pause" -> Color.parseColor("#64748B")
-                else -> Color.parseColor("#94A3B8")
-            }
-            views.setTextColor(statusId, statusColor)
         }
     }
 }

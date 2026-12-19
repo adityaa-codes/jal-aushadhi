@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/water_log.dart';
+import '../../domain/utils/calendar_date.dart';
 import '../services/local_db_service.dart';
 
 class DailyIntakePoint {
@@ -21,7 +22,7 @@ class WaterRepository {
   final LocalDbService _dbService;
   final _uuid = const Uuid();
 
-  WaterRepository({LocalDbService? dbService}) : _dbService = dbService ?? LocalDbService.instance;
+  WaterRepository({required LocalDbService dbService}) : _dbService = dbService;
 
   Future<List<WaterLog>> getTodayLogs() {
     return _dbService.getWaterLogsForDate(DateTime.now());
@@ -44,17 +45,20 @@ class WaterRepository {
     return logs.fold<int>(0, (sum, log) => sum + log.amountMl);
   }
 
-  Future<WaterLog> logWater(int amountMl, {String mealContext = 'interval', DateTime? timestamp}) async {
-    final validAmount = amountMl > 0 ? amountMl : 0;
+  /// Persists a positive hydration intake entry and returns `null` if [amountMl] is non-positive.
+  Future<WaterLog?> logWater(
+    int amountMl, {
+    String mealContext = 'interval',
+    DateTime? timestamp,
+  }) async {
+    if (amountMl <= 0) return null;
     final log = WaterLog(
       id: _uuid.v4(),
-      amountMl: validAmount,
+      amountMl: amountMl,
       timestamp: timestamp ?? DateTime.now(),
       mealContext: mealContext,
     );
-    if (validAmount > 0) {
-      await _dbService.insertWaterLog(log);
-    }
+    await _dbService.insertWaterLog(log);
     return log;
   }
 
@@ -65,16 +69,16 @@ class WaterRepository {
   /// returns 7-day intake points starting from 6 days ago up to today
   Future<List<DailyIntakePoint>> getPast7DaysIntake() async {
     final now = DateTime.now();
-    final todayMidnight = DateTime(now.year, now.month, now.day);
-    final weekStart = todayMidnight.subtract(const Duration(days: 6));
-    final weekEnd = todayMidnight.add(const Duration(days: 1));
+    final todayMidnight = CalendarDate.startOfDay(now);
+    final weekStart = CalendarDate.addDays(todayMidnight, -6);
+    final weekEnd = CalendarDate.addDays(todayMidnight, 1);
 
     final logs = await _dbService.getWaterLogsBetween(weekStart, weekEnd);
 
     final points = <DailyIntakePoint>[];
     for (int i = 6; i >= 0; i--) {
-      final date = todayMidnight.subtract(Duration(days: i));
-      final nextDay = date.add(const Duration(days: 1));
+      final date = CalendarDate.addDays(todayMidnight, -i);
+      final nextDay = CalendarDate.addDays(date, 1);
       
       final dayLogs = logs.where((l) => 
         (l.timestamp.isAfter(date) || l.timestamp.isAtSameMomentAs(date)) && 

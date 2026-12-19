@@ -1,0 +1,9 @@
+SIL Open Font License 1.1 — Google Noto Sans Fallback Fonts
+
+Bundled fallback fonts in this directory:
+- NotoSans-Regular.ttf (Latin, Greek, Cyrillic, symbols)
+- NotoSansDevanagari-Regular.ttf (Devanagari script)
+- NotoSansArabic-Regular.ttf (Arabic script)
+- NotoSansJP-Regular.ttf (Japanese / CJK fallback)
+
+Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org).

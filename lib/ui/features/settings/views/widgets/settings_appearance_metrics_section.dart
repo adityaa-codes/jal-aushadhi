@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../../domain/models/domain_bounds.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/theme/theme_controller.dart';
 import '../../../../core/widgets/compact_chip.dart';
 import '../../../../core/widgets/stepper_control.dart';
 import '../../view_models/settings_view_model.dart';
@@ -16,7 +16,8 @@ class SettingsThemeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final isDark = ThemeController.instance.isDarkMode;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     return SettingsSectionCard(
       child: SizedBox(
@@ -35,16 +36,23 @@ class SettingsThemeSection extends StatelessWidget {
                   header: true,
                   child: Text(
                     'appearance',
-                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+                    style: AppTypography.headlineSmall.copyWith(
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
                 AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
                   child: Text(
                     isDark ? 'dark mode' : 'white mode',
                     key: ValueKey<bool>(isDark),
-                    style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
+                    style: AppTypography.mono(
+                      fontSize: 12,
+                      color: colors.textTertiary,
+                    ),
                   ),
                 ),
               ],
@@ -52,32 +60,26 @@ class SettingsThemeSection extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-              CompactChip(
-                label: 'dark',
-                isSelected: isDark,
-                selectedColor: colors.slateBlue,
-                onTap: () {
-                  if (!isDark) {
-                    ThemeController.instance.setMode(ThemeMode.dark);
-                    viewModel.updateSettings(viewModel.settings.copyWith(themeMode: 'dark'));
-                  }
-                },
-              ),
-              const SizedBox(width: 6),
-              CompactChip(
-                label: 'white',
-                isSelected: !isDark,
-                selectedColor: colors.sage,
-                onTap: () {
-                  if (isDark) {
-                    ThemeController.instance.setMode(ThemeMode.light);
-                    viewModel.updateSettings(viewModel.settings.copyWith(themeMode: 'light'));
-                  }
-                },
-              ),
-            ],
-          ),
-        ],
+                CompactChip(
+                  label: 'dark',
+                  isSelected: isDark,
+                  selectedColor: colors.slateBlue,
+                  onTap: () {
+                    if (!isDark) viewModel.setThemeMode('dark');
+                  },
+                ),
+                const SizedBox(width: 6),
+                CompactChip(
+                  label: 'white',
+                  isSelected: !isDark,
+                  selectedColor: colors.sage,
+                  onTap: () {
+                    if (isDark) viewModel.setThemeMode('light');
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -94,6 +96,11 @@ class SettingsFormulaSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final s = viewModel.settings;
+    final activityBonus = switch (s.activityLevel) {
+      'moderate' => 200,
+      'intense' => 450,
+      _ => 0,
+    };
 
     return SettingsSectionCard(
       child: Column(
@@ -103,16 +110,23 @@ class SettingsFormulaSection extends StatelessWidget {
             header: true,
             child: Text(
               'body metrics',
-              style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+              style: AppTypography.headlineSmall.copyWith(
+                color: colors.textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'weight',
@@ -124,35 +138,54 @@ class SettingsFormulaSection extends StatelessWidget {
                     ),
                     Text(
                       '35 ml/kg baseline',
-                      style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
+                      style: AppTypography.mono(
+                        fontSize: 12,
+                        color: colors.textTertiary,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              StepperControl(
-                itemLabel: 'body weight',
-                valueText: '${s.bodyWeightKg.round()} kg',
-                onDecrement: () {
-                  if (s.bodyWeightKg > 30) {
-                    viewModel.updateSettings(s.copyWith(bodyWeightKg: s.bodyWeightKg - 1));
-                  }
-                },
-                onIncrement: () {
-                  viewModel.updateSettings(s.copyWith(bodyWeightKg: s.bodyWeightKg + 1));
-                },
-              ),
-            ],
+                StepperControl(
+                  itemLabel: 'body weight',
+                  valueText: '${s.bodyWeightKg.round()} kg',
+                  onDecrement: s.bodyWeightKg > DomainBounds.minBodyWeightKg
+                      ? () => viewModel.updateSettings(
+                            s.copyWith(
+                              bodyWeightKg: (s.bodyWeightKg - 1).clamp(
+                                DomainBounds.minBodyWeightKg,
+                                DomainBounds.maxBodyWeightKg,
+                              ),
+                            ),
+                          )
+                      : null,
+                  onIncrement: s.bodyWeightKg < DomainBounds.maxBodyWeightKg
+                      ? () => viewModel.updateSettings(
+                            s.copyWith(
+                              bodyWeightKg: (s.bodyWeightKg + 1).clamp(
+                                DomainBounds.minBodyWeightKg,
+                                DomainBounds.maxBodyWeightKg,
+                              ),
+                            ),
+                          )
+                      : null,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           const Divider(),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'calories',
@@ -164,25 +197,39 @@ class SettingsFormulaSection extends StatelessWidget {
                     ),
                     Text(
                       '+0.15 ml/kcal metabolic',
-                      style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
+                      style: AppTypography.mono(
+                        fontSize: 12,
+                        color: colors.textTertiary,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              StepperControl(
-                itemLabel: 'daily calories',
-                valueText: '${s.calorieTarget} kcal',
-                onDecrement: () {
-                  if (s.calorieTarget > 1000) {
-                    viewModel.updateSettings(s.copyWith(calorieTarget: s.calorieTarget - 100));
-                  }
-                },
-                onIncrement: () {
-                  viewModel.updateSettings(s.copyWith(calorieTarget: s.calorieTarget + 100));
-                },
-              ),
-            ],
+                StepperControl(
+                  itemLabel: 'daily calories',
+                  valueText: '${s.calorieTarget} kcal',
+                  onDecrement: s.calorieTarget > DomainBounds.minCalorieTarget
+                      ? () => viewModel.updateSettings(
+                            s.copyWith(
+                              calorieTarget: (s.calorieTarget - 100).clamp(
+                                DomainBounds.minCalorieTarget,
+                                DomainBounds.maxCalorieTarget,
+                              ),
+                            ),
+                          )
+                      : null,
+                  onIncrement: s.calorieTarget < DomainBounds.maxCalorieTarget
+                      ? () => viewModel.updateSettings(
+                            s.copyWith(
+                              calorieTarget: (s.calorieTarget + 100).clamp(
+                                DomainBounds.minCalorieTarget,
+                                DomainBounds.maxCalorieTarget,
+                              ),
+                            ),
+                          )
+                      : null,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Column(
@@ -190,21 +237,22 @@ class SettingsFormulaSection extends StatelessWidget {
             children: [
               Text(
                 'activity:',
-                style: AppTypography.mono(fontSize: 12.5, color: colors.textSecondary),
+                style: AppTypography.mono(
+                  fontSize: 12.5,
+                  color: colors.textSecondary,
+                ),
               ),
               const SizedBox(height: 8),
-              Row(
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: ['sedentary', 'moderate', 'intense'].map((lvl) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                      child: CompactChip(
-                        label: lvl,
-                        isSelected: s.activityLevel == lvl,
-                        selectedColor: colors.slateBlue,
-                        onTap: () => viewModel.updateSettings(s.copyWith(activityLevel: lvl)),
-                      ),
-                    ),
+                  return CompactChip(
+                    label: lvl,
+                    isSelected: s.activityLevel == lvl,
+                    selectedColor: colors.slateBlue,
+                    onTap: () =>
+                        viewModel.updateSettings(s.copyWith(activityLevel: lvl)),
                   );
                 }).toList(),
               ),
@@ -216,7 +264,9 @@ class SettingsFormulaSection extends StatelessWidget {
             decoration: BoxDecoration(
               color: colors.slateBlueMuted.withValues(alpha: 0.25),
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: colors.slateBlue.withValues(alpha: 0.4)),
+              border: Border.all(
+                color: colors.slateBlue.withValues(alpha: 0.4),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,7 +279,12 @@ class SettingsFormulaSection extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      Text('target:', style: AppTypography.labelMono.copyWith(color: colors.textTertiary)),
+                      Text(
+                        'target:',
+                        style: AppTypography.labelMono.copyWith(
+                          color: colors.textTertiary,
+                        ),
+                      ),
                       Text(
                         '${s.computedDailyTargetMl} ml/day',
                         style: AppTypography.mono(
@@ -243,8 +298,11 @@ class SettingsFormulaSection extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '(${s.bodyWeightKg.round()}kg × 35ml) + (${s.calorieTarget}kcal × 0.15ml)',
-                  style: AppTypography.mono(fontSize: 11.5, color: colors.textTertiary),
+                  '(${s.bodyWeightKg.round()}kg × 35ml) + (${s.calorieTarget}kcal × 0.15ml) + ${activityBonus}ml activity',
+                  style: AppTypography.mono(
+                    fontSize: 11.5,
+                    color: colors.textTertiary,
+                  ),
                 ),
               ],
             ),

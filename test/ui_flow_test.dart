@@ -2,9 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/main.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/dashboard_screen.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -12,17 +12,18 @@ void main() {
     AppTypography.useGoogleFonts = false;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   testWidgets('jal aushadhi shell tabs smoke test', (WidgetTester tester) async {
+    final deps = createScopedTestDependencies();
+    addTearDown(() => disposeScopedTestDependencies(deps));
+
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
-      await LocalDbService.instance.getMedicines();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await deps.dbService.database;
+      await deps.dbService.getMedicines();
     });
 
-    await tester.pumpWidget(const JalAushadhiApp());
+    await tester.pumpWidget(JalAushadhiApp(dependencies: deps));
     await tester.pump();
 
     final dashboardScreen = tester.widget<DashboardScreen>(find.byType(DashboardScreen));
@@ -30,6 +31,7 @@ void main() {
       await dashboardScreen.viewModel.loadDashboard();
     });
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
 
     // 1. Verify on 'today' dashboard initially
     expect(find.text('jal aushadhi'), findsOneWidget);
@@ -43,6 +45,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.text('dark'), findsOneWidget); // Header now shows button to switch back to dark
 
     expect(find.text('taken'), findsWidgets);
@@ -90,6 +93,5 @@ void main() {
       await tester.pump();
     }
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(() => LocalDbService.instance.closeDatabase());
   });
 }

@@ -13,4 +13,9 @@ class RuntimePlatform {
   static bool get supportsHomeWidgets => false;
 
   static String get operatingSystemLabel => 'Web';
+
+  static Future<void> writeBytesToFileUriIfDesktop(
+    Uri uri,
+    Uint8List bytes,
+  ) async {}
 }

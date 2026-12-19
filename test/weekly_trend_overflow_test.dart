@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/domain/models/water_log.dart';
+import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/water/views/water_hub_screen.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -15,27 +15,28 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  tearDown(() async {
-    await LocalDbService.instance.closeDatabase();
-  });
-
   group('7-Day Trend Chart Overflow & Resilience Tests', () {
     testWidgets('renders 7-day trend without any overflow across extreme data and font scales',
         (WidgetTester tester) async {
-      await tester.runAsync(() async {
-        LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
+      final deps = createScopedTestDependencies();
+      final createdViewModels = <WaterViewModel>[];
+      addTearDown(() async {
+        for (final vm in createdViewModels) {
+          vm.dispose();
+        }
+        await disposeScopedTestDependencies(deps);
+      });
 
+      await tester.runAsync(() async {
+        await deps.dbService.database;
         // Seed 7 days of logs with extreme values (0 to 6000ml)
         final now = DateTime.now();
         for (int i = 0; i < 7; i++) {
           final dayTime = now.subtract(Duration(days: i));
-          await LocalDbService.instance.insertWaterLog(
-            WaterLog(
-              id: 'log_$i',
-              amountMl: (i == 0 ? 5000 : (i * 750)),
-              timestamp: dayTime,
-              mealContext: 'test_$i',
-            ),
+          await deps.waterRepo.logWater(
+            i == 0 ? 5000 : (i * 750),
+            mealContext: 'test_$i',
+            timestamp: dayTime,
           );
         }
       });
@@ -48,6 +49,11 @@ void main() {
         {'size': const Size(360, 640), 'scale': 1.75, 'name': 'extreme accessibility scale (1.75x)'},
       ];
 
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       for (final tc in testCases) {
         final size = tc['size'] as Size;
         final textScale = tc['scale'] as double;
@@ -55,14 +61,17 @@ void main() {
         tester.view.physicalSize = Size(size.width * 2, size.height * 2);
         tester.view.devicePixelRatio = 2.0;
 
-        final vm = WaterViewModel();
+        final vm = WaterViewModel(dependencies: deps);
+        createdViewModels.add(vm);
         await tester.runAsync(() async {
           await vm.loadWaterData();
         });
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: ThemeData.dark(),
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.dark,
             home: MediaQuery(
               data: MediaQueryData(
                 size: size,
@@ -92,13 +101,7 @@ void main() {
         expect(find.byType(FractionallySizedBox), findsWidgets);
       }
 
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
       await tester.pumpWidget(const SizedBox.shrink());
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await LocalDbService.instance.closeDatabase();
-      });
     });
   });
 }

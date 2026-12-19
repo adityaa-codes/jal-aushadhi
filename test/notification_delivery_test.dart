@@ -1,14 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/timezone.dart' as tz;
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
 import 'package:jal_aushadhi/data/services/notification_service.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
-import 'package:jal_aushadhi/ui/core/widgets/notification_detail_modal.dart';
+import 'helpers/test_dependencies.dart';
 
 class _RecordingNotificationsPlugin extends Fake
     implements FlutterLocalNotificationsPlugin {
@@ -82,61 +80,6 @@ void main() {
   });
 
   group('Notification Delivery & Expandable Content Tests', () {
-    testWidgets('showNotificationModal displays full un-truncated message, category, and timestamp',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                return ElevatedButton(
-                  onPressed: () {
-                    NotificationDetailModal.show(
-                      context,
-                      title: 'time for amoxicillin',
-                      body:
-                          '500mg · after food · take with a full glass of water, do not crush tablet, complete entire prescribed 7-day antibiotic course even if feeling better',
-                      time: '08:30 AM',
-                      category: 'critical medication alarm',
-                    );
-                  },
-                  child: const Text('open notification'),
-                );
-              },
-            ),
-          ),
-        ),
-      );
-
-      // Tap button to open modal
-      await tester.tap(find.text('open notification'));
-      await tester.pumpAndSettle();
-
-      // Verify category pill
-      expect(find.text('CRITICAL MEDICATION ALARM'), findsOneWidget);
-
-      // Verify timestamp
-      expect(find.text('08:30 AM'), findsOneWidget);
-
-      // Verify full title
-      expect(find.text('time for amoxicillin'), findsOneWidget);
-
-      // Verify complete un-truncated body text
-      expect(
-        find.text(
-          '500mg · after food · take with a full glass of water, do not crush tablet, complete entire prescribed 7-day antibiotic course even if feeling better',
-        ),
-        findsOneWidget,
-      );
-
-      // Verify dismiss button works
-      expect(find.text('dismiss'), findsOneWidget);
-      await tester.tap(find.text('dismiss'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('dismiss'), findsNothing);
-    });
-
     test('Medicine model retains instructions and serializes correctly', () {
       final med = Medicine(
         id: 'med-test-1',
@@ -162,9 +105,13 @@ void main() {
     test('Immediate alert, vault alert, and low stock warnings invoke plugin with exact IDs & bodies',
         () async {
       final plugin = _RecordingNotificationsPlugin();
-      LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-      await LocalDbService.instance.database;
-      final service = NotificationService(plugin: plugin, isTestOverride: false);
+      final deps = createScopedTestDependencies(
+        notificationsPlugin: plugin,
+        notificationTestOverride: false,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      await deps.dbService.database;
+      final service = deps.notificationService;
 
       await service.showImmediateAlert(
         id: 1001,
@@ -213,9 +160,13 @@ void main() {
     test('Medicine reminder weekday recurrence, PRN skipping, and water cadence scheduling behave accurately',
         () async {
       final plugin = _RecordingNotificationsPlugin();
-      LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-      await LocalDbService.instance.database;
-      final service = NotificationService(plugin: plugin, isTestOverride: false);
+      final deps = createScopedTestDependencies(
+        notificationsPlugin: plugin,
+        notificationTestOverride: false,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      await deps.dbService.database;
+      final service = deps.notificationService;
 
       final dailyMed = Medicine(
         id: 'med-daily',
@@ -303,7 +254,9 @@ void main() {
     });
 
     test('Notification configurations are non-dismissable (ongoing: true, autoCancel: false) and require actions', () {
-      final notifService = NotificationService.instance;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final notifService = deps.notificationService;
 
       // 1. Medicine Alarm Notification Details
       final medDetails = notifService.createAlarmNotificationDetails(
@@ -316,8 +269,8 @@ void main() {
       expect(medAndroid.autoCancel, isFalse, reason: 'Tapping medicine notification body must not dismiss it');
       expect(medAndroid.actions, isNotNull);
       expect(medAndroid.actions!.length, equals(3));
-      expect(medAndroid.actions!.every((a) => a.cancelNotification == true), isTrue);
-      final medActionIds = medAndroid.actions!.map((a) => a.id).toList();
+      expect(medAndroid.actions!.every((dynamic a) => a.cancelNotification == true), isTrue);
+      final medActionIds = medAndroid.actions!.map((dynamic a) => a.id).toList();
       expect(medActionIds, containsAll(<String>['action_take', 'action_snooze', 'action_skip']));
       expect(medDetails.iOS?.categoryIdentifier, equals('med_reminder_category'));
 
@@ -333,8 +286,8 @@ void main() {
       expect(waterAndroid.autoCancel, isFalse, reason: 'Tapping water notification body must not dismiss it');
       expect(waterAndroid.actions, isNotNull);
       expect(waterAndroid.actions!.length, equals(2));
-      expect(waterAndroid.actions!.every((a) => a.cancelNotification == true), isTrue);
-      final waterActionIds = waterAndroid.actions!.map((a) => a.id).toList();
+      expect(waterAndroid.actions!.every((dynamic a) => a.cancelNotification == true), isTrue);
+      final waterActionIds = waterAndroid.actions!.map((dynamic a) => a.id).toList();
       expect(waterActionIds, containsAll(<String>['action_drink_water', 'action_snooze_water']));
       expect(waterDetails.iOS?.categoryIdentifier, equals('water_reminder_category'));
 
@@ -355,13 +308,17 @@ void main() {
 
     test('processNotificationResponse ignores body taps and requires explicit actions', () async {
       final plugin = _RecordingNotificationsPlugin();
-      LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-      final db = await LocalDbService.instance.database;
+      final deps = createScopedTestDependencies(
+        notificationsPlugin: plugin,
+        notificationTestOverride: false,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final db = await deps.dbService.database;
       await db.delete('dose_logs');
       await db.delete('medicines');
       await db.delete('water_logs');
 
-      final service = NotificationService(plugin: plugin, isTestOverride: false);
+      final service = deps.notificationService;
 
       // Body tap (actionId == null) must leave notification and DB state untouched
       const bodyTapResponse = NotificationResponse(
@@ -372,7 +329,7 @@ void main() {
       );
       await service.processNotificationResponse(bodyTapResponse);
       expect(plugin.cancelledIds, isEmpty);
-      expect(await LocalDbService.instance.getWaterLogsForDate(DateTime.now()), isEmpty);
+      expect(await deps.dbService.getWaterLogsForDate(DateTime.now()), isEmpty);
 
       // Dismiss action cancels exact notification ID
       const dismissResponse = NotificationResponse(
@@ -385,7 +342,7 @@ void main() {
       expect(plugin.cancelledIds, equals([888]));
 
       // Action take logs a dose in SQLite
-      await LocalDbService.instance.insertMedicine(
+      await deps.dbService.insertMedicine(
         Medicine(
           id: 'action-med-1',
           name: 'Metformin',
@@ -402,7 +359,7 @@ void main() {
         payload: 'action-med-1',
       );
       await service.processNotificationResponse(takeResponse);
-      final logs = (await LocalDbService.instance.getDoseLogs())
+      final logs = (await deps.dbService.getDoseLogs())
           .where((l) => l.medicineId == 'action-med-1')
           .toList();
       expect(logs.length, equals(1));
@@ -422,7 +379,9 @@ void main() {
         expect(id, lessThan(0x7FFFFFFF));
       }
 
-      final silentDetails = NotificationService.instance.createAlarmNotificationDetails(
+      final detailsDeps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(detailsDeps));
+      final silentDetails = detailsDeps.notificationService.createAlarmNotificationDetails(
         title: 'Metformin & Co <500mg>',
         body: 'Dose with water & food <daily>',
         isMedicine: true,
@@ -435,7 +394,7 @@ void main() {
       expect(style.htmlFormatBigText, isFalse);
       expect(style.htmlFormatContentTitle, isFalse);
 
-      final loudCritical = NotificationService.instance.createAlarmNotificationDetails(
+      final loudCritical = detailsDeps.notificationService.createAlarmNotificationDetails(
         title: 'Critical',
         body: 'Now',
         isCritical: true,

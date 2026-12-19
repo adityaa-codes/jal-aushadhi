@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
@@ -15,12 +15,42 @@ class AppTheme {
       primaryColor: AppColors.darkSlateBlue,
       colorScheme: const ColorScheme.dark(
         primary: AppColors.darkSlateBlue,
-        secondary: AppColors.darkSage,
-        surface: AppColors.darkSurface,
-        error: AppColors.darkAlertRed,
         onPrimary: AppColors.darkBackground,
+        primaryContainer: AppColors.darkSlateBlueMuted,
+        onPrimaryContainer: AppColors.darkSlateBlueLight,
+        secondary: AppColors.darkSage,
         onSecondary: AppColors.darkBackground,
+        secondaryContainer: AppColors.darkSageMuted,
+        onSecondaryContainer: AppColors.darkSageLight,
+        tertiary: AppColors.darkAlertAmber,
+        onTertiary: AppColors.darkBackground,
+        tertiaryContainer: AppColors.darkAlertAmberMuted,
+        onTertiaryContainer: AppColors.darkAlertAmber,
+        error: AppColors.darkAlertRed,
+        onError: AppColors.darkBackground,
+        errorContainer: AppColors.darkAlertRedMuted,
+        onErrorContainer: AppColors.darkAlertRed,
+        surface: AppColors.darkSurface,
         onSurface: AppColors.darkTextPrimary,
+        onSurfaceVariant: AppColors.darkTextSecondary,
+        surfaceContainerLowest: AppColors.darkBackground,
+        surfaceContainerLow: AppColors.darkSurface,
+        surfaceContainer: AppColors.darkSurface,
+        surfaceContainerHigh: AppColors.darkSurfaceElevated,
+        surfaceContainerHighest: AppColors.darkSurfaceElevated,
+        outline: AppColors.darkBorder,
+        outlineVariant: AppColors.darkBorder,
+      ),
+      textTheme: TextTheme(
+        displayLarge: AppTypography.displayStat.copyWith(color: AppColors.darkTextPrimary),
+        headlineLarge: AppTypography.headlineLarge.copyWith(color: AppColors.darkTextPrimary),
+        headlineMedium: AppTypography.headlineMedium.copyWith(color: AppColors.darkTextPrimary),
+        headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.darkTextPrimary),
+        bodyMedium: AppTypography.bodyMedium.copyWith(color: AppColors.darkTextPrimary),
+        bodySmall: AppTypography.bodySmall.copyWith(color: AppColors.darkTextSecondary),
+        labelLarge: AppTypography.labelMono.copyWith(color: AppColors.darkTextPrimary),
+        labelMedium: AppTypography.labelMono.copyWith(color: AppColors.darkTextSecondary),
+        labelSmall: AppTypography.microBadge.copyWith(color: AppColors.darkTextSecondary),
       ),
       cardTheme: CardThemeData(
         color: AppColors.darkSurface,
@@ -50,6 +80,8 @@ class AppTheme {
         constraints: const BoxConstraints(minHeight: 48),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         hintStyle: AppTypography.labelMono.copyWith(color: AppColors.darkTextTertiary),
+        labelStyle: AppTypography.labelMono.copyWith(color: AppColors.darkTextSecondary),
+        floatingLabelStyle: AppTypography.labelMono.copyWith(color: AppColors.darkSlateBlue),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
@@ -60,12 +92,45 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.darkSlateBlue, width: 1),
+          borderSide: const BorderSide(color: AppColors.darkSlateBlue, width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.darkAlertRed, width: 1),
         ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: AppColors.darkAlertRed, width: 2.0),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.darkBorderFocused.withValues(alpha: 0.25),
+          focusBorderColor: AppColors.darkBorderFocused,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.darkBorderFocused.withValues(alpha: 0.25),
+          focusBorderColor: AppColors.darkBorderFocused,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.darkBorderFocused.withValues(alpha: 0.25),
+          focusBorderColor: AppColors.darkBorderFocused,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.darkBorderFocused.withValues(alpha: 0.25),
+          focusBorderColor: AppColors.darkBorderFocused,
+        ),
+      ),
+      switchTheme: _switchFocusTheme(
+        focusOverlay: AppColors.darkBorderFocused.withValues(alpha: 0.25),
+        restOutline: AppColors.darkBorder,
+        focusOutline: AppColors.darkBorderFocused,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.darkSurface,
@@ -98,12 +163,42 @@ class AppTheme {
       primaryColor: AppColors.lightSlateBlue,
       colorScheme: const ColorScheme.light(
         primary: AppColors.lightSlateBlue,
-        secondary: AppColors.lightSage,
-        surface: AppColors.lightSurface,
-        error: AppColors.lightAlertRed,
         onPrimary: Colors.white,
+        primaryContainer: AppColors.lightSlateBlueMuted,
+        onPrimaryContainer: AppColors.lightSlateBlueLight,
+        secondary: AppColors.lightSage,
         onSecondary: Colors.white,
+        secondaryContainer: AppColors.lightSageMuted,
+        onSecondaryContainer: AppColors.lightSageLight,
+        tertiary: AppColors.lightAlertAmber,
+        onTertiary: Colors.white,
+        tertiaryContainer: AppColors.lightAlertAmberMuted,
+        onTertiaryContainer: AppColors.lightAlertAmber,
+        error: AppColors.lightAlertRed,
+        onError: Colors.white,
+        errorContainer: AppColors.lightAlertRedMuted,
+        onErrorContainer: AppColors.lightAlertRed,
+        surface: AppColors.lightSurface,
         onSurface: AppColors.lightTextPrimary,
+        onSurfaceVariant: AppColors.lightTextSecondary,
+        surfaceContainerLowest: AppColors.lightBackground,
+        surfaceContainerLow: AppColors.lightSurface,
+        surfaceContainer: AppColors.lightSurface,
+        surfaceContainerHigh: AppColors.lightSurfaceElevated,
+        surfaceContainerHighest: AppColors.lightSurfaceElevated,
+        outline: AppColors.lightBorder,
+        outlineVariant: AppColors.lightBorder,
+      ),
+      textTheme: TextTheme(
+        displayLarge: AppTypography.displayStat.copyWith(color: AppColors.lightTextPrimary),
+        headlineLarge: AppTypography.headlineLarge.copyWith(color: AppColors.lightTextPrimary),
+        headlineMedium: AppTypography.headlineMedium.copyWith(color: AppColors.lightTextPrimary),
+        headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.lightTextPrimary),
+        bodyMedium: AppTypography.bodyMedium.copyWith(color: AppColors.lightTextPrimary),
+        bodySmall: AppTypography.bodySmall.copyWith(color: AppColors.lightTextSecondary),
+        labelLarge: AppTypography.labelMono.copyWith(color: AppColors.lightTextPrimary),
+        labelMedium: AppTypography.labelMono.copyWith(color: AppColors.lightTextSecondary),
+        labelSmall: AppTypography.microBadge.copyWith(color: AppColors.lightTextSecondary),
       ),
       cardTheme: CardThemeData(
         color: AppColors.lightSurface,
@@ -133,6 +228,8 @@ class AppTheme {
         constraints: const BoxConstraints(minHeight: 48),
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         hintStyle: AppTypography.labelMono.copyWith(color: AppColors.lightTextTertiary),
+        labelStyle: AppTypography.labelMono.copyWith(color: AppColors.lightTextSecondary),
+        floatingLabelStyle: AppTypography.labelMono.copyWith(color: AppColors.lightSlateBlue),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),
@@ -143,12 +240,45 @@ class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.lightSlateBlue, width: 1),
+          borderSide: const BorderSide(color: AppColors.lightSlateBlue, width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.lightAlertRed, width: 1),
         ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: AppColors.lightAlertRed, width: 2.0),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.lightBorderFocused.withValues(alpha: 0.16),
+          focusBorderColor: AppColors.lightBorderFocused,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.lightBorderFocused.withValues(alpha: 0.16),
+          focusBorderColor: AppColors.lightBorderFocused,
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.lightBorderFocused.withValues(alpha: 0.16),
+          focusBorderColor: AppColors.lightBorderFocused,
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: _buttonFocusStyle(
+          focusOverlay: AppColors.lightBorderFocused.withValues(alpha: 0.16),
+          focusBorderColor: AppColors.lightBorderFocused,
+        ),
+      ),
+      switchTheme: _switchFocusTheme(
+        focusOverlay: AppColors.lightBorderFocused.withValues(alpha: 0.16),
+        restOutline: AppColors.lightBorder,
+        focusOutline: AppColors.lightBorderFocused,
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.lightSurface,
@@ -167,6 +297,52 @@ class AppTheme {
           TargetPlatform.macOS: ClinicalPageTransitionsBuilder(),
           TargetPlatform.windows: ClinicalPageTransitionsBuilder(),
         },
+      ),
+    );
+  }
+
+  static ButtonStyle _buttonFocusStyle({
+    required Color focusOverlay,
+    required Color focusBorderColor,
+  }) {
+    return ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.focused) ||
+            states.contains(WidgetState.hovered)) {
+          return focusOverlay;
+        }
+        return null;
+      }),
+      side: WidgetStateProperty.resolveWith<BorderSide?>((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(color: focusBorderColor, width: 2.0);
+        }
+        return null;
+      }),
+    );
+  }
+
+  static SwitchThemeData _switchFocusTheme({
+    required Color focusOverlay,
+    required Color restOutline,
+    required Color focusOutline,
+  }) {
+    return SwitchThemeData(
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.focused) ||
+            states.contains(WidgetState.hovered)) {
+          return focusOverlay;
+        }
+        return null;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith<Color>(
+        (states) =>
+            states.contains(WidgetState.focused) ? focusOutline : restOutline,
+      ),
+      trackOutlineWidth: WidgetStateProperty.resolveWith<double>(
+        (states) => states.contains(WidgetState.focused) ? 2.0 : 1.2,
       ),
     );
   }

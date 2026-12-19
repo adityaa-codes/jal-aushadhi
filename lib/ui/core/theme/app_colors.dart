@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'theme_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Monochrome dual-tone palette tuned for WCAG 2.1 AA legibility in dark and white modes.
 class AppColors {
@@ -26,7 +25,7 @@ class AppColors {
   static const Color darkSageMuted = Color(0xFF1E2620);
   static const Color darkSageLight = Color(0xFFB7CCBB);
 
-  static const Color darkAlertAmber = Color(0xFFC48A54);
+  static const Color darkAlertAmber = Color(0xFFD49963);
   static const Color darkAlertAmberMuted = Color(0xFF281D12);
   static const Color darkAlertRed = Color(0xFFE07D86);
   static const Color darkAlertRedMuted = Color(0xFF3B1D20);
@@ -55,44 +54,16 @@ class AppColors {
 
   static const Color lightAlertAmber = Color(0xFF8A4E0E);
   static const Color lightAlertAmberMuted = Color(0xFFFDEBD2);
-  static const Color lightAlertRed = Color(0xFFC22B2B);
+  static const Color lightAlertRed = Color(0xFFB42323);
   static const Color lightAlertRedMuted = Color(0xFFFDE8E8);
 
-  // --- Context-Aware ThemeExtension & Static Fallback Accessors ---
+  /// Resolves the theme-aware [AppColorTokens] extension from [context].
   static AppColorTokens of(BuildContext context) {
     return Theme.of(context).extension<AppColorTokens>() ??
         (Theme.of(context).brightness == Brightness.dark
             ? AppColorTokens.dark
             : AppColorTokens.light);
   }
-
-  static bool get isDark => ThemeController.instance.isDarkMode;
-  static AppColorTokens get _tokens =>
-      isDark ? AppColorTokens.dark : AppColorTokens.light;
-
-  static Color get background => _tokens.background;
-  static Color get surface => _tokens.surface;
-  static Color get surfaceElevated => _tokens.surfaceElevated;
-  static Color get border => _tokens.border;
-  static Color get borderFocused => _tokens.borderFocused;
-
-  static Color get textPrimary => _tokens.textPrimary;
-  static Color get textSecondary => _tokens.textSecondary;
-  static Color get textTertiary => _tokens.textTertiary;
-  static Color get onPrimary => _tokens.onPrimary;
-
-  static Color get slateBlue => _tokens.slateBlue;
-  static Color get slateBlueMuted => _tokens.slateBlueMuted;
-  static Color get slateBlueLight => _tokens.slateBlueLight;
-
-  static Color get sage => _tokens.sage;
-  static Color get sageMuted => _tokens.sageMuted;
-  static Color get sageLight => _tokens.sageLight;
-
-  static Color get alertAmber => _tokens.alertAmber;
-  static Color get alertAmberMuted => _tokens.alertAmberMuted;
-  static Color get alertRed => _tokens.alertRed;
-  static Color get alertRedMuted => _tokens.alertRedMuted;
 }
 
 @immutable

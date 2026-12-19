@@ -1,12 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../data/services/vibration_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'focusable_surface.dart';
+import 'vibration_scope.dart';
 
 /// Monochrome accessible snackbar feedback utility with live-region announcement.
 class AppFeedback {
-  static void showToast(BuildContext context, String message) {
-    show(context, message: message);
+  static void showToast(
+    BuildContext context,
+    String message, {
+    VibrationService? vibrationService,
+  }) {
+    show(context, message: message, vibrationService: vibrationService);
   }
 
   static void show(
@@ -15,15 +21,21 @@ class AppFeedback {
     String? actionLabel,
     VoidCallback? onAction,
     Color? accentColor,
-    Duration duration = const Duration(seconds: 3),
+    Duration? duration,
+    VibrationService? vibrationService,
   }) {
-    VibrationService.instance.success();
+    final resolvedVibration =
+        vibrationService ?? VibrationScope.maybeOf(context);
+    resolvedVibration?.success();
 
     final scaffoldMessenger = ScaffoldMessenger.maybeOf(context);
     if (scaffoldMessenger == null) return;
 
     final colors = AppColors.of(context);
     final effectiveAccent = accentColor ?? colors.slateBlue;
+    final hasAction = actionLabel != null && onAction != null;
+    final effectiveDuration =
+        duration ?? Duration(seconds: hasAction ? 7 : 3);
 
     scaffoldMessenger.hideCurrentSnackBar();
     scaffoldMessenger.showSnackBar(
@@ -37,21 +49,21 @@ class AppFeedback {
           side: BorderSide(color: accentColor ?? colors.border, width: 1),
           borderRadius: BorderRadius.circular(3),
         ),
-        duration: duration,
-        content: Semantics(
-          liveRegion: true,
-          child: Row(
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: effectiveAccent,
-                  shape: BoxShape.circle,
-                ),
+        duration: effectiveDuration,
+        content: Row(
+          children: [
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: effectiveAccent,
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: 10),
-              Expanded(
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
                 child: Text(
                   message.toLowerCase(),
                   style: AppTypography.mono(
@@ -61,42 +73,35 @@ class AppFeedback {
                   ),
                 ),
               ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () {
-                    scaffoldMessenger.hideCurrentSnackBar();
-                    VibrationService.instance.selection();
-                    onAction();
-                  },
-                  borderRadius: BorderRadius.circular(4),
-                  focusColor: colors.borderFocused.withValues(alpha: 0.3),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    child: Center(
-                      widthFactor: 1,
-                      child: Ink(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(2),
-                          border: Border.all(color: colors.border),
-                        ),
-                        child: Text(
-                          actionLabel.toLowerCase(),
-                          style: AppTypography.mono(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: effectiveAccent,
-                          ),
-                        ),
-                      ),
-                    ),
+            ),
+            if (hasAction) ...[
+              const SizedBox(width: 8),
+              FocusableSurface(
+                semanticLabel: actionLabel,
+                borderRadius: BorderRadius.circular(4),
+                onTap: () {
+                  scaffoldMessenger.hideCurrentSnackBar();
+                  resolvedVibration?.selection();
+                  onAction();
+                },
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(2),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Text(
+                  actionLabel.toLowerCase(),
+                  style: AppTypography.mono(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: effectiveAccent,
                   ),
                 ),
-              ],
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );

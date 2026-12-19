@@ -1,3 +1,5 @@
+import 'domain_bounds.dart';
+
 class DoseLog {
   final String id;
   final String medicineId;
@@ -34,20 +36,29 @@ class DoseLog {
   }
 
   factory DoseLog.fromMap(Map<String, dynamic> map) {
-    final rawMs = map['timestampMs'];
-    final DateTime parsedTimestamp;
-    if (rawMs is num && rawMs.toInt() != 0) {
-      parsedTimestamp = DateTime.fromMillisecondsSinceEpoch(rawMs.toInt(), isUtc: true).toLocal();
-    } else {
-      parsedTimestamp = DateTime.parse(map['timestamp'] as String).toLocal();
+    final parsedTimestamp = switch ((map['timestampMs'], map['timestamp'])) {
+      (final num ms, _) when ms.isFinite && ms.toInt() > 0 =>
+        DateTime.fromMillisecondsSinceEpoch(ms.toInt(), isUtc: true).toLocal(),
+      (_, final String rawTs) when DateTime.tryParse(rawTs) != null =>
+        DateTime.parse(rawTs).toLocal(),
+      _ => throw const FormatException('DoseLog missing valid timestamp'),
+    };
+    final action = DomainBounds.requireNonEmptyString(
+      map,
+      'action',
+      entityName: 'DoseLog',
+    ).toLowerCase();
+    if (!DomainBounds.validDoseActions.contains(action)) {
+      throw FormatException('DoseLog.action has unsupported value: $action');
     }
+
     return DoseLog(
-      id: map['id'] as String,
-      medicineId: map['medicineId'] as String,
-      medicineName: map['medicineName'] as String,
-      dosage: map['dosage'] as String,
-      unit: map['unit'] as String,
-      action: map['action'] as String,
+      id: DomainBounds.requireNonEmptyString(map, 'id', entityName: 'DoseLog'),
+      medicineId: DomainBounds.requireNonEmptyString(map, 'medicineId', entityName: 'DoseLog'),
+      medicineName: DomainBounds.requireNonEmptyString(map, 'medicineName', entityName: 'DoseLog'),
+      dosage: DomainBounds.requireNonEmptyString(map, 'dosage', entityName: 'DoseLog'),
+      unit: DomainBounds.requireNonEmptyString(map, 'unit', entityName: 'DoseLog'),
+      action: action,
       timestamp: parsedTimestamp,
       notes: map['notes'] as String?,
     );

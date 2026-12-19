@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
+import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/settings/views/settings_screen.dart';
 import 'package:jal_aushadhi/ui/features/settings/view_models/settings_view_model.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -15,17 +15,18 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
-  });
-
   testWidgets('SettingsScreen renders About, Licenses, Privacy Policy and Medical Disclaimer dialogs',
       (WidgetTester tester) async {
-    final vm = SettingsViewModel();
+    final deps = createScopedTestDependencies();
+    final vm = SettingsViewModel(dependencies: deps);
+    addTearDown(() async {
+      await disposeScopedTestDependencies(deps, tester: tester);
+      vm.dispose();
+    });
+
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
+      await deps.dbService.database;
       await vm.loadSettings();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
     });
 
     tester.view.physicalSize = const Size(1080, 3200);
@@ -35,8 +36,11 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ThemeMode.dark,
         home: Scaffold(
-          body: SettingsScreen(viewModel: vm),
+          body: SettingsScreen(viewModel: vm, dependencies: deps),
         ),
       ),
     );
@@ -90,23 +94,13 @@ void main() {
     expect(find.textContaining('adityaa.developer@gmail.com'), findsOneWidget);
     expect(find.text('copy diagnostic report'), findsOneWidget);
 
-    // Track clipboard calls
+    // Track clipboard calls with automatic tearDown cleanup
     String? copiedClipboardText;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (MethodCall methodCall) async {
-        if (methodCall.method == 'Clipboard.setData') {
-          copiedClipboardText = (methodCall.arguments as Map)['text'] as String?;
-          return null;
-        }
-        return null;
-      },
-    );
+    installMockClipboard(tester, (text) => copiedClipboardText = text);
 
     await tester.tap(find.text('copy diagnostic report'));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
+    await tester.pump();
+    await pumpUntilCondition(tester, () => copiedClipboardText != null);
     await tester.pumpAndSettle();
 
     expect(copiedClipboardText, isNotNull);
@@ -118,5 +112,6 @@ void main() {
     await tester.tap(find.text('close'));
     await tester.pumpAndSettle();
     expect(find.text('contact & support'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

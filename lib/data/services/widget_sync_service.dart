@@ -2,76 +2,103 @@ import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/di/app_dependencies.dart';
 import '../../core/platform/runtime_platform.dart';
+import '../../domain/models/clock_time.dart';
 import '../../domain/models/medicine.dart';
 import '../../domain/models/dose_log.dart';
 import '../../domain/models/water_log.dart';
 import '../../domain/models/user_settings.dart';
-import '../repositories/medicine_repository.dart';
 import 'hydration_schedule_service.dart';
 import 'local_db_service.dart';
-import 'notification_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> homeWidgetBackgroundCallback(Uri? uri) async {
   if (uri == null) return;
+  final deps = AppDependencies.createDefault();
   try {
-    if (uri.host == 'log_water' || uri.path.contains('log_water')) {
-      final amount = int.tryParse(uri.queryParameters['amount'] ?? '250') ?? 250;
-      final now = DateTime.now();
-      final log = WaterLog(
-        id: const Uuid().v4(),
-        amountMl: amount,
-        timestamp: now,
-        mealContext: 'widget-quick-log',
-      );
-      await LocalDbService.instance.insertWaterLog(log);
-      await NotificationService.instance.cancelInactivityNudge();
-      final settings = await LocalDbService.instance.getUserSettings();
-      final todayLogs = await LocalDbService.instance.getWaterLogsForDate(now);
-      await NotificationService.instance.scheduleAllWaterCadence(settings, todayLogs);
-      await WidgetSyncService.instance.syncWidgets();
-    } else if (uri.host == 'log_med' || uri.path.contains('log_med')) {
-      final medId = uri.queryParameters['med_id'];
-      if (medId != null && medId.isNotEmpty) {
-        final medicines = await LocalDbService.instance.getMedicines();
-        final match = medicines.where((m) => m.id == medId).toList();
-        if (match.isNotEmpty) {
-          final targetAction = uri.queryParameters['action'] ?? 'taken';
-          await MedicineRepository.instance.toggleDose(match.first, targetAction);
-        }
-      }
-    }
+    await dispatchHomeWidgetUri(deps, uri);
   } catch (e) {
     if (kDebugMode) {
       debugPrint('Widget background callback error: $e');
     }
+  } finally {
+    await deps.dbService.closeDatabase();
   }
 }
 
-class WidgetSyncService {
-  static WidgetSyncService instance = WidgetSyncService();
+/// Processes a native home widget action URI against an explicit [AppDependencies] container.
+Future<void> dispatchHomeWidgetUri(AppDependencies deps, Uri uri) async {
+  if (uri.host == 'log_water' || uri.path.contains('log_water')) {
+    final amount = int.tryParse(uri.queryParameters['amount'] ?? '250') ?? 250;
+    final now = DateTime.now();
+    final log = WaterLog(
+      id: const Uuid().v4(),
+      amountMl: amount,
+      timestamp: now,
+      mealContext: 'widget-quick-log',
+    );
+    await deps.dbService.insertWaterLog(log);
+    await deps.notificationService.cancelInactivityNudge();
+    final settings = await deps.dbService.getUserSettings();
+    final todayLogs = await deps.dbService.getWaterLogsForDate(now);
+    await deps.notificationService.scheduleAllWaterCadence(settings, todayLogs);
+    await deps.widgetSyncService.syncWidgets();
+  } else if (uri.host == 'log_med' || uri.path.contains('log_med')) {
+    final medId = uri.queryParameters['med_id'];
+    if (medId != null && medId.isNotEmpty) {
+      final medicines = await deps.dbService.getMedicines();
+      final match = medicines.where((m) => m.id == medId).toList();
+      if (match.isNotEmpty) {
+        final targetAction = uri.queryParameters['action'] ?? 'taken';
+        await deps.medicineRepo.toggleDose(match.first, targetAction);
+      }
+    }
+  }
+}
 
-  final LocalDbService? _dbService;
-  final HydrationScheduleService? _scheduleService;
+typedef WidgetDataWriter = Future<void> Function(String key, Object? value);
+typedef WidgetUpdater = Future<void> Function(String androidName);
+
+class WidgetSyncService {
+  final LocalDbService _db;
+  final HydrationScheduleService _schedule;
   final bool? _isTestOverride;
+  final WidgetDataWriter? _writeDataOverride;
+  final WidgetUpdater? _updateWidgetOverride;
 
   WidgetSyncService({
-    LocalDbService? dbService,
-    HydrationScheduleService? scheduleService,
+    required LocalDbService dbService,
+    required HydrationScheduleService scheduleService,
     bool? isTestOverride,
-  })  : _dbService = dbService,
-        _scheduleService = scheduleService,
-        _isTestOverride = isTestOverride;
-
-  LocalDbService get _db => _dbService ?? LocalDbService.instance;
-  HydrationScheduleService get _schedule => _scheduleService ?? HydrationScheduleService.instance;
+    WidgetDataWriter? writeDataOverride,
+    WidgetUpdater? updateWidgetOverride,
+  }) : _db = dbService,
+       _schedule = scheduleService,
+       _isTestOverride = isTestOverride,
+       _writeDataOverride = writeDataOverride,
+       _updateWidgetOverride = updateWidgetOverride;
 
   static const String waterWidgetProvider = 'WaterWidgetProvider';
   static const String scheduleWidgetProvider = 'ScheduleWidgetProvider';
 
   bool get isTest => _isTestOverride ?? RuntimePlatform.isTestEnvironment;
-  bool get _canSyncWidgets => !isTest && RuntimePlatform.supportsHomeWidgets;
+  bool get _hasTestWriters =>
+      _writeDataOverride != null && _updateWidgetOverride != null;
+  bool get _canSyncWidgets =>
+      _hasTestWriters || (!isTest && RuntimePlatform.supportsHomeWidgets);
+
+  Future<void> _saveData(String key, Object? value) {
+    final writer = _writeDataOverride;
+    if (writer != null) return writer(key, value);
+    return HomeWidget.saveWidgetData(key, value);
+  }
+
+  Future<void> _updateWidget(String androidName) {
+    final updater = _updateWidgetOverride;
+    if (updater != null) return updater(androidName);
+    return HomeWidget.updateWidget(androidName: androidName);
+  }
 
   Future<void> init() async {
     if (!_canSyncWidgets) return;
@@ -85,17 +112,27 @@ class WidgetSyncService {
   }
 
   /// Refreshes all Home Screen widgets with latest water, medicines, and daily schedule
-  Future<void> syncWidgets() async {
+  Future<void> syncWidgets() => syncWidgetsAt();
+
+  /// Refreshes all Home Screen widgets using [now] as the evaluation clock.
+  @visibleForTesting
+  Future<void> syncWidgetsAt({DateTime? now}) async {
     if (!_canSyncWidgets) return;
     try {
-      final now = DateTime.now();
+      final referenceNow = now ?? DateTime.now();
       final settings = await _db.getUserSettings();
-      final todayLogs = await _db.getWaterLogsForDate(now);
+      final todayLogs = await _db.getWaterLogsForDate(referenceNow);
       final medicines = await _db.getMedicines();
-      final doseLogs = await _db.getDoseLogs(date: now);
+      final doseLogs = await _db.getDoseLogs(date: referenceNow);
 
-      await _syncWaterWidget(settings, todayLogs, now);
-      await _syncScheduleWidget(settings, todayLogs, medicines, doseLogs, now);
+      await _syncWaterWidget(settings, todayLogs, referenceNow);
+      await _syncScheduleWidget(
+        settings,
+        todayLogs,
+        medicines,
+        doseLogs,
+        referenceNow,
+      );
     } catch (e) {
       if (kDebugMode) {
         debugPrint('Error syncing widgets: $e');
@@ -111,7 +148,6 @@ class WidgetSyncService {
     final targetMl = settings.effectiveDailyTargetMl;
     final currentMl = todayLogs.fold<int>(0, (sum, l) => sum + l.amountMl);
     final percent = targetMl > 0 ? ((currentMl / targetMl) * 100).round().clamp(0, 100) : 0;
-    final remainingMl = (targetMl - currentMl).clamp(0, targetMl);
 
     final smartSlots = _schedule.generateSchedule(
       settings: settings,
@@ -120,25 +156,25 @@ class WidgetSyncService {
     );
 
     final nextSlot = _schedule.getNextUpcomingSlot(smartSlots, now);
+    final goalReached = targetMl > 0 && currentMl >= targetMl;
+    final hasNextDrink =
+        !goalReached && nextSlot != null && nextSlot.recommendedMl > 0;
 
-    final nextTime = nextSlot?.scheduledTime ?? '--:--';
-    final nextAmount = nextSlot != null ? '${nextSlot.recommendedMl} ml' : 'target met';
-    final nextLabel = nextSlot?.label ?? 'on track';
+    final nextTime = hasNextDrink ? nextSlot.scheduledTime : '--:--';
+    final nextAmount = hasNextDrink ? '${nextSlot.recommendedMl} ml' : 'target met';
+    final nextLabel =
+        hasNextDrink ? nextSlot.label : (goalReached ? 'daily goal met' : 'on track');
 
     final formatter = NumberFormat('#,###');
 
-    await HomeWidget.saveWidgetData<String>('water_current', formatter.format(currentMl));
-    await HomeWidget.saveWidgetData<String>('water_target', formatter.format(targetMl));
-    await HomeWidget.saveWidgetData<int>('water_current_int', currentMl);
-    await HomeWidget.saveWidgetData<int>('water_target_int', targetMl);
-    await HomeWidget.saveWidgetData<int>('water_progress_percent', percent);
-    await HomeWidget.saveWidgetData<String>('water_remaining', '${formatter.format(remainingMl)} ml left');
-    await HomeWidget.saveWidgetData<String>('water_next_time', nextTime);
-    await HomeWidget.saveWidgetData<String>('water_next_amount', nextAmount);
-    await HomeWidget.saveWidgetData<String>('water_next_label', nextLabel);
-    await HomeWidget.saveWidgetData<String>('water_status_line', '${formatter.format(currentMl)} / ${formatter.format(targetMl)} ml ($percent%)');
+    await _saveData('water_current', formatter.format(currentMl));
+    await _saveData('water_target', formatter.format(targetMl));
+    await _saveData('water_progress_percent', percent);
+    await _saveData('water_next_time', nextTime);
+    await _saveData('water_next_amount', nextAmount);
+    await _saveData('water_next_label', nextLabel);
 
-    await HomeWidget.updateWidget(androidName: waterWidgetProvider);
+    await _updateWidget(waterWidgetProvider);
   }
 
   Future<void> _syncScheduleWidget(
@@ -167,10 +203,7 @@ class WidgetSyncService {
 
     // 1. Add Today's Scheduled Medicines
     for (final med in scheduledMeds) {
-      final parts = med.scheduledTime.split(':');
-      final h = int.tryParse(parts[0]) ?? 8;
-      final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
-      final dt = DateTime(now.year, now.month, now.day, h, m);
+      final dt = ClockTime.parse(med.scheduledTime).onDate(now);
 
       final matchingLog = doseLogs.cast<DoseLog?>().firstWhere(
         (dl) => dl?.medicineId == med.id,
@@ -219,15 +252,22 @@ class WidgetSyncService {
           subtitle: 'Meal separation buffer',
           status: 'PAUSE',
           type: 'pause',
-          isDone: slot.time.isBefore(now),
+          isDone: !slot.time
+              .add(Duration(minutes: settings.pauseAfterMealMinutes))
+              .isAfter(now),
           actionLabel: '',
           actionUri: '',
         ));
       } else {
         final isDone = slot.isLogged;
         final isMissed = slot.isMissed;
-        final actionLabel = isDone ? '✓' : (isMissed ? 'Catch up' : 'Drink');
-        final actionUri = 'jalaushadhi://log_water?amount=${slot.recommendedMl}';
+        final canDrinkNow = !isDone && slot.recommendedMl > 0;
+        final actionLabel = isDone
+            ? '✓'
+            : (canDrinkNow ? (isMissed ? 'Catch up' : 'Drink') : '');
+        final actionUri = canDrinkNow
+            ? 'jalaushadhi://log_water?amount=${slot.recommendedMl}'
+            : '';
 
         String status;
         if (slot.isLogged) {
@@ -258,8 +298,8 @@ class WidgetSyncService {
     timelineItems.sort((a, b) => a.time.compareTo(b.time));
 
     // Save summary header
-    await HomeWidget.saveWidgetData<String>('schedule_date', dateStr);
-    await HomeWidget.saveWidgetData<String>('schedule_summary', summaryStr);
+    await _saveData('schedule_date', dateStr);
+    await _saveData('schedule_summary', summaryStr);
 
     // Save up to 4 upcoming/pending preview items from `now`
     final cutoff = now.subtract(const Duration(minutes: 30));
@@ -267,34 +307,34 @@ class WidgetSyncService {
         .where((item) => !item.time.isBefore(cutoff) || !item.isDone)
         .toList();
     final previewItems = (activeItems.isNotEmpty ? activeItems : timelineItems).take(4).toList();
-    await HomeWidget.saveWidgetData<int>('schedule_count', previewItems.length);
+    await _saveData('schedule_count', previewItems.length);
 
     for (int i = 0; i < 4; i++) {
       final index = i + 1;
       if (i < previewItems.length) {
         final item = previewItems[i];
         final prefix = item.type == 'med' ? '💊' : (item.type == 'water' ? '💧' : '🍽️');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_time', item.timeStr);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_title', '$prefix ${item.title}');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_sub', item.subtitle);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_status', item.status);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_type', item.type);
-        await HomeWidget.saveWidgetData<bool>('schedule_item_${index}_is_done', item.isDone);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_action_label', item.actionLabel);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_action_uri', item.actionUri);
+        await _saveData('schedule_item_${index}_time', item.timeStr);
+        await _saveData('schedule_item_${index}_title', '$prefix ${item.title}');
+        await _saveData('schedule_item_${index}_sub', item.subtitle);
+        await _saveData('schedule_item_${index}_status', item.status);
+        await _saveData('schedule_item_${index}_type', item.type);
+        await _saveData('schedule_item_${index}_is_done', item.isDone);
+        await _saveData('schedule_item_${index}_action_label', item.actionLabel);
+        await _saveData('schedule_item_${index}_action_uri', item.actionUri);
       } else {
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_time', '');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_title', '');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_sub', '');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_status', '');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_type', '');
-        await HomeWidget.saveWidgetData<bool>('schedule_item_${index}_is_done', false);
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_action_label', '');
-        await HomeWidget.saveWidgetData<String>('schedule_item_${index}_action_uri', '');
+        await _saveData('schedule_item_${index}_time', '');
+        await _saveData('schedule_item_${index}_title', '');
+        await _saveData('schedule_item_${index}_sub', '');
+        await _saveData('schedule_item_${index}_status', '');
+        await _saveData('schedule_item_${index}_type', '');
+        await _saveData('schedule_item_${index}_is_done', false);
+        await _saveData('schedule_item_${index}_action_label', '');
+        await _saveData('schedule_item_${index}_action_uri', '');
       }
     }
 
-    await HomeWidget.updateWidget(androidName: scheduleWidgetProvider);
+    await _updateWidget(scheduleWidgetProvider);
   }
 }
 

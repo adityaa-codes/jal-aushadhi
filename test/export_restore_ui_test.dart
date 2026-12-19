@@ -1,12 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/services/backup_service.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
 import 'package:jal_aushadhi/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:jal_aushadhi/ui/features/settings/views/settings_screen.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
@@ -14,10 +12,6 @@ void main() {
     AppTypography.useGoogleFonts = false;
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   Widget buildTestSettingsScreen({required SettingsViewModel vm, VoidCallback? onVaultRestored}) {
@@ -36,9 +30,14 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    final vm = SettingsViewModel(settingsRepo: SettingsRepository());
+    final deps = createScopedTestDependencies();
+    final vm = SettingsViewModel(dependencies: deps, settingsRepo: deps.settingsRepo);
+    addTearDown(() async {
+      vm.dispose();
+      await disposeScopedTestDependencies(deps);
+    });
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
+      await deps.dbService.database;
       await vm.loadSettings();
     });
 
@@ -78,13 +77,18 @@ void main() {
     addTearDown(() => tester.view.resetPhysicalSize());
 
     bool vaultReloaded = false;
-    final vm = SettingsViewModel(settingsRepo: SettingsRepository());
+    final deps = createScopedTestDependencies();
+    final vm = SettingsViewModel(dependencies: deps, settingsRepo: deps.settingsRepo);
+    addTearDown(() async {
+      vm.dispose();
+      await disposeScopedTestDependencies(deps);
+    });
     late String validBackupJson;
 
     await tester.runAsync(() async {
-      await LocalDbService.instance.database;
+      await deps.dbService.database;
       await vm.loadSettings();
-      validBackupJson = await BackupService.instance.exportVault();
+      validBackupJson = await deps.backupService.exportVault();
     });
 
     await tester.pumpWidget(buildTestSettingsScreen(
@@ -136,5 +140,6 @@ void main() {
     await tester.tap(find.text('done'));
     await tester.pumpAndSettle();
     expect(find.text('restore completed'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

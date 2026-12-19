@@ -1,14 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../data/services/vibration_service.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/compact_chip.dart';
-import '../../../core/widgets/compact_switch.dart';
-import '../../../core/widgets/stepper_control.dart';
-import '../../../core/widgets/themed_time_picker.dart';
+import '../../../core/widgets/vibration_scope.dart';
+import 'widgets/medicine_form_identity_section.dart';
+import 'widgets/medicine_form_inventory_section.dart';
+import 'widgets/medicine_form_schedule_section.dart';
 
 /// Backwards-compatible alias preserved for tests and callers referencing AddMedicineModal.
 typedef AddMedicineModal = MedicineFormModal;
@@ -16,7 +16,7 @@ typedef AddMedicineModal = MedicineFormModal;
 /// Modal bottom sheet for creating a new prescription or editing an existing medicine.
 class MedicineFormModal extends StatefulWidget {
   final Medicine? initialMedicine;
-  final void Function(Medicine) onSave;
+  final FutureOr<void> Function(Medicine) onSave;
 
   const MedicineFormModal({
     super.key,
@@ -27,10 +27,10 @@ class MedicineFormModal extends StatefulWidget {
   static Future<void> show(
     BuildContext context, {
     Medicine? initialMedicine,
-    required void Function(Medicine) onSave,
+    required FutureOr<void> Function(Medicine) onSave,
   }) {
     final colors = AppColors.of(context);
-    return showModalBottomSheet(
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: colors.surface,
@@ -60,12 +60,16 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
 
   String? _nameError;
   String? _dosageError;
+  String? _saveError;
+  bool _isSaving = false;
 
   String _format = 'pill';
   String _unit = 'mg';
   String _scheduledTime = '08:30';
   String _foodTiming = 'after food';
   String _frequency = 'daily';
+  bool _isCustomDaysMode = false;
+  Set<int> _customWeekdays = {DateTime.monday, DateTime.wednesday, DateTime.friday};
   int _currentStock = 30;
   int _totalQuantity = 30;
   int _refillThreshold = 7;
@@ -86,9 +90,17 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
       _scheduledTime = med.scheduledTime;
       _foodTiming = med.foodTiming;
       _frequency = med.frequency;
+      final parsedDays = MedicineFormScheduleSection.parseCustomWeekdays(med.frequency);
+      if (parsedDays.isNotEmpty) {
+        _isCustomDaysMode = true;
+        _customWeekdays = parsedDays;
+        _frequency = MedicineFormScheduleSection.formatCustomWeekdays(parsedDays);
+      }
       _currentStock = med.currentStock;
       _totalQuantity = math.max(med.totalQuantity, med.currentStock);
-      _refillThreshold = med.refillThreshold;
+      _refillThreshold = _totalQuantity > 0
+          ? med.refillThreshold.clamp(1, _totalQuantity)
+          : 1;
       _isCritical = med.isCritical;
     }
   }
@@ -106,16 +118,117 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
   }
 
   String _stockUnitLabel() {
-    switch (_format) {
-      case 'capsule':
-        return 'caps';
-      case 'drops':
-        return 'drops';
-      case 'syrup':
-        return 'ml';
-      case 'pill':
-      default:
-        return 'pills';
+    return switch (_format) {
+      'capsule' => 'caps',
+      'drops' => 'drops',
+      'syrup' => 'ml',
+      _ => 'pills',
+    };
+  }
+
+  bool _isValidPositiveNumber(String raw) {
+    final parsed = double.tryParse(raw.trim());
+    return parsed != null && parsed.isFinite && parsed > 0;
+  }
+
+  void _clampThresholdToCapacity() {
+    final maxAllowed = math.max(_totalQuantity, 1);
+    if (_refillThreshold > maxAllowed) {
+      _refillThreshold = maxAllowed;
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      unawaited(VibrationScope.maybeOf(context)?.alert());
+      setState(() {
+        _nameError = 'Medicine name is required';
+      });
+      _nameFocusNode.requestFocus();
+      if (_scrollController.hasClients) {
+        if (MediaQuery.disableAnimationsOf(context)) {
+          _scrollController.jumpTo(0);
+        } else {
+          await _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      }
+      return;
+    }
+
+    final dosageText = _dosageController.text.trim();
+    if (!_isValidPositiveNumber(dosageText)) {
+      unawaited(VibrationScope.maybeOf(context)?.alert());
+      setState(() {
+        _dosageError = 'Enter positive number';
+      });
+      _dosageFocusNode.requestFocus();
+      return;
+    }
+
+    final existing = widget.initialMedicine;
+    final totalQty = _isEditing
+        ? math.max(_totalQuantity, _currentStock)
+        : math.max(_currentStock, 1);
+    final effectiveThreshold =
+        _refillThreshold.clamp(1, math.max(totalQty, 1)).toInt();
+    final effectiveFrequency = _isCustomDaysMode
+        ? MedicineFormScheduleSection.formatCustomWeekdays(_customWeekdays)
+        : _frequency;
+
+    final med = existing != null
+        ? existing.copyWith(
+            name: name,
+            dosage: dosageText,
+            unit: _unit,
+            format: _format,
+            scheduledTime: _scheduledTime,
+            foodTiming: _foodTiming,
+            frequency: effectiveFrequency,
+            currentStock: _currentStock,
+            totalQuantity: totalQty,
+            refillThreshold: effectiveThreshold,
+            isCritical: _isCritical,
+            instructions: _instructionsController.text.trim(),
+          )
+        : Medicine(
+            id: const Uuid().v4(),
+            name: name,
+            dosage: dosageText,
+            unit: _unit,
+            format: _format,
+            scheduledTime: _scheduledTime,
+            foodTiming: _foodTiming,
+            frequency: effectiveFrequency,
+            currentStock: _currentStock,
+            refillThreshold: effectiveThreshold,
+            totalQuantity: totalQty,
+            isCritical: _isCritical,
+            instructions: _instructionsController.text.trim(),
+            createdAt: DateTime.now(),
+          );
+
+    setState(() {
+      _isSaving = true;
+      _saveError = null;
+    });
+    try {
+      await widget.onSave(med);
+      if (!mounted) return;
+      unawaited(VibrationScope.maybeOf(context)?.success());
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      unawaited(VibrationScope.maybeOf(context)?.alert());
+      setState(() {
+        _saveError = 'failed to save prescription: $e';
+        _isSaving = false;
+      });
     }
   }
 
@@ -123,7 +236,6 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final stockUnit = _stockUnitLabel();
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
@@ -146,413 +258,133 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                   ),
                 ),
               ),
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: colors.sageMuted.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: colors.sage.withValues(alpha: 0.3)),
-                    ),
-                    child: Icon(Icons.medication_outlined, size: 18, color: colors.sage),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            _isEditing ? 'edit medicine' : 'add medicine',
-                            style: AppTypography.headlineSmall.copyWith(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          'offline · local database',
-                          style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                    onPressed: () => Navigator.pop(context),
-                    icon: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: colors.border),
-                      ),
-                      child: Icon(Icons.close, size: 16, color: colors.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
+              _buildModalHeader(colors),
               const SizedBox(height: 16),
-              Text(
-                'name & format',
-                style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _nameController,
-                focusNode: _nameFocusNode,
-                textInputAction: TextInputAction.next,
-                onSubmitted: (_) => _dosageFocusNode.requestFocus(),
-                onChanged: (val) {
+              MedicineFormIdentitySection(
+                nameController: _nameController,
+                dosageController: _dosageController,
+                nameFocusNode: _nameFocusNode,
+                dosageFocusNode: _dosageFocusNode,
+                nextFocusNode: _instructionsFocusNode,
+                nameError: _nameError,
+                dosageError: _dosageError,
+                format: _format,
+                unit: _unit,
+                onNameChanged: (val) {
                   if (_nameError != null && val.trim().isNotEmpty) {
                     setState(() => _nameError = null);
                   }
                 },
-                style: AppTypography.mono(fontSize: 14, color: colors.textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'e.g. metformin',
-                  errorText: _nameError,
-                  errorStyle: AppTypography.mono(fontSize: 11, color: colors.alertRed),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: ['pill', 'capsule', 'drops', 'syrup'].map((f) {
-                  return CompactChip(
-                    label: f,
-                    isSelected: _format == f,
-                    selectedColor: colors.sage,
-                    onTap: () => setState(() => _format = f),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'dosage & strength',
-                style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-              ),
-              const SizedBox(height: 6),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final stackDosage = MediaQuery.textScalerOf(context).scale(1.0) > 1.35 ||
-                      constraints.maxWidth < 300;
-                  final dosageField = TextField(
-                    controller: _dosageController,
-                    focusNode: _dosageFocusNode,
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _instructionsFocusNode.requestFocus(),
-                    onChanged: (val) {
-                      if (_dosageError != null && _isValidPositiveNumber(val)) {
-                        setState(() => _dosageError = null);
-                      }
-                    },
-                    style: AppTypography.mono(fontSize: 14, color: colors.textPrimary),
-                    decoration: InputDecoration(
-                      labelText: 'strength',
-                      hintText: '500',
-                      errorText: _dosageError,
-                      errorStyle: AppTypography.mono(fontSize: 10.5, color: colors.alertRed),
-                    ),
-                  );
-                  final unitChips = Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: ['mg', 'mcg', 'ml', 'iu', 'tabs'].map((u) {
-                      return CompactChip(
-                        label: u,
-                        isSelected: _unit.toLowerCase() == u,
-                        selectedColor: colors.sage,
-                        onTap: () => setState(() => _unit = u),
-                      );
-                    }).toList(),
-                  );
-                  if (stackDosage) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [dosageField, const SizedBox(height: 8), unitChips],
-                    );
+                onDosageChanged: (val) {
+                  if (_dosageError != null && _isValidPositiveNumber(val)) {
+                    setState(() => _dosageError = null);
                   }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 110, child: dosageField),
-                      const SizedBox(width: 8),
-                      Expanded(child: unitChips),
-                    ],
-                  );
                 },
+                onFormatChanged: (f) => setState(() => _format = f),
+                onUnitChanged: (u) => setState(() => _unit = u),
               ),
               const SizedBox(height: 14),
-              Text(
-                'schedule & meal timing',
-                style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
+              MedicineFormScheduleSection(
+                scheduledTime: _scheduledTime,
+                frequency: _frequency,
+                customWeekdays: _customWeekdays,
+                isCustomDaysMode: _isCustomDaysMode,
+                foodTiming: _foodTiming,
+                instructionsController: _instructionsController,
+                instructionsFocusNode: _instructionsFocusNode,
+                onScheduledTimeChanged: (v) => setState(() => _scheduledTime = v),
+                onFrequencyPresetSelected: (freq) => setState(() {
+                  _isCustomDaysMode = false;
+                  _frequency = freq;
+                }),
+                onCustomDaysSelected: () => setState(() {
+                  _isCustomDaysMode = true;
+                  if (_customWeekdays.isEmpty) {
+                    _customWeekdays = {DateTime.monday};
+                  }
+                  _frequency = MedicineFormScheduleSection.formatCustomWeekdays(
+                    _customWeekdays,
+                  );
+                }),
+                onToggleCustomWeekday: (day) => setState(() {
+                  final next = Set<int>.of(_customWeekdays);
+                  if (next.contains(day)) {
+                    if (next.length > 1) next.remove(day);
+                  } else {
+                    next.add(day);
+                  }
+                  _customWeekdays = next;
+                  _frequency = MedicineFormScheduleSection.formatCustomWeekdays(
+                    next,
+                  );
+                }),
+                onFoodTimingChanged: (t) => setState(() => _foodTiming = t),
+                onSubmitted: _submit,
               ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
+              const SizedBox(height: 14),
+              MedicineFormInventorySection(
+                isEditing: _isEditing,
+                stockUnit: _stockUnitLabel(),
+                currentStock: _currentStock,
+                refillThreshold: _refillThreshold,
+                totalQuantity: _totalQuantity,
+                isCritical: _isCritical,
+                onDecrementStock: () => setState(() {
+                  if (_currentStock > 0) {
+                    _currentStock--;
+                    if (!_isEditing && _currentStock > 0) {
+                      _totalQuantity = _currentStock;
+                    }
+                    _clampThresholdToCapacity();
+                  }
+                }),
+                onIncrementStock: () => setState(() {
+                  _currentStock++;
+                  if (_currentStock > _totalQuantity || !_isEditing) {
+                    _totalQuantity = _currentStock;
+                  }
+                }),
+                onDecrementThreshold: () => setState(() {
+                  if (_refillThreshold > 1) _refillThreshold--;
+                }),
+                onIncrementThreshold: () => setState(() {
+                  if (_refillThreshold < math.max(_totalQuantity, 1)) {
+                    _refillThreshold++;
+                  }
+                }),
+                onDecrementTotal: () => setState(() {
+                  if (_totalQuantity > _currentStock && _totalQuantity > 1) {
+                    _totalQuantity--;
+                    _clampThresholdToCapacity();
+                  }
+                }),
+                onIncrementTotal: () => setState(() => _totalQuantity++),
+                onCriticalChanged: (val) => setState(() => _isCritical = val),
+              ),
+                if (_saveError != null) ...[
+                  const SizedBox(height: 12),
                   Semantics(
-                    button: true,
-                    label: 'Scheduled dose time $_scheduledTime. Tap to change',
-                    excludeSemantics: true,
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => showThemedTimePicker(
-                          context,
-                          currentHhMm: _scheduledTime,
-                          onSelected: (val) => setState(() => _scheduledTime = val),
-                        ),
+                    liveRegion: true,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colors.alertRedMuted,
                         borderRadius: BorderRadius.circular(6),
-                        focusColor: colors.borderFocused.withValues(alpha: 0.25),
-                        child: Ink(
-                          decoration: BoxDecoration(
-                            color: colors.surfaceElevated,
-                            border: Border.all(color: colors.border),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            alignment: Alignment.center,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.schedule, size: 14, color: colors.textSecondary),
-                                const SizedBox(width: 6),
-                                Text(
-                                  _scheduledTime,
-                                  style: AppTypography.mono(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.sage,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        border: Border.all(
+                          color: colors.alertRed.withValues(alpha: 0.6),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['daily', 'weekdays', 'as needed'].map((freq) {
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: CompactChip(
-                              label: freq,
-                              isSelected: _frequency == freq,
-                              selectedColor: colors.sage,
-                              onTap: () => setState(() => _frequency = freq),
-                            ),
-                          );
-                        }).toList(),
+                      child: Text(
+                        _saveError!,
+                        style: AppTypography.mono(
+                          fontSize: 12,
+                          color: colors.alertRed,
+                        ),
                       ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: ['before food', 'with meal', 'after food', 'anytime'].map((food) {
-                  return CompactChip(
-                    label: food,
-                    isSelected: _foodTiming == food,
-                    selectedColor: colors.sage,
-                    onTap: () => setState(() => _foodTiming = food),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'instructions / notes (optional)',
-                style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _instructionsController,
-                focusNode: _instructionsFocusNode,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
-                decoration: const InputDecoration(
-                  hintText: 'e.g. take with water, avoid dairy',
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'refill alert & inventory',
-                style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-              ),
-              const SizedBox(height: 6),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                  final stockCol = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'current stock',
-                        style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-                      ),
-                      const SizedBox(height: 4),
-                      StepperControl(
-                        itemLabel: 'current stock',
-                        valueText: '$_currentStock $stockUnit',
-                        onDecrement: () {
-                          if (_currentStock > 0) {
-                            setState(() {
-                              _currentStock--;
-                              if (!_isEditing && _currentStock > 0) {
-                                _totalQuantity = _currentStock;
-                              }
-                            });
-                          }
-                        },
-                        onIncrement: () {
-                          setState(() {
-                            _currentStock++;
-                            if (_currentStock > _totalQuantity || !_isEditing) {
-                              _totalQuantity = _currentStock;
-                            }
-                          });
-                        },
-                        accentColor: colors.textPrimary,
-                      ),
-                    ],
-                  );
-                  final thresholdCol = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'alert when below',
-                        style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-                      ),
-                      const SizedBox(height: 4),
-                      StepperControl(
-                        itemLabel: 'refill threshold',
-                        valueText: '$_refillThreshold $stockUnit',
-                        onDecrement: () {
-                          if (_refillThreshold > 1) {
-                            setState(() => _refillThreshold--);
-                          }
-                        },
-                        onIncrement: () => setState(() => _refillThreshold++),
-                        accentColor: colors.alertAmber,
-                      ),
-                    ],
-                  );
-                  if (constraints.maxWidth < 400 || textScale > 1.25) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        stockCol,
-                        const SizedBox(height: 10),
-                        thresholdCol,
-                      ],
-                    );
-                  }
-                  return Row(
-                    children: [
-                      Expanded(child: stockCol),
-                      const SizedBox(width: 12),
-                      Expanded(child: thresholdCol),
-                    ],
-                  );
-                },
-              ),
-              if (_isEditing) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      Text(
-                        'total pack capacity',
-                        style: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-                      ),
-                      StepperControl(
-                        itemLabel: 'total pack capacity',
-                        valueText: '$_totalQuantity $stockUnit',
-                        onDecrement: () {
-                          if (_totalQuantity > _currentStock && _totalQuantity > 1) {
-                            setState(() => _totalQuantity--);
-                          }
-                        },
-                        onIncrement: () => setState(() => _totalQuantity++),
-                        accentColor: colors.sage,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _isCritical
-                        ? colors.alertRed.withValues(alpha: 0.6)
-                        : colors.border,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.priority_high,
-                      size: 16,
-                      color: _isCritical ? colors.alertRed : colors.textTertiary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'life-critical medication',
-                            style: AppTypography.mono(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: _isCritical ? colors.alertRed : colors.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            'triggers loud continuous alarm stream',
-                            style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    CompactSwitch(
-                      semanticLabel: 'life-critical medication',
-                      value: _isCritical,
-                      activeThumbColor: colors.alertRed,
-                      activeTrackColor: colors.alertRedMuted,
-                      onChanged: (val) => setState(() => _isCritical = val),
-                    ),
-                  ],
-                ),
-              ),
               const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
@@ -563,17 +395,31 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                     elevation: 0,
                     minimumSize: const Size(double.infinity, 48),
                     padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: _submit,
-                  child: Text(
-                    _isEditing ? 'update prescription' : 'save to locker',
-                    style: AppTypography.mono(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: colors.onPrimary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
+                  onPressed: _isSaving ? null : _submit,
+                  child: _isSaving
+                      ? SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Saving prescription',
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              colors.onPrimary,
+                            ),
+                          ),
+                        )
+                      : Text(
+                          _isEditing ? 'update prescription' : 'save to locker',
+                          style: AppTypography.mono(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: colors.onPrimary,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -583,78 +429,61 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
     );
   }
 
-  bool _isValidPositiveNumber(String raw) {
-    final parsed = double.tryParse(raw.trim());
-    return parsed != null && parsed > 0;
-  }
-
-  void _submit() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      VibrationService.instance.alert();
-      setState(() {
-        _nameError = 'Medicine name is required';
-      });
-      _nameFocusNode.requestFocus();
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          0,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-        );
-      }
-      return;
-    }
-
-    final dosageText = _dosageController.text.trim();
-    if (!_isValidPositiveNumber(dosageText)) {
-      VibrationService.instance.alert();
-      setState(() {
-        _dosageError = 'Enter positive number';
-      });
-      _dosageFocusNode.requestFocus();
-      return;
-    }
-
-    final existing = widget.initialMedicine;
-    final totalQty = _isEditing
-        ? math.max(_totalQuantity, _currentStock)
-        : math.max(_currentStock, 1);
-
-    final med = existing != null
-        ? existing.copyWith(
-            name: name,
-            dosage: dosageText,
-            unit: _unit,
-            format: _format,
-            scheduledTime: _scheduledTime,
-            foodTiming: _foodTiming,
-            frequency: _frequency,
-            currentStock: _currentStock,
-            totalQuantity: totalQty,
-            refillThreshold: _refillThreshold,
-            isCritical: _isCritical,
-            instructions: _instructionsController.text.trim(),
-          )
-        : Medicine(
-            id: const Uuid().v4(),
-            name: name,
-            dosage: dosageText,
-            unit: _unit,
-            format: _format,
-            scheduledTime: _scheduledTime,
-            foodTiming: _foodTiming,
-            frequency: _frequency,
-            currentStock: _currentStock,
-            refillThreshold: _refillThreshold,
-            totalQuantity: totalQty,
-            isCritical: _isCritical,
-            instructions: _instructionsController.text.trim(),
-            createdAt: DateTime.now(),
-          );
-
-    VibrationService.instance.success();
-    widget.onSave(med);
-    Navigator.pop(context);
+  Widget _buildModalHeader(AppColorTokens colors) {
+    return Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: colors.sageMuted.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: colors.sage.withValues(alpha: 0.3)),
+          ),
+          child: Icon(Icons.medication_outlined, size: 18, color: colors.sage),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  _isEditing ? 'edit medicine' : 'add medicine',
+                  style: AppTypography.headlineSmall.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                'offline · local database',
+                style: AppTypography.mono(
+                  fontSize: 11,
+                  color: colors.textTertiary,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Close',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          icon: Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: colors.surfaceElevated,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: colors.border),
+            ),
+            child: Icon(Icons.close, size: 16, color: colors.textSecondary),
+          ),
+        ),
+      ],
+    );
   }
 }

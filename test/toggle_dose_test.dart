@@ -1,15 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   test('verify toggleDose behavior (taken, snooze, skip, untoggle, stock adjustment)', () async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
+    final deps = createScopedTestDependencies();
+    addTearDown(() => disposeScopedTestDependencies(deps));
 
-    final repo = MedicineRepository();
+    final repo = deps.medicineRepo;
     final meds = await repo.getMedicines();
     expect(meds.isNotEmpty, isTrue);
 

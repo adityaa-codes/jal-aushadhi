@@ -2,18 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
-import 'package:jal_aushadhi/data/services/local_db_service.dart';
-import 'package:jal_aushadhi/data/repositories/settings_repository.dart';
-import 'package:jal_aushadhi/data/repositories/medicine_repository.dart';
+import 'helpers/test_dependencies.dart';
 
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-  });
-
-  setUp(() {
-    LocalDbService.instance.resetForTest(customPath: inMemoryDatabasePath);
   });
 
   group('UserSettings Domain Model Tests', () {
@@ -91,7 +85,9 @@ void main() {
 
   group('LocalDbService Onboarding & Clean Slate Database Tests', () {
     test('user_settings schema includes hasCompletedOnboarding column', () async {
-      final db = await LocalDbService.instance.database;
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final db = await deps.dbService.database;
       final columns = await db.rawQuery("PRAGMA table_info(user_settings)");
       final colNames = columns.map((c) => c['name'] as String).toSet();
 
@@ -99,11 +95,13 @@ void main() {
     });
 
     test('initializeCleanVault wipes all demo records and saves onboarded user settings', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
       // Initially, database has default seed data
-      final initialMeds = await LocalDbService.instance.getMedicines();
+      final initialMeds = await deps.dbService.getMedicines();
       expect(initialMeds, isNotEmpty);
 
-      final initialWater = await LocalDbService.instance.getAllWaterLogs();
+      final initialWater = await deps.dbService.getAllWaterLogs();
       expect(initialWater, isNotEmpty);
 
       // Perform clean vault initialization
@@ -112,20 +110,20 @@ void main() {
         calorieTarget: 2400,
         activityLevel: 'intense',
       );
-      await LocalDbService.instance.initializeCleanVault(customSettings);
+      await deps.dbService.initializeCleanVault(customSettings);
 
       // Verify medicines, water logs, and dose logs are wiped clean
-      final medsAfter = await LocalDbService.instance.getMedicines();
+      final medsAfter = await deps.dbService.getMedicines();
       expect(medsAfter, isEmpty);
 
-      final waterAfter = await LocalDbService.instance.getAllWaterLogs();
+      final waterAfter = await deps.dbService.getAllWaterLogs();
       expect(waterAfter, isEmpty);
 
-      final dosesAfter = await LocalDbService.instance.getDoseLogs();
+      final dosesAfter = await deps.dbService.getDoseLogs();
       expect(dosesAfter, isEmpty);
 
       // Verify settings are saved with hasCompletedOnboarding: true
-      final savedSettings = await LocalDbService.instance.getUserSettings();
+      final savedSettings = await deps.dbService.getUserSettings();
       expect(savedSettings.hasCompletedOnboarding, isTrue);
       expect(savedSettings.bodyWeightKg, equals(75.0));
       expect(savedSettings.calorieTarget, equals(2400));
@@ -133,42 +131,48 @@ void main() {
     });
 
     test('seedDemoRegimen resets and populates demo medicines and water logs', () async {
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
       // First wipe everything with a clean vault
-      await LocalDbService.instance.initializeCleanVault(const UserSettings());
-      expect(await LocalDbService.instance.getMedicines(), isEmpty);
+      await deps.dbService.initializeCleanVault(const UserSettings());
+      expect(await deps.dbService.getMedicines(), isEmpty);
 
       // Now call seedDemoRegimen
-      await LocalDbService.instance.seedDemoRegimen();
+      await deps.dbService.seedDemoRegimen();
 
-      final meds = await LocalDbService.instance.getMedicines();
+      final meds = await deps.dbService.getMedicines();
       expect(meds.length, equals(4));
       expect(meds.any((m) => m.name == 'metformin'), isTrue);
       expect(meds.any((m) => m.name == 'omega 3'), isTrue);
 
-      final waterLogs = await LocalDbService.instance.getAllWaterLogs();
+      final waterLogs = await deps.dbService.getAllWaterLogs();
       expect(waterLogs, isNotEmpty);
     });
 
     test('seedDemoRegimen with settings saves settings with hasCompletedOnboarding: true', () async {
-      await LocalDbService.instance.initializeCleanVault(const UserSettings());
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      await deps.dbService.initializeCleanVault(const UserSettings());
       const custom = UserSettings(bodyWeightKg: 85.0, themeMode: 'light');
 
-      await LocalDbService.instance.seedDemoRegimen(custom);
+      await deps.dbService.seedDemoRegimen(custom);
 
-      final saved = await LocalDbService.instance.getUserSettings();
+      final saved = await deps.dbService.getUserSettings();
       expect(saved.hasCompletedOnboarding, isTrue);
       expect(saved.bodyWeightKg, equals(85.0));
       expect(saved.themeMode, equals('light'));
 
-      final meds = await LocalDbService.instance.getMedicines();
+      final meds = await deps.dbService.getMedicines();
       expect(meds.length, equals(4));
     });
   });
 
   group('SettingsRepository completeOnboarding Tests', () {
     test('completeOnboarding clean slate with firstMedicine seeds only that medicine', () async {
-      final settingsRepo = SettingsRepository();
-      final medicineRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final settingsRepo = deps.settingsRepo;
+      final medicineRepo = deps.medicineRepo;
 
       final firstMed = Medicine(
         id: 'user_first_med',
@@ -204,13 +208,15 @@ void main() {
       expect(medicines.first.name, equals('lisinopril'));
 
       // Verify water logs are clean
-      final waterLogs = await LocalDbService.instance.getAllWaterLogs();
+      final waterLogs = await deps.dbService.getAllWaterLogs();
       expect(waterLogs, isEmpty);
     });
 
     test('completeOnboarding clean slate without firstMedicine leaves medicine locker empty', () async {
-      final settingsRepo = SettingsRepository();
-      final medicineRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final settingsRepo = deps.settingsRepo;
+      final medicineRepo = deps.medicineRepo;
 
       await settingsRepo.completeOnboarding(
         const UserSettings(),
@@ -225,11 +231,13 @@ void main() {
     });
 
     test('completeOnboarding explore demo data seeds demo regimen and sets hasCompletedOnboarding true', () async {
-      final settingsRepo = SettingsRepository();
-      final medicineRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final settingsRepo = deps.settingsRepo;
+      final medicineRepo = deps.medicineRepo;
 
       // Wipe first to verify fresh population
-      await LocalDbService.instance.initializeCleanVault(const UserSettings());
+      await deps.dbService.initializeCleanVault(const UserSettings());
       expect(await medicineRepo.getMedicines(), isEmpty);
 
       // Complete onboarding with demo data
@@ -245,13 +253,15 @@ void main() {
       final medicines = await medicineRepo.getMedicines();
       expect(medicines.length, equals(4));
 
-      final waterLogs = await LocalDbService.instance.getAllWaterLogs();
+      final waterLogs = await deps.dbService.getAllWaterLogs();
       expect(waterLogs, isNotEmpty);
     });
 
     test('initializeCleanVault wipes records and sets hasCompletedOnboarding to true', () async {
-      final settingsRepo = SettingsRepository();
-      final medicineRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final settingsRepo = deps.settingsRepo;
+      final medicineRepo = deps.medicineRepo;
 
       await settingsRepo.initializeCleanVault(const UserSettings(bodyWeightKg: 70.0));
 
@@ -264,8 +274,10 @@ void main() {
     });
 
     test('seedDemoRegimen seeds demo data and sets hasCompletedOnboarding to true', () async {
-      final settingsRepo = SettingsRepository();
-      final medicineRepo = MedicineRepository();
+      final deps = createScopedTestDependencies();
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final settingsRepo = deps.settingsRepo;
+      final medicineRepo = deps.medicineRepo;
 
       // Clear first
       await settingsRepo.initializeCleanVault(const UserSettings());

@@ -7,17 +7,15 @@ import 'medicine_repository.dart';
 class SettingsRepository {
   final LocalDbService _dbService;
   final MedicineRepository _medicineRepo;
-  final BackupService? _backupService;
+  final BackupService _backup;
 
   SettingsRepository({
-    LocalDbService? dbService,
-    MedicineRepository? medicineRepo,
-    BackupService? backupService,
-  })  : _dbService = dbService ?? LocalDbService.instance,
-        _medicineRepo = medicineRepo ?? MedicineRepository(dbService: dbService ?? LocalDbService.instance),
-        _backupService = backupService;
-
-  BackupService get _backup => _backupService ?? BackupService.instance;
+    required LocalDbService dbService,
+    required MedicineRepository medicineRepo,
+    required BackupService backupService,
+  })  : _dbService = dbService,
+        _medicineRepo = medicineRepo,
+        _backup = backupService;
 
   Future<UserSettings> getSettings() => _dbService.getUserSettings();
 

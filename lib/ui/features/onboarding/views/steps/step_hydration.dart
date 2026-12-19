@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../../../../domain/models/domain_bounds.dart';
 import '../../../../../domain/models/user_settings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -6,6 +7,7 @@ import '../../../../core/widgets/compact_chip.dart';
 import '../../../../core/widgets/compact_switch.dart';
 import '../../../../core/widgets/stepper_control.dart';
 import '../../view_models/onboarding_view_model.dart';
+import 'onboarding_hydration_widgets.dart';
 
 /// Step 1: Body mass, calorie expenditure, activity profile, and optional custom target override.
 class OnboardingStepHydration extends StatelessWidget {
@@ -26,15 +28,7 @@ class OnboardingStepHydration extends StatelessWidget {
     final weight = viewModel.settings.bodyWeightKg;
     final calories = viewModel.settings.calorieTarget;
     final activity = viewModel.settings.activityLevel;
-
-    final baseFromWeight = (weight * 35).round();
-    final metabolicCalories = ((calories / 100) * 15).round();
-    int activityBonus = 0;
-    if (activity == 'moderate') activityBonus = 200;
-    if (activity == 'intense') activityBonus = 450;
-    final totalMetabolic = metabolicCalories + activityBonus;
     final computedTarget = viewModel.settings.computedDailyTargetMl;
-    final effectiveTarget = viewModel.settings.effectiveDailyTargetMl;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -53,307 +47,116 @@ class OnboardingStepHydration extends StatelessWidget {
           style: AppTypography.bodySmall.copyWith(color: colors.textSecondary),
         ),
         const SizedBox(height: 16),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.slateBlue, width: 1.2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.calculate_outlined, size: 16, color: colors.slateBlue),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            'dynamic formula target',
-                            style: AppTypography.mono(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: colors.slateBlue,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: colors.slateBlueMuted,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        '${effectiveTarget}ml/day',
-                        style: AppTypography.mono(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: colors.slateBlue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: colors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: colors.border),
-                ),
-                child: Text(
-                  '${weight.toStringAsFixed(1)}kg × 35ml + ${totalMetabolic}ml = ${computedTarget}ml/day',
-                  style: AppTypography.mono(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'base: ${baseFromWeight}ml (35ml/kg) · metabolic: ${metabolicCalories}ml (15ml/100kcal) · activity bonus: +${activityBonus}ml',
-                style: AppTypography.mono(fontSize: 10.5, color: colors.textTertiary),
-              ),
-            ],
-          ),
-        ),
+        OnboardingHydrationPreviewCard(settings: viewModel.settings),
         const SizedBox(height: 16),
-        _MetricRow(
+        OnboardingMetricRow(
           label: 'body weight (kg)',
           helper: 'baseline cellular turnover: 35ml/kg',
           child: StepperControl(
             itemLabel: 'body weight',
             valueText: '${weight.toStringAsFixed(1)} kg',
             accentColor: colors.slateBlue,
-            onDecrement: () => viewModel.updateWeight((weight - 1.0).clamp(30.0, 200.0)),
-            onIncrement: () => viewModel.updateWeight((weight + 1.0).clamp(30.0, 200.0)),
+            onDecrement: weight > DomainBounds.minBodyWeightKg
+                ? () => viewModel.updateWeight(
+                      (weight - 1.0).clamp(
+                        DomainBounds.minBodyWeightKg,
+                        DomainBounds.maxBodyWeightKg,
+                      ),
+                    )
+                : null,
+            onIncrement: weight < DomainBounds.maxBodyWeightKg
+                ? () => viewModel.updateWeight(
+                      (weight + 1.0).clamp(
+                        DomainBounds.minBodyWeightKg,
+                        DomainBounds.maxBodyWeightKg,
+                      ),
+                    )
+                : null,
           ),
         ),
         const SizedBox(height: 14),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'physical activity profile',
-              style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'thermoregulatory sweating and respiration compensations',
-              style: AppTypography.bodySmall.copyWith(
-                fontSize: 12,
-                color: colors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (MediaQuery.textScalerOf(context).scale(1.0) > 1.35)
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  CompactChip(
-                    label: 'sedentary',
-                    isSelected: activity == 'sedentary',
-                    selectedColor: colors.slateBlue,
-                    onTap: () => viewModel.updateActivity('sedentary'),
-                  ),
-                  CompactChip(
-                    label: 'moderate (+200ml)',
-                    isSelected: activity == 'moderate',
-                    selectedColor: colors.slateBlue,
-                    onTap: () => viewModel.updateActivity('moderate'),
-                  ),
-                  CompactChip(
-                    label: 'intense (+450ml)',
-                    isSelected: activity == 'intense',
-                    selectedColor: colors.slateBlue,
-                    onTap: () => viewModel.updateActivity('intense'),
-                  ),
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: CompactChip(
-                      label: 'sedentary',
-                      isSelected: activity == 'sedentary',
-                      selectedColor: colors.slateBlue,
-                      onTap: () => viewModel.updateActivity('sedentary'),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: CompactChip(
-                      label: 'moderate (+200ml)',
-                      isSelected: activity == 'moderate',
-                      selectedColor: colors.slateBlue,
-                      onTap: () => viewModel.updateActivity('moderate'),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: CompactChip(
-                      label: 'intense (+450ml)',
-                      isSelected: activity == 'intense',
-                      selectedColor: colors.slateBlue,
-                      onTap: () => viewModel.updateActivity('intense'),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
+        _buildActivitySelector(context, colors, activity),
         const SizedBox(height: 14),
-        _MetricRow(
+        OnboardingMetricRow(
           label: 'daily calorie burn (kcal)',
           helper: 'metabolic water generation: 15ml per 100kcal',
           child: StepperControl(
             itemLabel: 'daily calories',
             valueText: '$calories kcal',
             accentColor: colors.slateBlue,
-            onDecrement: () => viewModel.updateCalorie((calories - 50).clamp(1000, 5000)),
-            onIncrement: () => viewModel.updateCalorie((calories + 50).clamp(1000, 5000)),
+            onDecrement: calories > DomainBounds.minCalorieTarget
+                ? () => viewModel.updateCalorie(
+                      (calories - 50).clamp(
+                        DomainBounds.minCalorieTarget,
+                        DomainBounds.maxCalorieTarget,
+                      ),
+                    )
+                : null,
+            onIncrement: calories < DomainBounds.maxCalorieTarget
+                ? () => viewModel.updateCalorie(
+                      (calories + 50).clamp(
+                        DomainBounds.minCalorieTarget,
+                        DomainBounds.maxCalorieTarget,
+                      ),
+                    )
+                : null,
           ),
         ),
         const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'custom target override',
-                          style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
-                        ),
-                        Text(
-                          'override clinical formula with clinician prescribed volume',
-                          style: AppTypography.bodySmall.copyWith(
-                            fontSize: 11.5,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  CompactSwitch(
-                    semanticLabel: 'custom target override',
-                    value: isCustomTargetEnabled,
-                    activeThumbColor: colors.slateBlue,
-                    onChanged: onCustomTargetToggled,
-                  ),
-                ],
-              ),
-              if (isCustomTargetEnabled) ...[
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        'manual target:',
-                        style: AppTypography.mono(fontSize: 12, color: colors.textSecondary),
-                      ),
-                      StepperControl(
-                        itemLabel: 'manual water target',
-                        valueText: '${viewModel.settings.customTargetWaterMl ?? computedTarget} ml',
-                        accentColor: colors.sage,
-                        onDecrement: () {
-                          final cur = viewModel.settings.customTargetWaterMl ?? computedTarget;
-                          viewModel.updateCustomTarget(
-                            (cur - 50).clamp(
-                              UserSettings.minDailyTargetMl,
-                              UserSettings.maxDailyTargetMl,
-                            ),
-                          );
-                        },
-                        onIncrement: () {
-                          final cur = viewModel.settings.customTargetWaterMl ?? computedTarget;
-                          viewModel.updateCustomTarget(
-                            (cur + 50).clamp(
-                              UserSettings.minDailyTargetMl,
-                              UserSettings.maxDailyTargetMl,
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+        _buildCustomOverrideCard(colors, computedTarget),
         const SizedBox(height: 16),
       ],
     );
   }
-}
 
-class _MetricRow extends StatelessWidget {
-  final String label;
-  final String helper;
-  final Widget child;
+  Widget _buildActivitySelector(
+    BuildContext context,
+    AppColorTokens colors,
+    String activity,
+  ) {
+    final chips = [
+      CompactChip(
+        label: 'sedentary',
+        isSelected: activity == 'sedentary',
+        selectedColor: colors.slateBlue,
+        onTap: () => viewModel.updateActivity('sedentary'),
+      ),
+      CompactChip(
+        label: 'moderate (+200ml)',
+        isSelected: activity == 'moderate',
+        selectedColor: colors.slateBlue,
+        onTap: () => viewModel.updateActivity('moderate'),
+      ),
+      CompactChip(
+        label: 'intense (+450ml)',
+        isSelected: activity == 'intense',
+        selectedColor: colors.slateBlue,
+        onTap: () => viewModel.updateActivity('intense'),
+      ),
+    ];
 
-  const _MetricRow({
-    required this.label,
-    required this.helper,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    final info = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          'physical activity profile',
           style: AppTypography.labelMono.copyWith(color: colors.textTertiary),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
-          helper,
+          'thermoregulatory sweating and respiration compensations',
           style: AppTypography.bodySmall.copyWith(
-            fontSize: 11.5,
+            fontSize: 12,
             color: colors.textSecondary,
           ),
         ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: chips),
       ],
     );
+  }
+
+  Widget _buildCustomOverrideCard(AppColorTokens colors, int computedTarget) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -361,19 +164,91 @@ class _MetricRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: colors.border),
       ),
-      child: textScale > 1.3
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [info, const SizedBox(height: 10), child],
-            )
-          : Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          MergeSemantics(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(child: info),
-                const SizedBox(width: 8),
-                child,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'custom target override',
+                        style: AppTypography.labelMono.copyWith(
+                          color: colors.textTertiary,
+                        ),
+                      ),
+                      Text(
+                        'override clinical formula with clinician prescribed volume',
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 11.5,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                CompactSwitch(
+                  semanticLabel: 'custom target override',
+                  value: isCustomTargetEnabled,
+                  activeThumbColor: colors.slateBlue,
+                  onChanged: onCustomTargetToggled,
+                ),
               ],
             ),
+          ),
+          if (isCustomTargetEnabled) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    'manual target:',
+                    style: AppTypography.mono(
+                      fontSize: 12,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  StepperControl(
+                    itemLabel: 'manual water target',
+                    valueText:
+                        '${viewModel.settings.customTargetWaterMl ?? computedTarget} ml',
+                    accentColor: colors.sage,
+                    onDecrement: () {
+                      final cur =
+                          viewModel.settings.customTargetWaterMl ?? computedTarget;
+                      viewModel.updateCustomTarget(
+                        (cur - 50).clamp(
+                          UserSettings.minDailyTargetMl,
+                          UserSettings.maxDailyTargetMl,
+                        ),
+                      );
+                    },
+                    onIncrement: () {
+                      final cur =
+                          viewModel.settings.customTargetWaterMl ?? computedTarget;
+                      viewModel.updateCustomTarget(
+                        (cur + 50).clamp(
+                          UserSettings.minDailyTargetMl,
+                          UserSettings.maxDailyTargetMl,
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
