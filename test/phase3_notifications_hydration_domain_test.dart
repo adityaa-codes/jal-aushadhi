@@ -8,6 +8,7 @@ import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/domain/models/water_log.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/activity_log_view_model.dart';
+import 'package:jal_aushadhi/ui/features/shell/view_models/shell_view_model.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -438,6 +439,69 @@ void main() {
           plugin.shown.any((s) => s.id == NotificationService.medicineLowStockId(launchMedId)),
           isTrue,
         );
+      },
+    );
+
+    test(
+      'checkAppLaunchNavigation emits directly when ShellViewModel is already subscribed and respects vault lock',
+      () async {
+        final db = LocalDbService(dbPathOverride: inMemoryDatabasePath);
+        addTearDown(() => db.closeDatabase());
+        await db.database;
+
+        final plugin = _FullRecordingPlugin(
+          launchDetails: const NotificationAppLaunchDetails(
+            true,
+            notificationResponse: NotificationResponse(
+              notificationResponseType: NotificationResponseType.selectedNotification,
+              id: 101,
+              actionId: null,
+              payload: 'water_250_wake-up',
+            ),
+          ),
+        );
+        final deps = AppDependencies.createDefault(
+          dbService: db,
+          notificationsPlugin: plugin,
+          notificationTestOverride: false,
+          widgetTestOverride: true,
+        );
+
+        // Unlocked shell receives late cold-start route immediately with no leftover pending copy.
+        final unlockedShell = ShellViewModel(
+          dependencies: deps,
+          initialBiometricLockEnabled: false,
+        );
+        try {
+          expect(unlockedShell.currentIndex, equals(0));
+
+          final route = await deps.notificationService.checkAppLaunchNavigation();
+          expect(route?.tab, equals(NotificationTargetTab.water));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          expect(unlockedShell.currentIndex, equals(2));
+          expect(deps.notificationService.consumePendingNavigation(), isNull);
+        } finally {
+          unlockedShell.dispose();
+        }
+
+        // Locked shell defers late cold-start route until biometric gate unlocks.
+        final lockedShell = ShellViewModel(
+          dependencies: deps,
+          initialBiometricLockEnabled: true,
+        );
+        addTearDown(lockedShell.dispose);
+        expect(lockedShell.shouldBlockContent, isTrue);
+
+        await deps.notificationService.checkAppLaunchNavigation();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(lockedShell.currentIndex, equals(0));
+        expect(deps.notificationService.consumePendingNavigation(), isNull);
+
+        lockedShell.vaultLockVm.applyLoadedSettings(
+          const UserSettings(biometricLockEnabled: false),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(lockedShell.currentIndex, equals(2));
       },
     );
   });

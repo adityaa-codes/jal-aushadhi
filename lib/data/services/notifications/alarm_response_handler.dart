@@ -72,7 +72,16 @@ class AlarmResponseHandler {
     return pending;
   }
 
-  /// Checks whether the app launched from a tapped notification and queues its destination route.
+  void _emitOrQueueRoute(NotificationNavigationRoute route) {
+    if (_routeController.hasListener && !_routeController.isClosed) {
+      _pendingRoute = null;
+      _routeController.add(route);
+    } else {
+      _pendingRoute = route;
+    }
+  }
+
+  /// Checks whether the app launched from a tapped notification and queues or emits its destination route.
   Future<NotificationNavigationRoute?> checkAppLaunchNavigation() async {
     try {
       await _bootstrap.ensureInitialized();
@@ -83,7 +92,7 @@ class AlarmResponseHandler {
       }
       final route = parseNavigationRoute(response.payload);
       if (route != null) {
-        _pendingRoute = route;
+        _emitOrQueueRoute(route);
       }
       return route;
     } on MissingPluginException {
@@ -141,10 +150,7 @@ class AlarmResponseHandler {
     if (actionId == null || actionId.isEmpty) {
       final route = parseNavigationRoute(response.payload);
       if (route != null) {
-        _pendingRoute = route;
-        if (!_routeController.isClosed) {
-          _routeController.add(route);
-        }
+        _emitOrQueueRoute(route);
       }
       return;
     }
