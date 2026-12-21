@@ -6,7 +6,7 @@ import '../../../../core/widgets/offline_badge.dart';
 import '../../view_models/settings_view_model.dart';
 import 'clinical_dialog_scaffold.dart';
 
-/// Shows the in-app offline privacy declaration dialog.
+/// Shows the in-app offline and Partner Mode privacy disclosure dialog.
 void showPrivacyPolicyDialog(
   BuildContext context, {
   required SettingsViewModel viewModel,
@@ -24,7 +24,7 @@ void showPrivacyPolicyDialog(
             icon: Icons.shield_outlined,
             iconColor: colors.slateBlueLight,
             iconBackgroundColor: colors.slateBlueMuted.withValues(alpha: 0.25),
-            title: 'offline privacy policy',
+            title: 'privacy policy',
             content: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -34,40 +34,40 @@ void showPrivacyPolicyDialog(
                   runSpacing: 6,
                   children: [
                     OfflineBadge(
-                      text: '0 bytes uploaded',
+                      text: 'offline by default',
                       dotColor: colors.sage,
                     ),
                     OfflineBadge(
-                      text: '100% local-first',
+                      text: 'partner mode opt-in',
                       dotColor: colors.slateBlue,
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 const ClinicalDialogParagraph(
-                  title: '1. ZERO DATA COLLECTION',
+                  title: '1. OFFLINE MODE (DEFAULT)',
                   body:
-                      'Jal-Aushadhi does not collect, transmit, share, or monetize any user data. 0 bytes of network traffic are generated. We operate zero cloud servers, zero analytics trackers, and zero third-party advertising SDKs.',
+                      'By default Jal-Aushadhi runs 100% locally in an OS-sandboxed SQLite database (jal_aushadhi.db) with zero network traffic, zero accounts, zero analytics trackers, and zero ad SDKs.',
                 ),
                 const ClinicalDialogParagraph(
-                  title: '2. 100% ON-DEVICE STORAGE',
+                  title: '2. OPT-IN PARTNER / ONLINE MODE',
                   body:
-                      'All medication prescriptions, intake logs, hydration records, and personal body metrics are stored exclusively on your device in an OS-sandboxed SQLite database (jal_aushadhi.db).',
+                      'When you explicitly enable Partner Mode and verify your email via OTP, medication schedules, dose logs, water logs, and hydration profiles sync over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 so linked partners can view logs, track water schedules, propose or apply edits, and receive alerts. Data is encrypted in transit and at rest by the platform, not end-to-end encrypted. Device-local theme, sound, haptics, and biometric preferences are never uploaded.',
                 ),
                 const ClinicalDialogParagraph(
-                  title: '3. BIOMETRIC SECURITY',
+                  title: '3. PUSH WAKEUPS & RETENTION',
                   body:
-                      'When Biometric Vault Lock is enabled, access is gated through your hardware Secure Enclave or Android BiometricPrompt. Your biometric credentials never leave the OS hardware layer.',
+                      'Background alerts use Firebase Cloud Messaging (FCM) strictly for opaque wakeup IDs containing zero medicine names or dosages. Server logs are kept 18 months rolling and delivered alerts 30 days. You can export JSON or permanently delete your cloud account at any time. Losing email inbox access has no backdoor recovery.',
                 ),
                 const ClinicalDialogParagraph(
-                  title: '4. SOVEREIGNTY & DELETION',
+                  title: '4. BIOMETRIC SECURITY & BACKUPS',
                   body:
-                      'You own your data completely. You can export a plaintext JSON vault backup verified with a SHA-256 integrity checksum at any time or permanently wipe all records via "Clear All Data".',
+                      'Biometric Vault Lock uses OS hardware biometrics (local_auth) and hides sensitive partner details on lock screens by default. Local JSON backups carry a SHA-256 integrity checksum (plaintext, not encrypted) and exclude auth tokens, sync queues, and partner mirrors.',
                 ),
                 const ClinicalDialogParagraph(
                   title: '5. PERMISSIONS TRANSPARENCY',
                   body:
-                      '• Notifications / Exact Alarms: Required strictly to trigger scheduled dose & hydration reminders on time.\n• Biometrics: Used strictly to authenticate vault access.\n• Vibration: Provides tactile haptic feedback upon logging doses.',
+                      '• Internet / Network State: Used strictly when opt-in Partner Mode is enabled.\n• Notifications / Exact Alarms: Triggers scheduled dose, hydration, and opt-in partner alerts.\n• Biometrics: Authenticates optional vault lock.\n• Vibration: Tactile haptic feedback on actions.',
                 ),
                 ClinicalDialogParagraph(
                   title: '6. PUBLIC POLICY URL (CLOUDFLARE PAGES)',
@@ -94,7 +94,7 @@ void showPrivacyPolicyDialog(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () async {
                   final err = await viewModel.copyToClipboard(
-                    'Jal-Aushadhi Privacy Policy: 100% Offline, Zero Telemetry, Pure Local SQLite Storage. No data is ever collected or transmitted. Public URL: ${AppMetadata.privacyPolicyUrl}',
+                    'Jal-Aushadhi Privacy Policy: Offline by default (local SQLite, zero telemetry). Optional Partner Mode requires internet and syncs regimens/logs to Cloudflare D1 with opaque FCM wakeups. Public URL: ${AppMetadata.privacyPolicyUrl}',
                   );
                   if (!ctx.mounted) return;
                   setDialogState(() {

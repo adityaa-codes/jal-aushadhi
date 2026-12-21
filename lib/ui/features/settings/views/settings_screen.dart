@@ -6,6 +6,8 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/offline_badge.dart';
 import '../../onboarding/view_models/onboarding_view_model.dart';
 import '../../onboarding/views/onboarding_screen.dart';
+import '../../partner/view_models/partner_view_model.dart';
+import '../../partner/views/partner_hub_screen.dart';
 import '../view_models/settings_view_model.dart';
 import 'dialogs/legal_dialogs.dart';
 import 'dialogs/restore_progress_modal.dart';
@@ -21,6 +23,7 @@ class SettingsScreen extends StatefulWidget {
   final AppDependencies? dependencies;
   final VoidCallback? onVaultRestored;
   final VoidCallback? onVaultWiped;
+  final PartnerViewModel? partnerVm;
 
   const SettingsScreen({
     super.key,
@@ -28,6 +31,7 @@ class SettingsScreen extends StatefulWidget {
     this.dependencies,
     this.onVaultRestored,
     this.onVaultWiped,
+    this.partnerVm,
   });
 
   @override
@@ -199,6 +203,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onExportPdf: () => _exportDoctorPdf(vm),
                   ),
                   const SizedBox(height: 14),
+                  _SettingsPartnerEntryCard(
+                    onOpen: () async {
+                      final pVm = widget.partnerVm ??
+                          PartnerViewModel(dependencies: _deps);
+                      await Navigator.push<void>(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => PartnerHubScreen(viewModel: pVm),
+                        ),
+                      );
+                      if (mounted && widget.partnerVm != null) {
+                        await widget.partnerVm!.loadLocalState();
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 14),
                   SettingsVaultSection(
                     viewModel: vm,
                     onExportBackup: () => _exportBackup(vm),
@@ -232,6 +252,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+class _SettingsPartnerEntryCard extends StatelessWidget {
+  final VoidCallback onOpen;
+
+  const _SettingsPartnerEntryCard({required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return InkWell(
+      onTap: onOpen,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: colors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.group_outlined, size: 20, color: colors.slateBlueLight),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'partner & online mode',
+                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'opt-in sync, shared meds, water tracking & alerts (requires internet)',
+                    style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: colors.textSecondary),
+          ],
+        ),
+      ),
     );
   }
 }

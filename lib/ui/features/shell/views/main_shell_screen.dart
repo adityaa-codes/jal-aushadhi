@@ -8,6 +8,9 @@ import '../../dashboard/view_models/dashboard_view_model.dart';
 import '../../dashboard/views/dashboard_screen.dart';
 import '../../medicine/view_models/medicine_view_model.dart';
 import '../../medicine/views/medicine_locker_screen.dart';
+import '../../partner/view_models/partner_view_model.dart';
+import '../../partner/views/partner_detail_screen.dart';
+import '../../partner/views/widgets/partner_context_banner.dart';
 import '../../settings/view_models/settings_view_model.dart';
 import '../../settings/views/settings_screen.dart';
 import '../../water/view_models/water_view_model.dart';
@@ -50,6 +53,7 @@ class _MainShellScreenState extends State<MainShellScreen>
       GlobalKey<NavigatorState>();
 
   late final ShellViewModel _shellVm;
+  late final PartnerViewModel _partnerVm;
   late final List<Widget> _screens;
 
   @override
@@ -68,6 +72,7 @@ class _MainShellScreenState extends State<MainShellScreen>
       initialBiometricLockEnabled: widget.initialBiometricLockEnabled,
       onVaultWiped: widget.onVaultWiped,
     );
+    _partnerVm = PartnerViewModel(dependencies: deps);
 
     _screens = [
       DashboardScreen(
@@ -88,6 +93,7 @@ class _MainShellScreenState extends State<MainShellScreen>
         key: const PageStorageKey('settings_screen_tab'),
         viewModel: _shellVm.settingsVm,
         dependencies: deps,
+        partnerVm: _partnerVm,
         onVaultRestored: _shellVm.reloadAll,
         onVaultWiped: widget.onVaultWiped,
       ),
@@ -103,12 +109,14 @@ class _MainShellScreenState extends State<MainShellScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _partnerVm.dispose();
     _shellVm.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _partnerVm.contextController.handleLifecycleState(state);
     _shellVm.handleLifecycleState(state);
   }
 
@@ -122,6 +130,7 @@ class _MainShellScreenState extends State<MainShellScreen>
           _shellVm,
           _shellVm.settingsVm,
           _shellVm.vaultLockVm,
+          _partnerVm,
         ]),
         builder: (context, _) {
           final colors = AppColors.of(context);
@@ -165,11 +174,37 @@ class _MainShellScreenState extends State<MainShellScreen>
 
   Widget _buildShellScaffold(AppColorTokens colors) {
     return Scaffold(
-      body: FocusTraversalGroup(
-        child: IndexedStack(
-          index: _shellVm.currentIndex,
-          children: _screens,
-        ),
+      body: Column(
+        children: [
+          if (_partnerVm.activeIncomingLinks.isNotEmpty && _shellVm.currentIndex < 3)
+            SafeArea(
+              bottom: false,
+              child: PartnerContextBanner(
+                controller: _partnerVm.contextController,
+                activeIncomingLinks: _partnerVm.activeIncomingLinks,
+                onOpenPartnerDetail: () {
+                  final active = _partnerVm.contextController.activePartner;
+                  if (active == null) return;
+                  _shellNavigatorKey.currentState?.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PartnerDetailScreen(
+                        viewModel: _partnerVm,
+                        link: active,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          Expanded(
+            child: FocusTraversalGroup(
+              child: IndexedStack(
+                index: _shellVm.currentIndex,
+                children: _screens,
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: FocusTraversalGroup(
         child: Container(

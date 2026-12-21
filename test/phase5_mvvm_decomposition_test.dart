@@ -26,6 +26,7 @@ class _ControlledBackupService extends BackupService {
   @override
   Future<BackupResult> restoreVault(
     String input, {
+    bool isOnlineMode = false,
     void Function(String step, double progress)? onProgress,
   }) {
     onProgress?.call('verifying backup snapshot...', 0.45);

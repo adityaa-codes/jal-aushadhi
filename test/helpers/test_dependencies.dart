@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jal_aushadhi/core/di/app_dependencies.dart';
 import 'package:jal_aushadhi/data/services/biometric_service.dart';
+import 'package:jal_aushadhi/data/services/partner/partner_http_transport.dart';
 import 'package:jal_aushadhi/ui/core/theme/theme_controller.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_platform_interface/types/auth_messages.dart';
@@ -61,6 +62,7 @@ AppDependencies createScopedTestDependencies({
   bool notificationTestOverride = true,
   bool widgetTestOverride = true,
   ThemeController? themeController,
+  PartnerHttpTransport? partnerHttpTransport,
 }) {
   return AppDependencies.createDefault(
     dbPathOverride: dbPath,
@@ -71,6 +73,7 @@ AppDependencies createScopedTestDependencies({
     notificationTestOverride: notificationTestOverride,
     widgetTestOverride: widgetTestOverride,
     themeController: themeController ?? ThemeController(),
+    partnerHttpTransport: partnerHttpTransport,
   );
 }
 

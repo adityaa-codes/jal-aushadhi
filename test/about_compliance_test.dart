@@ -68,21 +68,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('medical disclaimer'), findsNothing);
 
-    // 4. Test 100% Offline Privacy Policy Dialog
-    final privacyFinder = find.text('privacy policy (offline vault declaration)');
+    // 4. Test Offline & Partner Mode Privacy Policy Dialog
+    final privacyFinder = find.text('privacy policy (offline & partner mode)');
     expect(privacyFinder, findsOneWidget);
     await tester.tap(privacyFinder);
     await tester.pumpAndSettle();
 
-    expect(find.text('offline privacy policy'), findsOneWidget);
-    expect(find.textContaining('1. ZERO DATA COLLECTION'), findsOneWidget);
-    expect(find.textContaining('2. 100% ON-DEVICE STORAGE'), findsOneWidget);
+    expect(find.text('privacy policy'), findsOneWidget);
+    expect(find.textContaining('1. OFFLINE MODE (DEFAULT)'), findsOneWidget);
+    expect(find.textContaining('2. OPT-IN PARTNER / ONLINE MODE'), findsOneWidget);
     expect(find.text('close'), findsOneWidget);
 
     // Dismiss privacy dialog
     await tester.tap(find.text('close'));
     await tester.pumpAndSettle();
-    expect(find.text('offline privacy policy'), findsNothing);
+    expect(find.text('privacy policy'), findsNothing);
 
     // 5. Test Developer Contact & Diagnostics Dialog
     final contactFinder = find.text('contact developer & bug report');

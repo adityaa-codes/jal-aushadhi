@@ -277,7 +277,7 @@ void main() {
     );
 
     test(
-      'NotificationService.init sets up all 6 Android channels idempotently without runtime permission prompts',
+      'NotificationService.init sets up all 10 Android channels idempotently without runtime permission prompts',
       () async {
         final db = LocalDbService(dbPathOverride: inMemoryDatabasePath);
         addTearDown(() => db.closeDatabase());
@@ -312,6 +312,10 @@ void main() {
             NotificationService.silentCriticalChannelId,
             NotificationService.refillChannelId,
             NotificationService.vaultChannelId,
+            NotificationConstants.partnerMissedUrgentChannelId,
+            NotificationConstants.partnerMissedStandardChannelId,
+            NotificationConstants.partnerWaterAlertsChannelId,
+            NotificationConstants.partnerUpdatesEditsChannelId,
           }),
         );
       },

@@ -69,8 +69,8 @@ class SettingsAboutSection extends StatelessWidget {
           const SizedBox(height: 8),
           _LegalTile(
             icon: Icons.shield_outlined,
-            title: 'privacy policy (offline vault declaration)',
-            subtitle: '100% on-device guarantee, zero tracking & store compliance',
+            title: 'privacy policy (offline & partner mode)',
+            subtitle: 'local-first default, optional cloud sync & permissions',
             onTap: onShowPrivacyPolicy,
           ),
           const SizedBox(height: 8),

@@ -2,13 +2,23 @@ import 'package:sqflite/sqflite.dart';
 import '../../../domain/models/user_settings.dart';
 import 'database_connection_manager.dart';
 import 'demo_vault_seeder.dart';
+import 'partner_dao.dart';
+import 'sync_dao.dart';
 
 /// Data access object for user preferences, vault initialization, and resets.
 class SettingsDao {
-  SettingsDao(this._connectionManager, this._seeder);
+  SettingsDao(
+    this._connectionManager,
+    this._seeder, {
+    PartnerDao? partnerDao,
+    SyncDao? syncDao,
+  })  : _partnerDao = partnerDao,
+        _syncDao = syncDao;
 
   final DatabaseConnectionManager _connectionManager;
   final DemoVaultSeeder _seeder;
+  final PartnerDao? _partnerDao;
+  final SyncDao? _syncDao;
 
   UserSettings? _cachedSettings;
 
@@ -79,7 +89,7 @@ class SettingsDao {
     });
   }
 
-  /// Purges all vault data and resets user preferences to clean onboarding defaults.
+  /// Purges all vault data (including sync and partner caches) and resets preferences.
   Future<void> clearAllData() async {
     final db = await _connectionManager.database;
     const cleanDefaults = UserSettings(hasCompletedOnboarding: false);
@@ -88,6 +98,8 @@ class SettingsDao {
       await txn.delete('dose_logs');
       await txn.delete('water_logs');
       await txn.delete('user_settings');
+      await _partnerDao?.clearAllInTransaction(txn);
+      await _syncDao?.clearAllInTransaction(txn);
       final map = cleanDefaults.toMap()..['id'] = 1;
       await txn.insert('user_settings', map);
     });

@@ -185,6 +185,50 @@ class NotificationBootstrap {
         playSound: true,
       ),
     );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationConstants.partnerMissedUrgentChannelId,
+        NotificationConstants.partnerMissedUrgentChannelName,
+        description: NotificationConstants.partnerMissedUrgentChannelDesc,
+        importance: Importance.max,
+        enableVibration: true,
+        playSound: true,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationConstants.partnerMissedStandardChannelId,
+        NotificationConstants.partnerMissedStandardChannelName,
+        description: NotificationConstants.partnerMissedStandardChannelDesc,
+        importance: Importance.high,
+        enableVibration: true,
+        playSound: true,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationConstants.partnerWaterAlertsChannelId,
+        NotificationConstants.partnerWaterAlertsChannelName,
+        description: NotificationConstants.partnerWaterAlertsChannelDesc,
+        importance: Importance.defaultImportance,
+        enableVibration: false,
+        playSound: true,
+      ),
+    );
+
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        NotificationConstants.partnerUpdatesEditsChannelId,
+        NotificationConstants.partnerUpdatesEditsChannelName,
+        description: NotificationConstants.partnerUpdatesEditsChannelDesc,
+        importance: Importance.high,
+        enableVibration: true,
+        playSound: true,
+      ),
+    );
   }
 
   Future<void> _initTimezone() async {
