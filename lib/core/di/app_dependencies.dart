@@ -10,6 +10,7 @@ import '../../data/services/local_db_service.dart';
 import '../../data/services/notification_service.dart';
 import '../../core/platform/runtime_platform.dart';
 import '../../data/services/partner/auth_token_store.dart';
+import '../../data/services/partner/fcm_push_transport.dart';
 import '../../data/services/partner/partner_api_client.dart';
 import '../../data/services/partner/partner_http_transport.dart';
 import '../../data/services/partner/partner_push_transport.dart';
@@ -133,7 +134,10 @@ class AppDependencies {
             ? InMemoryAuthTokenStore()
             : SecureAuthTokenStore());
     this.partnerHttpTransport = partnerHttpTransport ?? const IoPartnerHttpTransport();
-    this.partnerPushTransport = partnerPushTransport ?? const NoopPushTransport();
+    this.partnerPushTransport = partnerPushTransport ??
+        (!RuntimePlatform.isTestEnvironment && RuntimePlatform.isAndroid
+            ? FcmPushTransport()
+            : const NoopPushTransport());
     this.partnerApiClient = partnerApiClient ??
         PartnerApiClient(
           baseUrl: partnerApiBaseUrl ?? PartnerApiClient.defaultProductionBaseUrl,

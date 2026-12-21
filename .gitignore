@@ -45,6 +45,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Firebase client config (restored in CI from GOOGLE_SERVICES_JSON_BASE64)
+android/app/google-services.json
+
 # wrangler files
 .wrangler
 .dev.vars*

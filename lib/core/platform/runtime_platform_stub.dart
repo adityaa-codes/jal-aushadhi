@@ -10,6 +10,8 @@ class RuntimePlatform {
 
   static bool get isDesktop => false;
 
+  static bool get isAndroid => false;
+
   static bool get supportsHomeWidgets => false;
 
   static String get operatingSystemLabel => 'Web';
