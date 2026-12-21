@@ -39,7 +39,9 @@ export default defineConfig(() => {
         FCM_SERVICE_ACCOUNT_JSON: bindings.secret(),
         DB: bindings.d1({
           name: isStaging ? "jal-aushadhi-staging" : "jal-aushadhi-production",
-          id: isStaging ? "<STAGING_D1_DATABASE_ID>" : "<PRODUCTION_D1_DATABASE_ID>",
+          id: isStaging
+            ? "07dadcd9-f003-4503-96de-c8dc40ea25ba"
+            : "a98fc40b-b9f8-46df-88fd-9644207f5096",
         }),
         OWNER_HUB: bindings.durableObject({
           worker: workerName,
