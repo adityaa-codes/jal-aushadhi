@@ -16,14 +16,11 @@ export default defineConfig(() => {
       compatibilityDate: "2026-12-21",
       compatibilityFlags: ["nodejs_compat"],
       entrypoint: "src/index.ts",
+      domains: [hostname],
       exports: {
         OwnerHubDO: exports.durableObject({ storage: "sqlite" }),
       },
       triggers: [
-        triggers.fetch({
-          pattern: `${hostname}/*`,
-          zone: "adityaaships.com",
-        }),
         triggers.scheduled({
           schedule: "0 3 * * *",
         }),
@@ -36,7 +33,7 @@ export default defineConfig(() => {
         API_BASE_URL: bindings.text(`https://${hostname}`),
         JWT_SECRET: bindings.secret(),
         OTP_PEPPER: bindings.secret(),
-        FCM_SERVICE_ACCOUNT_JSON: bindings.secret(),
+        // Set optional FCM_SERVICE_ACCOUNT_JSON out-of-band via `cf workers secrets update`.
         DB: bindings.d1({
           name: isStaging ? "jal-aushadhi-staging" : "jal-aushadhi-production",
           id: isStaging

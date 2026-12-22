@@ -12,10 +12,12 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.2",
     "@cloudflare/vitest-plugin": "latest",
     "@cloudflare/workers-types": "latest",
     "cf": "latest",
     "typescript": "latest",
+    "vite": "^8.4.5",
     "vitest": "latest"
   }
 }
