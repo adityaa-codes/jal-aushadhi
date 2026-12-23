@@ -57,7 +57,7 @@ class SyncEngine {
 
   static int _defaultClockMs() => DateTime.now().millisecondsSinceEpoch;
 
-  /// Evaluates Q4 / Q17 local vault state after email OTP sign-in and transitions into Online Mode.
+  /// Evaluates Q4 / Q17 local vault state after email and password sign-in and transitions into Online Mode.
   Future<OptInResolution> completeSignIn({
     required Map<String, dynamic> verifyResponse,
     required String timezoneId,

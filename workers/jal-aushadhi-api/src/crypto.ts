@@ -1,4 +1,4 @@
-// Web Crypto helpers for tokens, peppered OTP hashes, JWT access tokens, and constant-time compares.
+// Web Crypto helpers for tokens, peppered PBKDF2 passwords, recovery codes, and JWT access tokens.
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -30,27 +30,23 @@ export function toHex(bytes: Uint8Array): string {
   return out;
 }
 
+export function fromHex(hex: string): Uint8Array {
+  const bytes = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < bytes.length; i += 1) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return bytes;
+}
+
 export function randomToken(byteLength = 32): string {
   const bytes = new Uint8Array(byteLength);
   crypto.getRandomValues(bytes);
   return base64UrlEncode(bytes);
 }
 
-export function randomOtpCode(length = 6): string {
-  const buf = new Uint32Array(1);
-  const mod = 10 ** length;
-  const maxUnbiased = Math.floor(0xffffffff / mod) * mod;
-  let value = 0;
-  do {
-    crypto.getRandomValues(buf);
-    value = buf[0]!;
-  } while (value >= maxUnbiased);
-  return String(value % mod).padStart(length, "0");
-}
-
 const INVITE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-export function randomInviteCode(length = 8): string {
+function randomAlphabetChars(length: number): string[] {
   const out: string[] = [];
   const buf = new Uint8Array(1);
   const maxUnbiased = Math.floor(256 / INVITE_ALPHABET.length) * INVITE_ALPHABET.length;
@@ -61,11 +57,85 @@ export function randomInviteCode(length = 8): string {
       out.push(INVITE_ALPHABET[byte % INVITE_ALPHABET.length]!);
     }
   }
+  return out;
+}
+
+export function randomInviteCode(length = 8): string {
+  const out = randomAlphabetChars(length);
   return `${out.slice(0, 4).join("")}-${out.slice(4).join("")}`;
 }
 
 export function normalizeInviteCode(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+}
+
+export function randomRecoveryCode(): string {
+  const out = randomAlphabetChars(16);
+  return [
+    out.slice(0, 4).join(""),
+    out.slice(4, 8).join(""),
+    out.slice(8, 12).join(""),
+    out.slice(12, 16).join(""),
+  ].join("-");
+}
+
+export function normalizeRecoveryCode(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+}
+
+export async function hashPassword(
+  pepper: string,
+  password: string,
+  existingSaltHex?: string,
+  iterations = 100_000,
+): Promise<{ hashHex: string; saltHex: string; iterations: number }> {
+  const saltBytes = existingSaltHex
+    ? fromHex(existingSaltHex)
+    : crypto.getRandomValues(new Uint8Array(16));
+  const pepperKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(pepper),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const peppered = await crypto.subtle.sign("HMAC", pepperKey, encoder.encode(password));
+  const baseKey = await crypto.subtle.importKey("raw", peppered, "PBKDF2", false, ["deriveBits"]);
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: saltBytes,
+      iterations,
+      hash: "SHA-256",
+    },
+    baseKey,
+    256,
+  );
+  return {
+    hashHex: toHex(new Uint8Array(derived)),
+    saltHex: existingSaltHex ?? toHex(saltBytes),
+    iterations,
+  };
+}
+
+export async function verifyPassword(
+  pepper: string,
+  password: string,
+  expectedHashHex: string,
+  saltHex: string,
+  iterations: number,
+): Promise<boolean> {
+  if (!expectedHashHex || !saltHex || iterations <= 0) return false;
+  const computed = await hashPassword(pepper, password, saltHex, iterations);
+  return timingSafeEqualString(computed.hashHex, expectedHashHex);
+}
+
+export async function hashRecoveryCode(
+  pepper: string,
+  userId: string,
+  code: string,
+): Promise<string> {
+  return hmacSha256Hex(pepper, `${userId}:recovery:${normalizeRecoveryCode(code)}`);
 }
 
 export async function sha256Hex(value: string): Promise<string> {

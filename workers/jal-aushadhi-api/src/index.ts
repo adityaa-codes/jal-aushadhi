@@ -5,20 +5,19 @@ import { OwnerHubDO } from "./owner_hub_do";
 import { requireAuth } from "./auth_middleware";
 import { runRetentionPrune } from "./retention";
 import {
+  handleChangeEmail,
   handleDeleteAccount,
   handleExportAccount,
   handleGetMe,
   handlePatchMe,
-  handleRequestEmailChange,
-  handleRevokeAllSessions,
-  handleVerifyEmailChange,
 } from "./routes/account";
 import { handleListAlerts, handleMarkAlertRead } from "./routes/alerts";
 import {
+  handleLogin,
   handleLogout,
   handleRefreshToken,
-  handleRequestOtp,
-  handleVerifyOtp,
+  handleRegister,
+  handleResetPassword,
 } from "./routes/auth";
 import {
   handleApproveLink,
@@ -84,15 +83,6 @@ export async function routeRequest(request: Request, env: Env, nowMs = Date.now(
     });
   }
 
-  // Public security action link from old-email change alert (Q21)
-  if ((method === "GET" || method === "POST") && path === "/v1/me/security/revoke-all") {
-    const token =
-      url.searchParams.get("token") ??
-      ((await request.json().catch(() => ({}))) as { token?: string }).token ??
-      "";
-    return handleRevokeAllSessions(token, env, nowMs);
-  }
-
   // WebSocket upgrade authenticates via single-use ticket inside OwnerHubDO
   const wsParams = method === "GET" ? matchRoute(path, "/v1/owners/:ownerId/ws") : null;
   if (wsParams?.["ownerId"]) {
@@ -103,11 +93,14 @@ export async function routeRequest(request: Request, env: Env, nowMs = Date.now(
   assertPartnerModeAndVersion(request, env);
 
   // Public auth endpoints
-  if (method === "POST" && path === "/v1/auth/request-otp") {
-    return handleRequestOtp(request, env, nowMs);
+  if (method === "POST" && path === "/v1/auth/register") {
+    return handleRegister(request, env, nowMs);
   }
-  if (method === "POST" && path === "/v1/auth/verify-otp") {
-    return handleVerifyOtp(request, env, nowMs);
+  if (method === "POST" && path === "/v1/auth/login") {
+    return handleLogin(request, env, nowMs);
+  }
+  if (method === "POST" && path === "/v1/auth/reset-password") {
+    return handleResetPassword(request, env, nowMs);
   }
   if (method === "POST" && path === "/v1/auth/refresh") {
     return handleRefreshToken(request, env, nowMs);
@@ -125,11 +118,8 @@ export async function routeRequest(request: Request, env: Env, nowMs = Date.now(
   if (method === "PATCH" && path === "/v1/me") {
     return handlePatchMe(request, env, auth, nowMs);
   }
-  if (method === "POST" && path === "/v1/me/email/request-change") {
-    return handleRequestEmailChange(request, env, auth, nowMs);
-  }
-  if (method === "POST" && path === "/v1/me/email/verify-change") {
-    return handleVerifyEmailChange(request, env, auth, nowMs);
+  if (method === "POST" && path === "/v1/me/email/change") {
+    return handleChangeEmail(request, env, auth, nowMs);
   }
   if (method === "GET" && path === "/v1/me/export") {
     return handleExportAccount(env, auth);

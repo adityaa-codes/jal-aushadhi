@@ -5,9 +5,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../view_models/partner_view_model.dart';
 import 'partner_alerts_screen.dart';
+import 'partner_auth_screen.dart';
 import 'partner_conflicts_screen.dart';
 import 'partner_detail_screen.dart';
-import 'partner_otp_signin_screen.dart';
 
 /// Main Partner / Online Mode Hub screen designed from Stitch (`Partner Mode Hub`).
 class PartnerHubScreen extends StatefulWidget {
@@ -32,7 +32,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
     await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(
-        builder: (_) => PartnerOtpSignInScreen(viewModel: widget.viewModel),
+        builder: (_) => PartnerAuthScreen(viewModel: widget.viewModel),
       ),
     );
     if (mounted) await widget.viewModel.loadLocalState();
@@ -96,8 +96,10 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
 
   Future<void> _openChangeEmailDialog() async {
     final emailCtrl = TextEditingController();
-    final codeCtrl = TextEditingController();
-    String? challengeId;
+    final passwordCtrl = TextEditingController();
+    var obscure = true;
+    var saving = false;
+    String? dialogError;
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -113,32 +115,33 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
               'change email',
               style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  style: AppTypography.mono(color: colors.textPrimary),
-                  decoration: InputDecoration(
-                    labelText: 'new email address',
-                    labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.zero,
-                      borderSide: BorderSide(color: colors.border),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'confirm your current password. other signed-in devices will be signed out.',
+                    style: AppTypography.mono(
+                      fontSize: 11.5,
+                      color: colors.textSecondary,
+                      height: 1.35,
                     ),
                   ),
-                ),
-                if (challengeId != null) ...[
                   const SizedBox(height: 10),
+                  if (dialogError != null) ...[
+                    Text(
+                      dialogError!,
+                      style: AppTypography.mono(fontSize: 11.5, color: colors.alertRed),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   TextField(
-                    controller: codeCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
+                    controller: emailCtrl,
+                    keyboardType: TextInputType.emailAddress,
                     style: AppTypography.mono(color: colors.textPrimary),
                     decoration: InputDecoration(
-                      counterText: '',
-                      labelText: '6-digit code',
+                      labelText: 'new email address',
                       labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.zero,
@@ -146,12 +149,33 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: passwordCtrl,
+                    obscureText: obscure,
+                    style: AppTypography.mono(color: colors.textPrimary),
+                    decoration: InputDecoration(
+                      labelText: 'current password',
+                      labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscure ? Icons.visibility : Icons.visibility_off,
+                          color: colors.textSecondary,
+                        ),
+                        onPressed: () => setDialogState(() => obscure = !obscure),
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.zero,
+                        borderSide: BorderSide(color: colors.border),
+                      ),
+                    ),
+                  ),
                 ],
-              ],
+              ),
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(ctx),
+                onPressed: saving ? null : () => Navigator.pop(ctx),
                 child: Text('cancel', style: AppTypography.mono(color: colors.textSecondary)),
               ),
               ElevatedButton(
@@ -160,23 +184,29 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                   foregroundColor: colors.onPrimary,
                   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
                 ),
-                onPressed: () async {
-                  if (challengeId == null) {
-                    final id = await widget.viewModel.requestEmailChange(emailCtrl.text);
-                    if (id != null && ctx.mounted) {
-                      setDialogState(() => challengeId = id);
-                    }
-                  } else {
-                    final ok = await widget.viewModel.verifyEmailChange(
-                      challengeId: challengeId!,
-                      newEmail: emailCtrl.text,
-                      code: codeCtrl.text,
-                    );
-                    if (ok && ctx.mounted) Navigator.pop(ctx);
-                  }
-                },
+                onPressed: saving
+                    ? null
+                    : () async {
+                        setDialogState(() {
+                          saving = true;
+                          dialogError = null;
+                        });
+                        final ok = await widget.viewModel.changeEmail(
+                          currentPassword: passwordCtrl.text,
+                          newEmail: emailCtrl.text,
+                        );
+                        if (!ctx.mounted) return;
+                        if (ok) {
+                          Navigator.pop(ctx);
+                        } else {
+                          setDialogState(() {
+                            saving = false;
+                            dialogError = widget.viewModel.errorMessage ?? 'could not update email';
+                          });
+                        }
+                      },
                 child: Text(
-                  challengeId == null ? 'send code' : 'verify',
+                  saving ? 'updating...' : 'update email',
                   style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
                 ),
               ),
@@ -186,7 +216,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
       ),
     );
     emailCtrl.dispose();
-    codeCtrl.dispose();
+    passwordCtrl.dispose();
   }
 
   Future<void> _leaveOnlineMode() async {
@@ -354,7 +384,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                           ),
                           onPressed: _openSignIn,
                           child: Text(
-                            'enable partner mode (email otp)',
+                            'enable partner mode',
                             style: AppTypography.mono(
                               fontWeight: FontWeight.w700,
                               color: colors.onPrimary,

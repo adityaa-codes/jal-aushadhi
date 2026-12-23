@@ -21,10 +21,8 @@ export async function runRetentionPrune(env: Env, nowMs: number): Promise<void> 
     env.DB.prepare(
       "DELETE FROM alerts WHERE id IN (SELECT id FROM alerts WHERE created_at_ms < ? LIMIT ?)",
     ).bind(alertCutoff, PRUNE_BATCH_LIMIT),
-    env.DB.prepare("DELETE FROM otp_challenges WHERE expires_at_ms < ?").bind(nowMs),
     env.DB.prepare("DELETE FROM sessions WHERE expires_at_ms < ? OR revoked_at_ms IS NOT NULL AND revoked_at_ms < ?")
       .bind(nowMs, nowMs - 7 * 24 * 60 * 60 * 1000),
-    env.DB.prepare("DELETE FROM security_action_tokens WHERE expires_at_ms < ?").bind(nowMs),
     env.DB.prepare("DELETE FROM idempotency_keys WHERE expires_at_ms < ?").bind(nowMs),
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at_ms < ?").bind(nowMs),
     env.DB.prepare(

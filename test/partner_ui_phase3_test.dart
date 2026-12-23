@@ -9,8 +9,8 @@ import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/partner/view_models/partner_context_controller.dart';
 import 'package:jal_aushadhi/ui/features/partner/view_models/partner_view_model.dart';
+import 'package:jal_aushadhi/ui/features/partner/views/partner_auth_screen.dart';
 import 'package:jal_aushadhi/ui/features/partner/views/partner_hub_screen.dart';
-import 'package:jal_aushadhi/ui/features/partner/views/partner_otp_signin_screen.dart';
 import 'package:jal_aushadhi/ui/features/partner/views/widgets/partner_context_banner.dart';
 import 'helpers/test_dependencies.dart';
 
@@ -23,10 +23,18 @@ class _StubTransport implements PartnerHttpTransport {
     String? body,
     Duration timeout = const Duration(seconds: 15),
   }) async {
-    if (uri.path == '/v1/auth/request-otp') {
+    if (uri.path == '/v1/auth/register') {
+      return const PartnerHttpResponse(
+        statusCode: 201,
+        body:
+            '{"accessToken":"a","refreshToken":"r","expiresInSeconds":900,"deviceId":"d-1","isNewUser":true,"recoveryCode":"ABCD-EFGH-JKLM-NPQR","user":{"id":"u-1","email":"mom@example.com","displayName":"Mom","timezoneId":"UTC"}}',
+      );
+    }
+    if (uri.path == '/v1/auth/login') {
       return const PartnerHttpResponse(
         statusCode: 200,
-        body: '{"challengeId":"ch-1","expiresInSeconds":600,"resendAfterSeconds":60}',
+        body:
+            '{"accessToken":"a","refreshToken":"r","expiresInSeconds":900,"deviceId":"d-1","isNewUser":false,"user":{"id":"u-1","email":"mom@example.com","displayName":"Mom","timezoneId":"UTC"}}',
       );
     }
     return const PartnerHttpResponse(statusCode: 200, body: '{}');
@@ -70,7 +78,7 @@ void main() {
     expect(controller.isViewingPartner, isFalse);
   });
 
-  testWidgets('PartnerContextBanner shows managing guardrail and PartnerOtpSignInScreen handles 320x640 @ 2.0x',
+  testWidgets('PartnerContextBanner shows managing guardrail and PartnerAuthScreen handles 320x640 @ 2.0x',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1.0;
@@ -133,13 +141,33 @@ void main() {
         ),
         child: MaterialApp(
           theme: AppTheme.darkTheme,
-          home: PartnerOtpSignInScreen(viewModel: vm),
+          home: PartnerAuthScreen(viewModel: vm),
         ),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('requires internet'), findsOneWidget);
     expect(find.textContaining('cloudflare d1'), findsOneWidget);
+    final scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('sign in'), 200, scrollable: scrollable);
+    expect(find.text('sign in'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('create account'), 200, scrollable: scrollable);
+    expect(find.text('create account'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('reset'), 200, scrollable: scrollable);
+    expect(find.text('reset'), findsOneWidget);
+    await tester.tap(find.text('create account'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('display name'), 200, scrollable: scrollable);
+    expect(find.text('display name'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('reset'), -200, scrollable: scrollable);
+    await tester.tap(find.text('reset'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('16-character recovery code'),
+      200,
+      scrollable: scrollable,
+    );
+    expect(find.text('16-character recovery code'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

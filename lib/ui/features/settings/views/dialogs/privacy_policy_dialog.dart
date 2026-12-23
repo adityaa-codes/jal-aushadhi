@@ -52,12 +52,12 @@ void showPrivacyPolicyDialog(
                 const ClinicalDialogParagraph(
                   title: '2. OPT-IN PARTNER / ONLINE MODE',
                   body:
-                      'When you explicitly enable Partner Mode and verify your email via OTP, medication schedules, dose logs, water logs, and hydration profiles sync over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 so linked partners can view logs, track water schedules, propose or apply edits, and receive alerts. Data is encrypted in transit and at rest by the platform, not end-to-end encrypted. Device-local theme, sound, haptics, and biometric preferences are never uploaded.',
+                      'When you explicitly enable Partner Mode with an email and password, medication schedules, dose logs, water logs, and hydration profiles sync over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 so linked partners can view logs, track water schedules, propose or apply edits, and receive alerts. Emails are not verified by an email provider. Data is encrypted in transit and at rest by the platform, not end-to-end encrypted. Device-local theme, sound, haptics, and biometric preferences are never uploaded.',
                 ),
                 const ClinicalDialogParagraph(
                   title: '3. PUSH WAKEUPS & RETENTION',
                   body:
-                      'Background alerts use Firebase Cloud Messaging (FCM) strictly for opaque wakeup IDs containing zero medicine names or dosages. Server logs are kept 18 months rolling and delivered alerts 30 days. You can export JSON or permanently delete your cloud account at any time. Losing email inbox access has no backdoor recovery.',
+                      'Background alerts use Firebase Cloud Messaging (FCM) strictly for opaque wakeup IDs containing zero medicine names or dosages. Server logs are kept 18 months rolling and delivered alerts 30 days. You can export JSON or permanently delete your cloud account at any time. Save your one-time recovery code at signup; losing both password and recovery code has no backdoor recovery.',
                 ),
                 const ClinicalDialogParagraph(
                   title: '4. BIOMETRIC SECURITY & BACKUPS',

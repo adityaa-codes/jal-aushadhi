@@ -29,10 +29,9 @@ export default defineConfig(() => {
         ENVIRONMENT: bindings.text(isStaging ? "staging" : "production"),
         PARTNER_MODE_ENABLED: bindings.text("true"),
         MIN_APP_VERSION: bindings.text("1.2.0"),
-        EMAIL_FROM: bindings.text("noreply@adityaaships.com"),
         API_BASE_URL: bindings.text(`https://${hostname}`),
         JWT_SECRET: bindings.secret(),
-        OTP_PEPPER: bindings.secret(),
+        PASSWORD_PEPPER: bindings.secret(),
         // Set optional FCM_SERVICE_ACCOUNT_JSON out-of-band via `cf workers secrets update`.
         DB: bindings.d1({
           name: isStaging ? "jal-aushadhi-staging" : "jal-aushadhi-production",
@@ -44,7 +43,6 @@ export default defineConfig(() => {
           worker: workerName,
           exportName: "OwnerHubDO",
         }),
-        EMAIL: bindings.sendEmail(),
       },
     },
   };

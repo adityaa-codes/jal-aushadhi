@@ -87,10 +87,10 @@
             <strong>Offline Mode (default):</strong> Jal Aushadhi runs locally with zero accounts, zero outbound network traffic, zero analytics, and zero advertising SDKs. Your medication names, dosages, timestamps, body weight, and hydration intake stay on your device unless you explicitly opt in to Partner Mode.
           </p>
           <p class="policy-prose">
-            <strong>Partner / Online Mode (opt-in, upcoming v1.2.0 on main):</strong> Users who enable Partner Mode and verify their email via a 6-digit OTP sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
+            <strong>Partner / Online Mode (opt-in, upcoming v1.2.0 on main):</strong> Users who enable Partner Mode with an email and password (no email verification provider is used) sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
           </p>
           <p class="policy-prose">
-            <strong>Retention, recovery &amp; deletion:</strong> Server <code>dose_logs</code>, <code>water_logs</code>, and <code>audit_logs</code> expire after 18 months rolling; delivered <code>alerts</code> expire after 30 days. Export JSON or delete your cloud account permanently at any time. Losing access to the registered email inbox has no backdoor admin recovery, though on-device SQLite data stays readable offline.
+            <strong>Retention, recovery &amp; deletion:</strong> Server <code>dose_logs</code>, <code>water_logs</code>, and <code>audit_logs</code> expire after 18 months rolling; delivered <code>alerts</code> expire after 30 days. Passwords are stored as salted, peppered PBKDF2-SHA-256 hashes (100,000 iterations). Export JSON or delete your cloud account permanently at any time. Losing both your password and one-time recovery code has no backdoor admin recovery, though on-device SQLite data stays readable offline.
           </p>
           <p class="policy-prose">
             <strong>Manifest network distinction:</strong> Current release APK <code>v1.1.0+2</code> omits <code>INTERNET</code>. Development builds on <code>main</code> (targeting <code>v1.2.0</code>) declare <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> in <code>android/app/src/main/AndroidManifest.xml</code> strictly for opt-in Partner Mode.
@@ -255,7 +255,7 @@
                 </tr>
                 <tr>
                   <td>Cloud database or authentication backends</td>
-                  <td>offline default: none · opt-in Partner Mode (<code>main</code>): Cloudflare Workers, D1, Durable Objects &amp; Email Sending</td>
+                  <td>offline default: none · opt-in Partner Mode (<code>main</code>): Cloudflare Workers, D1 &amp; Durable Objects</td>
                 </tr>
                 <tr>
                   <td>Push wakeups (opt-in Partner Mode on <code>main</code>)</td>

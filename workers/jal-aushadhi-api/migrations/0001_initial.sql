@@ -8,25 +8,15 @@ CREATE TABLE IF NOT EXISTS users (
   email_normalized TEXT NOT NULL UNIQUE,
   display_name TEXT NOT NULL CHECK (length(display_name) BETWEEN 1 AND 64),
   timezone_id TEXT NOT NULL DEFAULT 'UTC' CHECK (length(timezone_id) BETWEEN 1 AND 64),
+  password_hash TEXT NOT NULL,
+  password_salt TEXT NOT NULL,
+  password_iterations INTEGER NOT NULL DEFAULT 100000,
+  recovery_code_hash TEXT NOT NULL,
+  password_updated_at_ms INTEGER NOT NULL DEFAULT 0,
   created_at_ms INTEGER NOT NULL,
   updated_at_ms INTEGER NOT NULL,
   deleted_at_ms INTEGER
 );
-
-CREATE TABLE IF NOT EXISTS otp_challenges (
-  id TEXT PRIMARY KEY,
-  email_normalized TEXT NOT NULL,
-  purpose TEXT NOT NULL CHECK (purpose IN ('login', 'change_email')),
-  user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
-  code_hash TEXT NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 5),
-  expires_at_ms INTEGER NOT NULL,
-  consumed_at_ms INTEGER,
-  request_ip_hash TEXT NOT NULL,
-  created_at_ms INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_otp_email_created ON otp_challenges (email_normalized, created_at_ms);
-CREATE INDEX IF NOT EXISTS idx_otp_expires ON otp_challenges (expires_at_ms);
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   bucket_key TEXT PRIMARY KEY,
@@ -61,17 +51,6 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id, revoked_at_ms);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions (expires_at_ms);
-
-CREATE TABLE IF NOT EXISTS security_action_tokens (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  action TEXT NOT NULL CHECK (action IN ('revoke_all_sessions')),
-  token_hash TEXT NOT NULL UNIQUE,
-  expires_at_ms INTEGER NOT NULL,
-  used_at_ms INTEGER,
-  created_at_ms INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_security_tokens_expires ON security_action_tokens (expires_at_ms);
 
 CREATE TABLE IF NOT EXISTS invites (
   id TEXT PRIMARY KEY,

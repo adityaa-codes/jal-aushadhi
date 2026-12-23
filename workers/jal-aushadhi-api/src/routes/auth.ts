@@ -6,17 +6,40 @@ import {
   sanitizeDisplayText,
 } from "../bounds";
 import {
-  hmacSha256Hex,
-  randomOtpCode,
+  hashPassword,
+  hashRecoveryCode,
+  normalizeRecoveryCode,
+  randomRecoveryCode,
   randomToken,
   sha256Hex,
   signAccessToken,
   timingSafeEqualString,
+  verifyPassword,
 } from "../crypto";
-import { sendOtpEmail } from "../email";
 import type { Env } from "../env";
 import { ApiError, jsonOk } from "../errors";
 import { checkRateLimit, readJsonBody } from "../http";
+
+function validatePassword(raw: unknown): string {
+  if (typeof raw !== "string") {
+    throw new ApiError(400, "invalid_password", "Password is required");
+  }
+  if (raw.length < SERVICE_LIMITS.minPasswordLength) {
+    throw new ApiError(
+      400,
+      "password_too_short",
+      `Password must be at least ${SERVICE_LIMITS.minPasswordLength} characters`,
+    );
+  }
+  if (raw.length > SERVICE_LIMITS.maxPasswordLength) {
+    throw new ApiError(
+      400,
+      "password_too_long",
+      `Password must be at most ${SERVICE_LIMITS.maxPasswordLength} characters`,
+    );
+  }
+  return raw;
+}
 
 async function issueSessionTokens(
   env: Env,
@@ -64,134 +87,13 @@ async function issueSessionTokens(
   };
 }
 
-export async function handleRequestOtp(request: Request, env: Env, nowMs: number): Promise<Response> {
-  const { body } = await readJsonBody<{ email?: string }>(request, 4_096);
-  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
-  if (!EMAIL_REGEX.test(email) || email.length > 160) {
-    throw new ApiError(400, "invalid_email", "Provide a valid email address");
-  }
-
-  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const ipHash = await sha256Hex(clientIp);
-  await checkRateLimit(env.DB, `otp:ip:${ipHash}`, SERVICE_LIMITS.otpRatePerIpPerHour, 60 * 60 * 1000, nowMs);
-  await checkRateLimit(env.DB, `otp:email:${email}`, SERVICE_LIMITS.otpRatePerEmailPerHour, 60 * 60 * 1000, nowMs);
-
-  const recent = await env.DB.prepare(
-    "SELECT created_at_ms FROM otp_challenges WHERE email_normalized = ? AND purpose = 'login' ORDER BY created_at_ms DESC LIMIT 1",
-  )
-    .bind(email)
-    .first<{ created_at_ms: number }>();
-
-  if (recent && nowMs - recent.created_at_ms < SERVICE_LIMITS.otpResendCooldownMs) {
-    const retryAfterSeconds = Math.ceil(
-      (SERVICE_LIMITS.otpResendCooldownMs - (nowMs - recent.created_at_ms)) / 1000,
-    );
-    throw new ApiError(429, "otp_cooldown", "Wait before requesting another code", {
-      retryAfterSeconds,
-    });
-  }
-
-  const challengeId = crypto.randomUUID();
-  const code = randomOtpCode(SERVICE_LIMITS.otpLength);
-  const codeHash = await hmacSha256Hex(env.OTP_PEPPER, `${challengeId}:${code}`);
-
-  await env.DB.prepare(
-    `INSERT INTO otp_challenges (id, email_normalized, purpose, code_hash, attempts, expires_at_ms, request_ip_hash, created_at_ms)
-     VALUES (?, ?, 'login', ?, 0, ?, ?, ?)`,
-  )
-    .bind(challengeId, email, codeHash, nowMs + SERVICE_LIMITS.otpTtlMs, ipHash, nowMs)
-    .run();
-
-  await sendOtpEmail(env, email, code, "login");
-  return jsonOk({
-    challengeId,
-    expiresInSeconds: Math.floor(SERVICE_LIMITS.otpTtlMs / 1000),
-    resendAfterSeconds: Math.floor(SERVICE_LIMITS.otpResendCooldownMs / 1000),
-  });
-}
-
-export async function handleVerifyOtp(request: Request, env: Env, nowMs: number): Promise<Response> {
-  const { body } = await readJsonBody<{
-    challengeId?: string;
-    email?: string;
-    code?: string;
-    deviceLabel?: string;
-    displayName?: string;
-    timezoneId?: string;
-    appVersion?: string;
-    fcmToken?: string;
-  }>(request, 8_192);
-
-  const challengeId = typeof body.challengeId === "string" ? body.challengeId.trim() : "";
-  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
-  const code = typeof body.code === "string" ? body.code.trim() : "";
-  if (!challengeId || !EMAIL_REGEX.test(email) || !/^\d{6}$/.test(code)) {
-    throw new ApiError(400, "invalid_otp_request", "Valid challengeId, email, and 6-digit code are required");
-  }
-
-  const challenge = await env.DB.prepare(
-    "SELECT id, email_normalized, purpose, code_hash, attempts, expires_at_ms, consumed_at_ms FROM otp_challenges WHERE id = ? AND email_normalized = ? AND purpose = 'login'",
-  )
-    .bind(challengeId, email)
-    .first<{
-      id: string;
-      email_normalized: string;
-      purpose: string;
-      code_hash: string;
-      attempts: number;
-      expires_at_ms: number;
-      consumed_at_ms: number | null;
-    }>();
-
-  if (!challenge || challenge.consumed_at_ms !== null) {
-    throw new ApiError(401, "otp_invalid", "Verification code is invalid or already used");
-  }
-  if (challenge.expires_at_ms <= nowMs) {
-    throw new ApiError(401, "otp_expired", "Verification code expired");
-  }
-  if (challenge.attempts >= SERVICE_LIMITS.otpMaxAttempts) {
-    throw new ApiError(429, "otp_attempts_exceeded", "Too many wrong attempts; request a new code");
-  }
-
-  const expectedHash = await hmacSha256Hex(env.OTP_PEPPER, `${challenge.id}:${code}`);
-  if (!timingSafeEqualString(expectedHash, challenge.code_hash)) {
-    await env.DB.prepare("UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?")
-      .bind(challenge.id)
-      .run();
-    throw new ApiError(401, "otp_invalid", "Incorrect verification code");
-  }
-
-  await env.DB.prepare("UPDATE otp_challenges SET consumed_at_ms = ? WHERE id = ?")
-    .bind(nowMs, challenge.id)
-    .run();
-
-  let user = await env.DB.prepare(
-    "SELECT id, email_normalized, display_name, timezone_id FROM users WHERE email_normalized = ? AND deleted_at_ms IS NULL",
-  )
-    .bind(email)
-    .first<{ id: string; email_normalized: string; display_name: string; timezone_id: string }>();
-
-  let isNewUser = false;
-  if (!user) {
-    isNewUser = true;
-    const defaultName =
-      typeof body.displayName === "string" && body.displayName.trim()
-        ? sanitizeDisplayText(body.displayName, 64)
-        : sanitizeDisplayText(email.split("@")[0] ?? "User", 64) || "User";
-    const tz =
-      typeof body.timezoneId === "string" && isValidTimeZone(body.timezoneId)
-        ? body.timezoneId
-        : "UTC";
-    const userId = crypto.randomUUID();
-    await env.DB.prepare(
-      `INSERT INTO users (id, email_normalized, display_name, timezone_id, created_at_ms, updated_at_ms)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(userId, email, defaultName, tz, nowMs, nowMs)
-      .run();
-    user = { id: userId, email_normalized: email, display_name: defaultName, timezone_id: tz };
-  }
-
+async function createDevice(
+  env: Env,
+  request: Request,
+  userId: string,
+  body: { deviceLabel?: string; appVersion?: string; fcmToken?: string },
+  nowMs: number,
+): Promise<string> {
   const deviceId = crypto.randomUUID();
   const deviceLabel =
     typeof body.deviceLabel === "string" && body.deviceLabel.trim()
@@ -208,15 +110,188 @@ export async function handleVerifyOtp(request: Request, env: Env, nowMs: number)
     `INSERT INTO devices (id, user_id, platform, device_label, fcm_token, app_version, last_seen_at_ms, created_at_ms)
      VALUES (?, ?, 'android', ?, ?, ?, ?, ?)`,
   )
-    .bind(deviceId, user.id, deviceLabel, fcmToken, appVersion, nowMs, nowMs)
+    .bind(deviceId, userId, deviceLabel, fcmToken, appVersion, nowMs, nowMs)
     .run();
+  return deviceId;
+}
 
+export async function handleRegister(request: Request, env: Env, nowMs: number): Promise<Response> {
+  const { body } = await readJsonBody<{
+    email?: string;
+    password?: string;
+    displayName?: string;
+    timezoneId?: string;
+    deviceLabel?: string;
+    appVersion?: string;
+    fcmToken?: string;
+  }>(request, 8_192);
+
+  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  if (!EMAIL_REGEX.test(email) || email.length > 160) {
+    throw new ApiError(400, "invalid_email", "Provide a valid email address");
+  }
+  const password = validatePassword(body.password);
+
+  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ipHash = await sha256Hex(clientIp);
+  await checkRateLimit(
+    env.DB,
+    `auth:register:ip:${ipHash}`,
+    SERVICE_LIMITS.authRegisterRatePerIpPerHour,
+    60 * 60 * 1000,
+    nowMs,
+  );
+
+  const existing = await env.DB.prepare(
+    "SELECT id FROM users WHERE email_normalized = ? AND deleted_at_ms IS NULL",
+  )
+    .bind(email)
+    .first<{ id: string }>();
+  if (existing) {
+    throw new ApiError(409, "email_in_use", "An account with that email already exists");
+  }
+
+  const displayName =
+    typeof body.displayName === "string" && body.displayName.trim()
+      ? sanitizeDisplayText(body.displayName, 64)
+      : sanitizeDisplayText(email.split("@")[0] ?? "User", 64) || "User";
+  const timezoneId =
+    typeof body.timezoneId === "string" && isValidTimeZone(body.timezoneId)
+      ? body.timezoneId
+      : "UTC";
+
+  const userId = crypto.randomUUID();
+  const recoveryCode = randomRecoveryCode();
+  const [pw, recoveryHash] = await Promise.all([
+    hashPassword(env.PASSWORD_PEPPER, password, undefined, SERVICE_LIMITS.passwordPbkdf2Iterations),
+    hashRecoveryCode(env.PASSWORD_PEPPER, userId, recoveryCode),
+  ]);
+
+  try {
+    await env.DB.prepare(
+      `INSERT INTO users (
+        id, email_normalized, display_name, timezone_id,
+        password_hash, password_salt, password_iterations, recovery_code_hash, password_updated_at_ms,
+        created_at_ms, updated_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        userId,
+        email,
+        displayName,
+        timezoneId,
+        pw.hashHex,
+        pw.saltHex,
+        pw.iterations,
+        recoveryHash,
+        nowMs,
+        nowMs,
+        nowMs,
+      )
+      .run();
+  } catch (err) {
+    if (String(err).includes("UNIQUE constraint failed")) {
+      throw new ApiError(409, "email_in_use", "An account with that email already exists");
+    }
+    throw err;
+  }
+
+  const deviceId = await createDevice(env, request, userId, body, nowMs);
+  const tokens = await issueSessionTokens(env, { userId, deviceId, nowMs });
+
+  return jsonOk(
+    {
+      ...tokens,
+      deviceId,
+      isNewUser: true,
+      recoveryCode,
+      user: {
+        id: userId,
+        email,
+        displayName,
+        timezoneId,
+      },
+    },
+    201,
+  );
+}
+
+export async function handleLogin(request: Request, env: Env, nowMs: number): Promise<Response> {
+  const { body } = await readJsonBody<{
+    email?: string;
+    password?: string;
+    deviceLabel?: string;
+    appVersion?: string;
+    fcmToken?: string;
+  }>(request, 8_192);
+
+  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  if (!EMAIL_REGEX.test(email) || email.length > 160 || !password) {
+    throw new ApiError(400, "invalid_credentials", "Provide a valid email and password");
+  }
+
+  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ipHash = await sha256Hex(clientIp);
+  await checkRateLimit(
+    env.DB,
+    `auth:login:ip:${ipHash}`,
+    SERVICE_LIMITS.authLoginRatePerIpPerHour,
+    60 * 60 * 1000,
+    nowMs,
+  );
+  await checkRateLimit(
+    env.DB,
+    `auth:login:email:${email}`,
+    SERVICE_LIMITS.authLoginRatePerEmailPerHour,
+    60 * 60 * 1000,
+    nowMs,
+  );
+
+  const user = await env.DB.prepare(
+    `SELECT id, email_normalized, display_name, timezone_id, password_hash, password_salt, password_iterations
+     FROM users WHERE email_normalized = ? AND deleted_at_ms IS NULL`,
+  )
+    .bind(email)
+    .first<{
+      id: string;
+      email_normalized: string;
+      display_name: string;
+      timezone_id: string;
+      password_hash: string;
+      password_salt: string;
+      password_iterations: number;
+    }>();
+
+  if (!user) {
+    // Run equivalent PBKDF2 work so missing emails do not return faster.
+    await hashPassword(
+      env.PASSWORD_PEPPER,
+      password,
+      "00000000000000000000000000000000",
+      SERVICE_LIMITS.passwordPbkdf2Iterations,
+    );
+    throw new ApiError(401, "invalid_credentials", "Incorrect email or password");
+  }
+
+  const ok = await verifyPassword(
+    env.PASSWORD_PEPPER,
+    password,
+    user.password_hash,
+    user.password_salt,
+    user.password_iterations,
+  );
+  if (!ok) {
+    throw new ApiError(401, "invalid_credentials", "Incorrect email or password");
+  }
+
+  const deviceId = await createDevice(env, request, user.id, body, nowMs);
   const tokens = await issueSessionTokens(env, { userId: user.id, deviceId, nowMs });
 
   return jsonOk({
     ...tokens,
     deviceId,
-    isNewUser,
+    isNewUser: false,
     user: {
       id: user.id,
       email: user.email_normalized,
@@ -224,6 +299,87 @@ export async function handleVerifyOtp(request: Request, env: Env, nowMs: number)
       timezoneId: user.timezone_id,
     },
   });
+}
+
+export async function handleResetPassword(
+  request: Request,
+  env: Env,
+  nowMs: number,
+): Promise<Response> {
+  const { body } = await readJsonBody<{
+    email?: string;
+    recoveryCode?: string;
+    newPassword?: string;
+  }>(request, 4_096);
+
+  const email = typeof body.email === "string" ? normalizeEmail(body.email) : "";
+  const normalizedCode =
+    typeof body.recoveryCode === "string" ? normalizeRecoveryCode(body.recoveryCode) : "";
+  if (!EMAIL_REGEX.test(email) || email.length > 160 || normalizedCode.length !== 16) {
+    throw new ApiError(400, "invalid_recovery_request", "Valid email and 16-character recovery code are required");
+  }
+  const newPassword = validatePassword(body.newPassword);
+
+  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const ipHash = await sha256Hex(clientIp);
+  await checkRateLimit(
+    env.DB,
+    `auth:reset:ip:${ipHash}`,
+    SERVICE_LIMITS.authResetRatePerIpPerHour,
+    60 * 60 * 1000,
+    nowMs,
+  );
+  await checkRateLimit(
+    env.DB,
+    `auth:reset:email:${email}`,
+    SERVICE_LIMITS.authResetRatePerEmailPerHour,
+    60 * 60 * 1000,
+    nowMs,
+  );
+
+  const user = await env.DB.prepare(
+    "SELECT id, recovery_code_hash FROM users WHERE email_normalized = ? AND deleted_at_ms IS NULL",
+  )
+    .bind(email)
+    .first<{ id: string; recovery_code_hash: string }>();
+
+  if (!user || !user.recovery_code_hash) {
+    throw new ApiError(401, "invalid_recovery_code", "Invalid email or recovery code");
+  }
+
+  const expectedHash = await hashRecoveryCode(env.PASSWORD_PEPPER, user.id, normalizedCode);
+  if (!timingSafeEqualString(expectedHash, user.recovery_code_hash)) {
+    throw new ApiError(401, "invalid_recovery_code", "Invalid email or recovery code");
+  }
+
+  const nextRecoveryCode = randomRecoveryCode();
+  const [nextPw, nextRecoveryHash] = await Promise.all([
+    hashPassword(env.PASSWORD_PEPPER, newPassword, undefined, SERVICE_LIMITS.passwordPbkdf2Iterations),
+    hashRecoveryCode(env.PASSWORD_PEPPER, user.id, nextRecoveryCode),
+  ]);
+
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE users
+       SET password_hash = ?, password_salt = ?, password_iterations = ?,
+           recovery_code_hash = ?, password_updated_at_ms = ?, updated_at_ms = ?
+       WHERE id = ?`,
+    ).bind(
+      nextPw.hashHex,
+      nextPw.saltHex,
+      nextPw.iterations,
+      nextRecoveryHash,
+      nowMs,
+      nowMs,
+      user.id,
+    ),
+    env.DB.prepare("UPDATE sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL")
+      .bind(nowMs, user.id),
+    env.DB.prepare("UPDATE devices SET fcm_token = NULL, revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL")
+      .bind(nowMs, user.id),
+  ]);
+
+  return jsonOk({ ok: true, recoveryCode: nextRecoveryCode });
 }
 
 export async function handleRefreshToken(request: Request, env: Env, nowMs: number): Promise<Response> {

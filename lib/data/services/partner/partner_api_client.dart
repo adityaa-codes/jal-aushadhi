@@ -86,39 +86,7 @@ class PartnerApiClient {
     return _sendJson(method: 'GET', path: '/v1/config', authenticated: false);
   }
 
-  Future<Map<String, dynamic>> requestOtp(String email) async {
-    return _sendJson(
-      method: 'POST',
-      path: '/v1/auth/request-otp',
-      authenticated: false,
-      body: {'email': email.trim().toLowerCase()},
-    );
-  }
-
-  Future<Map<String, dynamic>> verifyOtp({
-    required String challengeId,
-    required String email,
-    required String code,
-    required String displayName,
-    required String timezoneId,
-    String deviceLabel = 'Android phone',
-    String? fcmToken,
-  }) async {
-    final json = await _sendJson(
-      method: 'POST',
-      path: '/v1/auth/verify-otp',
-      authenticated: false,
-      body: {
-        'challengeId': challengeId,
-        'email': email.trim().toLowerCase(),
-        'code': code.trim(),
-        'displayName': displayName,
-        'timezoneId': timezoneId,
-        'deviceLabel': deviceLabel,
-        'appVersion': AppMetadata.version,
-        'fcmToken': ?fcmToken,
-      },
-    );
+  Future<void> _storeSessionTokens(Map<String, dynamic> json) async {
     final expiresIn = (json['expiresInSeconds'] as num?)?.toInt() ?? 900;
     await _tokenStore.write(
       AuthTokens(
@@ -128,7 +96,71 @@ class PartnerApiClient {
         deviceId: json['deviceId'] as String,
       ),
     );
+  }
+
+  Future<Map<String, dynamic>> register({
+    required String email,
+    required String password,
+    required String displayName,
+    required String timezoneId,
+    String deviceLabel = 'Android phone',
+    String? fcmToken,
+  }) async {
+    final json = await _sendJson(
+      method: 'POST',
+      path: '/v1/auth/register',
+      authenticated: false,
+      body: {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        'displayName': displayName,
+        'timezoneId': timezoneId,
+        'deviceLabel': deviceLabel,
+        'appVersion': AppMetadata.version,
+        'fcmToken': ?fcmToken,
+      },
+    );
+    await _storeSessionTokens(json);
     return json;
+  }
+
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+    String deviceLabel = 'Android phone',
+    String? fcmToken,
+  }) async {
+    final json = await _sendJson(
+      method: 'POST',
+      path: '/v1/auth/login',
+      authenticated: false,
+      body: {
+        'email': email.trim().toLowerCase(),
+        'password': password,
+        'deviceLabel': deviceLabel,
+        'appVersion': AppMetadata.version,
+        'fcmToken': ?fcmToken,
+      },
+    );
+    await _storeSessionTokens(json);
+    return json;
+  }
+
+  Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String recoveryCode,
+    required String newPassword,
+  }) async {
+    return _sendJson(
+      method: 'POST',
+      path: '/v1/auth/reset-password',
+      authenticated: false,
+      body: {
+        'email': email.trim().toLowerCase(),
+        'recoveryCode': recoveryCode.trim(),
+        'newPassword': newPassword,
+      },
+    );
   }
 
   Future<void> logout() async {
@@ -344,26 +376,16 @@ class PartnerApiClient {
     );
   }
 
-  Future<Map<String, dynamic>> requestEmailChange(String newEmail) {
-    return _sendJson(
-      method: 'POST',
-      path: '/v1/me/email/request-change',
-      body: {'newEmail': newEmail.trim().toLowerCase()},
-    );
-  }
-
-  Future<Map<String, dynamic>> verifyEmailChange({
-    required String challengeId,
+  Future<Map<String, dynamic>> changeEmail({
+    required String currentPassword,
     required String newEmail,
-    required String code,
   }) {
     return _sendJson(
       method: 'POST',
-      path: '/v1/me/email/verify-change',
+      path: '/v1/me/email/change',
       body: {
-        'challengeId': challengeId,
+        'currentPassword': currentPassword,
         'newEmail': newEmail.trim().toLowerCase(),
-        'code': code.trim(),
       },
     );
   }

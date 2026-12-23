@@ -1,15 +1,13 @@
 import {
   EMAIL_REGEX,
-  SERVICE_LIMITS,
   isValidTimeZone,
   normalizeEmail,
   sanitizeDisplayText,
 } from "../bounds";
-import { hmacSha256Hex, randomOtpCode, randomToken, sha256Hex, timingSafeEqualString } from "../crypto";
-import { sendEmailChangedAlert, sendOtpEmail } from "../email";
+import { verifyPassword } from "../crypto";
 import type { AuthenticatedContext, Env } from "../env";
 import { ApiError, jsonOk } from "../errors";
-import { checkRateLimit, readJsonBody } from "../http";
+import { readJsonBody } from "../http";
 
 export async function handleGetMe(env: Env, auth: AuthenticatedContext): Promise<Response> {
   const devices = await env.DB.prepare(
@@ -113,16 +111,40 @@ export async function handlePatchMe(
   });
 }
 
-export async function handleRequestEmailChange(
+export async function handleChangeEmail(
   request: Request,
   env: Env,
   auth: AuthenticatedContext,
   nowMs: number,
 ): Promise<Response> {
-  const { body } = await readJsonBody<{ newEmail?: string }>(request, 4_096);
+  const { body } = await readJsonBody<{ currentPassword?: string; newEmail?: string }>(request, 4_096);
   const newEmail = typeof body.newEmail === "string" ? normalizeEmail(body.newEmail) : "";
-  if (!EMAIL_REGEX.test(newEmail) || newEmail === auth.email) {
+  const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  if (!EMAIL_REGEX.test(newEmail) || newEmail.length > 160 || newEmail === auth.email) {
     throw new ApiError(400, "invalid_email", "Provide a different valid email address");
+  }
+  if (!currentPassword) {
+    throw new ApiError(400, "invalid_password", "Current password is required");
+  }
+
+  const user = await env.DB.prepare(
+    "SELECT password_hash, password_salt, password_iterations FROM users WHERE id = ? AND deleted_at_ms IS NULL",
+  )
+    .bind(auth.userId)
+    .first<{ password_hash: string; password_salt: string; password_iterations: number }>();
+  if (!user) {
+    throw new ApiError(404, "user_not_found", "Account not found");
+  }
+
+  const ok = await verifyPassword(
+    env.PASSWORD_PEPPER,
+    currentPassword,
+    user.password_hash,
+    user.password_salt,
+    user.password_iterations,
+  );
+  if (!ok) {
+    throw new ApiError(401, "invalid_credentials", "Current password is incorrect");
   }
 
   const existing = await env.DB.prepare(
@@ -134,123 +156,22 @@ export async function handleRequestEmailChange(
     throw new ApiError(409, "email_in_use", "That email is already registered");
   }
 
-  await checkRateLimit(
-    env.DB,
-    `email_change:${auth.userId}`,
-    SERVICE_LIMITS.otpRatePerEmailPerHour,
-    60 * 60 * 1000,
-    nowMs,
-  );
-
-  const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
-  const ipHash = await sha256Hex(clientIp);
-  const challengeId = crypto.randomUUID();
-  const code = randomOtpCode(SERVICE_LIMITS.otpLength);
-  const codeHash = await hmacSha256Hex(env.OTP_PEPPER, `${challengeId}:${code}`);
-
-  await env.DB.prepare(
-    `INSERT INTO otp_challenges (id, email_normalized, purpose, user_id, code_hash, attempts, expires_at_ms, request_ip_hash, created_at_ms)
-     VALUES (?, ?, 'change_email', ?, ?, 0, ?, ?, ?)`,
-  )
-    .bind(challengeId, newEmail, auth.userId, codeHash, nowMs + SERVICE_LIMITS.otpTtlMs, ipHash, nowMs)
-    .run();
-
-  await sendOtpEmail(env, newEmail, code, "change_email");
-  return jsonOk({ challengeId, expiresInSeconds: Math.floor(SERVICE_LIMITS.otpTtlMs / 1000) });
-}
-
-export async function handleVerifyEmailChange(
-  request: Request,
-  env: Env,
-  auth: AuthenticatedContext,
-  nowMs: number,
-): Promise<Response> {
-  const { body } = await readJsonBody<{ challengeId?: string; newEmail?: string; code?: string }>(request, 4_096);
-  const challengeId = typeof body.challengeId === "string" ? body.challengeId.trim() : "";
-  const newEmail = typeof body.newEmail === "string" ? normalizeEmail(body.newEmail) : "";
-  const code = typeof body.code === "string" ? body.code.trim() : "";
-
-  const challenge = await env.DB.prepare(
-    `SELECT id, code_hash, attempts, expires_at_ms, consumed_at_ms
-     FROM otp_challenges
-     WHERE id = ? AND email_normalized = ? AND purpose = 'change_email' AND user_id = ?`,
-  )
-    .bind(challengeId, newEmail, auth.userId)
-    .first<{
-      id: string;
-      code_hash: string;
-      attempts: number;
-      expires_at_ms: number;
-      consumed_at_ms: number | null;
-    }>();
-
-  if (!challenge || challenge.consumed_at_ms !== null || challenge.expires_at_ms <= nowMs) {
-    throw new ApiError(401, "otp_invalid", "Verification code is invalid or expired");
-  }
-  if (challenge.attempts >= SERVICE_LIMITS.otpMaxAttempts) {
-    throw new ApiError(429, "otp_attempts_exceeded", "Too many wrong attempts");
-  }
-  const expectedHash = await hmacSha256Hex(env.OTP_PEPPER, `${challenge.id}:${code}`);
-  if (!timingSafeEqualString(expectedHash, challenge.code_hash)) {
-    await env.DB.prepare("UPDATE otp_challenges SET attempts = attempts + 1 WHERE id = ?")
-      .bind(challenge.id)
-      .run();
-    throw new ApiError(401, "otp_invalid", "Incorrect verification code");
-  }
-
-  const revokeToken = randomToken(32);
-  const revokeTokenHash = await sha256Hex(revokeToken);
-  const oldEmail = auth.email;
-
+  // Keep the current device signed in and revoke every other active session/device.
   await env.DB.batch([
-    env.DB.prepare("UPDATE otp_challenges SET consumed_at_ms = ? WHERE id = ?").bind(nowMs, challenge.id),
     env.DB.prepare("UPDATE users SET email_normalized = ?, updated_at_ms = ? WHERE id = ?").bind(
       newEmail,
       nowMs,
       auth.userId,
     ),
     env.DB.prepare(
-      `INSERT INTO security_action_tokens (id, user_id, action, token_hash, expires_at_ms, created_at_ms)
-       VALUES (?, ?, 'revoke_all_sessions', ?, ?, ?)`,
-    ).bind(crypto.randomUUID(), auth.userId, revokeTokenHash, nowMs + SERVICE_LIMITS.securityTokenTtlMs, nowMs),
+      "UPDATE sessions SET revoked_at_ms = ? WHERE user_id = ? AND id <> ? AND revoked_at_ms IS NULL",
+    ).bind(nowMs, auth.userId, auth.sessionId),
+    env.DB.prepare(
+      "UPDATE devices SET fcm_token = NULL, revoked_at_ms = ? WHERE user_id = ? AND id <> ? AND revoked_at_ms IS NULL",
+    ).bind(nowMs, auth.userId, auth.deviceId),
   ]);
 
-  await sendEmailChangedAlert(env, oldEmail, newEmail, revokeToken);
   return jsonOk({ ok: true, email: newEmail });
-}
-
-export async function handleRevokeAllSessions(
-  token: string,
-  env: Env,
-  nowMs: number,
-): Promise<Response> {
-  if (!token) {
-    throw new ApiError(400, "missing_token", "Security token is required");
-  }
-  const hash = await sha256Hex(token);
-  const row = await env.DB.prepare(
-    "SELECT id, user_id, expires_at_ms, used_at_ms FROM security_action_tokens WHERE token_hash = ? AND action = 'revoke_all_sessions'",
-  )
-    .bind(hash)
-    .first<{ id: string; user_id: string; expires_at_ms: number; used_at_ms: number | null }>();
-
-  if (!row || row.used_at_ms !== null || row.expires_at_ms <= nowMs) {
-    throw new ApiError(401, "token_invalid", "Security link is invalid or expired");
-  }
-
-  await env.DB.batch([
-    env.DB.prepare("UPDATE security_action_tokens SET used_at_ms = ? WHERE id = ?").bind(nowMs, row.id),
-    env.DB.prepare("UPDATE sessions SET revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL").bind(
-      nowMs,
-      row.user_id,
-    ),
-    env.DB.prepare("UPDATE devices SET fcm_token = NULL, revoked_at_ms = ? WHERE user_id = ? AND revoked_at_ms IS NULL").bind(
-      nowMs,
-      row.user_id,
-    ),
-  ]);
-
-  return jsonOk({ ok: true, message: "All active sessions have been revoked." });
 }
 
 export async function handleExportAccount(env: Env, auth: AuthenticatedContext): Promise<Response> {

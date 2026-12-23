@@ -1,30 +1,16 @@
 import type { OwnerHubDO } from "./owner_hub_do";
 
-export interface EmailSendMessage {
-  from: { email: string; name?: string } | string;
-  to: string | string[];
-  subject: string;
-  text: string;
-  html?: string;
-}
-
-export interface EmailBinding {
-  send(message: EmailSendMessage): Promise<unknown>;
-}
-
 export interface Env {
   ENVIRONMENT: string;
   PARTNER_MODE_ENABLED: string;
   MIN_APP_VERSION: string;
   MAINTENANCE_MESSAGE?: string;
-  EMAIL_FROM: string;
   API_BASE_URL?: string;
   JWT_SECRET: string;
-  OTP_PEPPER: string;
+  PASSWORD_PEPPER: string;
   FCM_SERVICE_ACCOUNT_JSON?: string;
   DB: D1Database;
   OWNER_HUB: DurableObjectNamespace<OwnerHubDO>;
-  EMAIL?: EmailBinding;
 }
 
 export interface AuthenticatedContext {

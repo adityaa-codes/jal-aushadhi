@@ -1,7 +1,6 @@
 import { env } from "cloudflare:workers";
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
-import { hmacSha256Hex, sha256Hex } from "../src/crypto";
 import type { Env } from "../src/env";
 import { routeRequest } from "../src/index";
 import { runRetentionPrune } from "../src/retention";
@@ -33,11 +32,9 @@ async function resetDb(testEnv: Env): Promise<void> {
     "hydration_profiles",
     "partner_links",
     "invites",
-    "security_action_tokens",
     "sessions",
     "devices",
     "rate_limits",
-    "otp_challenges",
     "users",
   ];
   for (const t of tables) {
@@ -84,33 +81,21 @@ async function signInUser(
   displayName: string,
   timezoneId = "Asia/Kolkata",
   nowMs = Date.now(),
-): Promise<{ accessToken: string; refreshToken: string; userId: string }> {
-  const reqRes = await callApi(testEnv, "/v1/auth/request-otp", {
+  password = "CorrectHorseBattery1!",
+): Promise<{ accessToken: string; refreshToken: string; userId: string; recoveryCode: string }> {
+  const regRes = await callApi(testEnv, "/v1/auth/register", {
     method: "POST",
-    body: { email },
+    body: { email, password, displayName, timezoneId },
     headers: { "CF-Connecting-IP": "203.0.113.10" },
     nowMs,
   });
-  expect(reqRes.status).toBe(200);
-  const challengeId = reqRes.json["challengeId"] as string;
-  // Seed known code hash for deterministic verification in tests.
-  const knownCode = "123456";
-  const knownHash = await hmacSha256Hex(testEnv.OTP_PEPPER, `${challengeId}:${knownCode}`);
-  await testEnv.DB.prepare("UPDATE otp_challenges SET code_hash = ? WHERE id = ?")
-    .bind(knownHash, challengeId)
-    .run();
-
-  const verifyRes = await callApi(testEnv, "/v1/auth/verify-otp", {
-    method: "POST",
-    body: { challengeId, email, code: knownCode, displayName, timezoneId },
-    nowMs: nowMs + 1000,
-  });
-  expect(verifyRes.status).toBe(200);
-  const user = verifyRes.json["user"] as { id: string };
+  expect(regRes.status).toBe(201);
+  const user = regRes.json["user"] as { id: string };
   return {
-    accessToken: verifyRes.json["accessToken"] as string,
-    refreshToken: verifyRes.json["refreshToken"] as string,
+    accessToken: regRes.json["accessToken"] as string,
+    refreshToken: regRes.json["refreshToken"] as string,
     userId: user.id,
+    recoveryCode: regRes.json["recoveryCode"] as string,
   };
 }
 
@@ -127,62 +112,50 @@ describe("jal-aushadhi-api", () => {
     expect(cfg.status).toBe(200);
     expect(cfg.json["partnerModeEnabled"]).toBe(true);
 
-    const upgrade = await callApi(testEnv, "/v1/auth/request-otp", {
+    const upgrade = await callApi(testEnv, "/v1/auth/login", {
       method: "POST",
-      body: { email: "a@example.com" },
+      body: { email: "a@example.com", password: "password123" },
       headers: { "X-Client-Version": "1.1.0" },
     });
     expect(upgrade.status).toBe(426);
 
     const paused = await callApi(
       { ...testEnv, PARTNER_MODE_ENABLED: "false", MAINTENANCE_MESSAGE: "Maintenance" },
-      "/v1/auth/request-otp",
-      { method: "POST", body: { email: "a@example.com" } },
+      "/v1/auth/login",
+      { method: "POST", body: { email: "a@example.com", password: "password123" } },
     );
     expect(paused.status).toBe(503);
   });
 
-  it("handles OTP cooldown, attempt lockout, refresh rotation, and reuse revocation", async () => {
+  it("handles email/password auth, recovery code reset, refresh rotation, and reuse revocation", async () => {
     const now = Date.now();
-    const first = await callApi(testEnv, "/v1/auth/request-otp", {
+    const user = await signInUser(testEnv, "rotate@example.com", "Alice", "UTC", now, "StrongPass#1");
+
+    const dup = await callApi(testEnv, "/v1/auth/register", {
       method: "POST",
-      body: { email: "lockout@example.com" },
+      body: { email: "rotate@example.com", password: "AnotherStrongPassword#2" },
       headers: { "CF-Connecting-IP": "198.51.100.1" },
-      nowMs: now,
+      nowMs: now + 500,
     });
-    expect(first.status).toBe(200);
+    expect(dup.status).toBe(409);
 
-    const cooldown = await callApi(testEnv, "/v1/auth/request-otp", {
+    const badPass = await callApi(testEnv, "/v1/auth/login", {
       method: "POST",
-      body: { email: "lockout@example.com" },
+      body: { email: "rotate@example.com", password: "WrongPassword" },
       headers: { "CF-Connecting-IP": "198.51.100.1" },
-      nowMs: now + 5_000,
+      nowMs: now + 1000,
     });
-    expect(cooldown.status).toBe(429);
+    expect(badPass.status).toBe(401);
 
-    const challengeId = first.json["challengeId"] as string;
-    const validHash = await hmacSha256Hex(testEnv.OTP_PEPPER, `${challengeId}:654321`);
-    await testEnv.DB.prepare("UPDATE otp_challenges SET code_hash = ? WHERE id = ?")
-      .bind(validHash, challengeId)
-      .run();
-
-    for (let i = 0; i < 5; i += 1) {
-      const bad = await callApi(testEnv, "/v1/auth/verify-otp", {
-        method: "POST",
-        body: { challengeId, email: "lockout@example.com", code: "000000" },
-        nowMs: now + 10_000 + i,
-      });
-      expect(bad.status).toBe(401);
-    }
-    const locked = await callApi(testEnv, "/v1/auth/verify-otp", {
+    const missingUser = await callApi(testEnv, "/v1/auth/login", {
       method: "POST",
-      body: { challengeId, email: "lockout@example.com", code: "654321" },
-      nowMs: now + 11_000,
+      body: { email: "nobody@example.com", password: "WrongPassword" },
+      headers: { "CF-Connecting-IP": "198.51.100.1" },
+      nowMs: now + 1100,
     });
-    expect(locked.status).toBe(429);
+    expect(missingUser.status).toBe(401);
 
-    // Sign in properly and test refresh rotation + reuse revocation.
-    const user = await signInUser(testEnv, "rotate@example.com", "Alice", "UTC", now);
+    // Refresh rotation + reuse revocation.
     const rot = await callApi(testEnv, "/v1/auth/refresh", {
       method: "POST",
       body: { refreshToken: user.refreshToken },
@@ -191,7 +164,6 @@ describe("jal-aushadhi-api", () => {
     expect(rot.status).toBe(200);
     const newRefresh = rot.json["refreshToken"] as string;
 
-    // Reusing the old refresh token revokes the entire session chain.
     const reuse = await callApi(testEnv, "/v1/auth/refresh", {
       method: "POST",
       body: { refreshToken: user.refreshToken },
@@ -204,6 +176,55 @@ describe("jal-aushadhi-api", () => {
       nowMs: now + 4_000,
     });
     expect(nextTry.status).toBe(401);
+
+    // Recovery code resets password, rotates recovery code, and revokes old sessions.
+    const loginAgain = await callApi(testEnv, "/v1/auth/login", {
+      method: "POST",
+      body: { email: "rotate@example.com", password: "StrongPass#1" },
+      headers: { "CF-Connecting-IP": "198.51.100.2" },
+      nowMs: now + 5_000,
+    });
+    expect(loginAgain.status).toBe(200);
+    const oldAccess = loginAgain.json["accessToken"] as string;
+
+    const reset = await callApi(testEnv, "/v1/auth/reset-password", {
+      method: "POST",
+      body: {
+        email: "rotate@example.com",
+        recoveryCode: user.recoveryCode,
+        newPassword: "NewStrongPass#2",
+      },
+      headers: { "CF-Connecting-IP": "198.51.100.2" },
+      nowMs: now + 6_000,
+    });
+    expect(reset.status).toBe(200);
+    expect(reset.json["recoveryCode"]).not.toBe(user.recoveryCode);
+
+    const oldSessionAfter = await callApi(testEnv, "/v1/me", {
+      token: oldAccess,
+      nowMs: now + 7_000,
+    });
+    expect(oldSessionAfter.status).toBe(401);
+
+    const oldCodeReuse = await callApi(testEnv, "/v1/auth/reset-password", {
+      method: "POST",
+      body: {
+        email: "rotate@example.com",
+        recoveryCode: user.recoveryCode,
+        newPassword: "ThirdStrongPass#3",
+      },
+      headers: { "CF-Connecting-IP": "198.51.100.2" },
+      nowMs: now + 7_500,
+    });
+    expect(oldCodeReuse.status).toBe(401);
+
+    const loginNew = await callApi(testEnv, "/v1/auth/login", {
+      method: "POST",
+      body: { email: "rotate@example.com", password: "NewStrongPass#2" },
+      headers: { "CF-Connecting-IP": "198.51.100.2" },
+      nowMs: now + 8_000,
+    });
+    expect(loginNew.status).toBe(200);
   });
 
   it("enforces pairing RBAC, proposals, stale detection, 409 conflicts, stock deltas, nudge limits, and 410 revocation", async () => {
@@ -486,46 +507,46 @@ describe("jal-aushadhi-api", () => {
     ).toBe(true);
   });
 
-  it("handles email change revocation link, retention prune, and account deletion cascade", async () => {
+  it("handles password-confirmed email change revoking other sessions, retention prune, and account deletion cascade", async () => {
     const now = Date.now();
-    const user = await signInUser(testEnv, "old@example.com", "Old", "UTC", now);
-
-    const chg = await callApi(testEnv, "/v1/me/email/request-change", {
+    const user = await signInUser(testEnv, "old@example.com", "Old", "UTC", now, "OldPass#123");
+    const otherLogin = await callApi(testEnv, "/v1/auth/login", {
       method: "POST",
-      token: user.accessToken,
-      body: { newEmail: "new@example.com" },
-      nowMs: now,
+      body: { email: "old@example.com", password: "OldPass#123", deviceLabel: "Tablet" },
+      headers: { "CF-Connecting-IP": "198.51.100.9" },
+      nowMs: now + 500,
     });
-    expect(chg.status).toBe(200);
-    const challengeId = chg.json["challengeId"] as string;
-    const hash = await hmacSha256Hex(testEnv.OTP_PEPPER, `${challengeId}:777888`);
-    await testEnv.DB.prepare("UPDATE otp_challenges SET code_hash = ? WHERE id = ?")
-      .bind(hash, challengeId)
-      .run();
-    const ver = await callApi(testEnv, "/v1/me/email/verify-change", {
+    expect(otherLogin.status).toBe(200);
+    const otherAccess = otherLogin.json["accessToken"] as string;
+
+    const badChg = await callApi(testEnv, "/v1/me/email/change", {
       method: "POST",
       token: user.accessToken,
-      body: { challengeId, newEmail: "new@example.com", code: "777888" },
+      body: { currentPassword: "WrongPassword", newEmail: "new@example.com" },
       nowMs: now + 1000,
     });
-    expect(ver.status).toBe(200);
+    expect(badChg.status).toBe(401);
 
-    // Seed a known revoke token and verify it kills existing sessions.
-    const rawRevoke = "known-revoke-token-123456";
-    await testEnv.DB.prepare(
-      "INSERT INTO security_action_tokens (id, user_id, action, token_hash, expires_at_ms, created_at_ms) VALUES (?, ?, 'revoke_all_sessions', ?, ?, ?)",
-    )
-      .bind(crypto.randomUUID(), user.userId, await sha256Hex(rawRevoke), now + 60_000, now)
-      .run();
-    const revAll = await callApi(testEnv, `/v1/me/security/revoke-all?token=${rawRevoke}`, {
+    const chg = await callApi(testEnv, "/v1/me/email/change", {
+      method: "POST",
+      token: user.accessToken,
+      body: { currentPassword: "OldPass#123", newEmail: "new@example.com" },
+      nowMs: now + 1500,
+    });
+    expect(chg.status).toBe(200);
+    expect(chg.json["email"]).toBe("new@example.com");
+
+    // Current session stays valid while other device session is revoked.
+    const currentMe = await callApi(testEnv, "/v1/me", {
+      token: user.accessToken,
       nowMs: now + 2000,
     });
-    expect(revAll.status).toBe(200);
-    const meAfter = await callApi(testEnv, "/v1/me", {
-      token: user.accessToken,
-      nowMs: now + 3000,
+    expect(currentMe.status).toBe(200);
+    const otherMe = await callApi(testEnv, "/v1/me", {
+      token: otherAccess,
+      nowMs: now + 2000,
     });
-    expect(meAfter.status).toBe(401);
+    expect(otherMe.status).toBe(401);
 
     // Verify retention prune deletes old alerts while keeping fresh alerts.
     await testEnv.DB.prepare(
@@ -542,11 +563,17 @@ describe("jal-aushadhi-api", () => {
     const remaining = await testEnv.DB.prepare("SELECT dedup_key FROM alerts").all<{ dedup_key: string }>();
     expect(remaining.results.map((r) => r.dedup_key)).toEqual(["fresh-a"]);
 
-    // Sign back in and delete account permanently.
-    const fresh = await signInUser(testEnv, "new@example.com", "New", "UTC", now + 70_000);
+    // Sign back in with the new email and delete account permanently.
+    const freshLogin = await callApi(testEnv, "/v1/auth/login", {
+      method: "POST",
+      body: { email: "new@example.com", password: "OldPass#123" },
+      headers: { "CF-Connecting-IP": "198.51.100.12" },
+      nowMs: now + 70_000,
+    });
+    expect(freshLogin.status).toBe(200);
     const del = await callApi(testEnv, "/v1/me", {
       method: "DELETE",
-      token: fresh.accessToken,
+      token: freshLogin.json["accessToken"] as string,
       nowMs: now + 75_000,
     });
     expect(del.status).toBe(200);

@@ -17,7 +17,7 @@ import '../../../../domain/models/partner/sync_state.dart';
 import '../../../../domain/models/water_log.dart';
 import 'partner_context_controller.dart';
 
-/// State owner for Partner / Online Mode hub, auth OTP, pairing, proposals, logs, and alerts.
+/// State owner for Partner / Online Mode hub, email/password auth, pairing, proposals, logs, and alerts.
 class PartnerViewModel extends ChangeNotifier {
   PartnerViewModel({
     required this.dependencies,
@@ -42,9 +42,8 @@ class PartnerViewModel extends ChangeNotifier {
   List<SyncConflict> openConflicts = const [];
   List<SyncDiagnosticEntry> diagnostics = const [];
 
-  // OTP sign-in transient state
-  String? pendingChallengeId;
-  String? pendingEmail;
+  // Transient auth / pairing state
+  String? latestRecoveryCode;
   String? latestInviteCode;
   int? latestInviteExpiresAtMs;
 
@@ -104,61 +103,74 @@ class PartnerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> requestLoginOtp(String email) async {
+  void clearRecoveryCode() {
+    latestRecoveryCode = null;
+    notifyListeners();
+  }
+
+  Future<OptInResolution?> registerAccount({
+    required String email,
+    required String password,
+    required String displayName,
+    required String timezoneId,
+    bool? uploadExistingLocalData,
+  }) async {
     errorMessage = null;
     statusMessage = null;
+    latestRecoveryCode = null;
     isSyncing = true;
     notifyListeners();
     try {
-      final res = await dependencies.partnerApiClient.requestOtp(email);
-      pendingChallengeId = res['challengeId'] as String?;
-      pendingEmail = email.trim().toLowerCase();
-      statusMessage = '6-digit code sent to $pendingEmail';
-      return true;
+      final res = await dependencies.partnerApiClient.register(
+        email: email,
+        password: password,
+        displayName: displayName,
+        timezoneId: timezoneId,
+      );
+      latestRecoveryCode = res['recoveryCode'] as String?;
+      final resolution = await dependencies.syncEngine.completeSignIn(
+        verifyResponse: res,
+        timezoneId: timezoneId,
+        uploadExistingLocalData: uploadExistingLocalData,
+      );
+      if (resolution == OptInResolution.ready) {
+        statusMessage = 'partner mode enabled; save your recovery code';
+        await loadLocalState();
+      }
+      return resolution;
     } on PartnerApiException catch (e) {
       errorMessage = e.message;
-      return false;
+      return null;
     } catch (e) {
-      errorMessage = 'network error sending code: $e';
-      return false;
+      errorMessage = 'account creation failed: $e';
+      return null;
     } finally {
       isSyncing = false;
       notifyListeners();
     }
   }
 
-  Future<OptInResolution?> verifyLoginOtp({
-    required String code,
-    required String displayName,
+  Future<OptInResolution?> loginAccount({
+    required String email,
+    required String password,
     required String timezoneId,
-    bool? uploadExistingLocalData,
     bool? mergeCustomLocalIntoCloud,
   }) async {
-    if (pendingChallengeId == null || pendingEmail == null) {
-      errorMessage = 'request a verification code first';
-      notifyListeners();
-      return null;
-    }
     errorMessage = null;
     statusMessage = null;
     isSyncing = true;
     notifyListeners();
     try {
-      final res = await dependencies.partnerApiClient.verifyOtp(
-        challengeId: pendingChallengeId!,
-        email: pendingEmail!,
-        code: code,
-        displayName: displayName,
-        timezoneId: timezoneId,
+      final res = await dependencies.partnerApiClient.login(
+        email: email,
+        password: password,
       );
       final resolution = await dependencies.syncEngine.completeSignIn(
         verifyResponse: res,
         timezoneId: timezoneId,
-        uploadExistingLocalData: uploadExistingLocalData,
         mergeCustomLocalIntoCloud: mergeCustomLocalIntoCloud,
       );
       if (resolution == OptInResolution.ready) {
-        pendingChallengeId = null;
         statusMessage = 'partner mode enabled';
         await loadLocalState();
       }
@@ -167,7 +179,38 @@ class PartnerViewModel extends ChangeNotifier {
       errorMessage = e.message;
       return null;
     } catch (e) {
-      errorMessage = 'verification failed: $e';
+      errorMessage = 'sign-in failed: $e';
+      return null;
+    } finally {
+      isSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> resetPasswordWithRecoveryCode({
+    required String email,
+    required String recoveryCode,
+    required String newPassword,
+  }) async {
+    errorMessage = null;
+    statusMessage = null;
+    latestRecoveryCode = null;
+    isSyncing = true;
+    notifyListeners();
+    try {
+      final res = await dependencies.partnerApiClient.resetPassword(
+        email: email,
+        recoveryCode: recoveryCode,
+        newPassword: newPassword,
+      );
+      latestRecoveryCode = res['recoveryCode'] as String?;
+      statusMessage = 'password updated; save your new recovery code';
+      return latestRecoveryCode;
+    } on PartnerApiException catch (e) {
+      errorMessage = e.message;
+      return null;
+    } catch (e) {
+      errorMessage = 'password reset failed: $e';
       return null;
     } finally {
       isSyncing = false;
@@ -433,34 +476,20 @@ class PartnerViewModel extends ChangeNotifier {
     }
   }
 
-  Future<String?> requestEmailChange(String newEmail) async {
-    try {
-      final res = await dependencies.partnerApiClient.requestEmailChange(newEmail);
-      statusMessage = 'code sent to ${newEmail.trim().toLowerCase()}';
-      notifyListeners();
-      return res['challengeId'] as String?;
-    } on PartnerApiException catch (e) {
-      errorMessage = e.message;
-      notifyListeners();
-      return null;
-    }
-  }
-
-  Future<bool> verifyEmailChange({
-    required String challengeId,
+  Future<bool> changeEmail({
+    required String currentPassword,
     required String newEmail,
-    required String code,
   }) async {
+    errorMessage = null;
     try {
-      final res = await dependencies.partnerApiClient.verifyEmailChange(
-        challengeId: challengeId,
+      final res = await dependencies.partnerApiClient.changeEmail(
+        currentPassword: currentPassword,
         newEmail: newEmail,
-        code: code,
       );
       final updatedEmail = (res['email'] as String?) ?? newEmail.trim().toLowerCase();
       syncState = syncState.copyWith(email: updatedEmail);
       await dependencies.dbService.syncDao.saveSyncState(syncState);
-      statusMessage = 'email updated; old inbox notified';
+      statusMessage = 'email updated; other devices signed out';
       notifyListeners();
       return true;
     } on PartnerApiException catch (e) {
