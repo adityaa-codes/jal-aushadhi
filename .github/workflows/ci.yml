@@ -28,7 +28,7 @@ jobs:
         run: python3 scripts/verify_site.py
 
       - name: Install native build and SQLite libraries
-        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev clang cmake ninja-build pkg-config libgtk-3-dev
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
 
       - name: Install dependencies
         run: flutter pub get
