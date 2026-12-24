@@ -192,14 +192,14 @@ class SyncEngine {
             tsMs: now,
           );
         }
-      } catch (_) {
+      } catch (e) {
         final nextAttempts = item.attempts + 1;
         final backoffSeconds = min(3600, 15 * (1 << min(nextAttempts, 8)));
         await _db.syncDao.markOutboxFailed(
           id: item.id,
           attempts: nextAttempts,
           nextRetryMs: now + backoffSeconds * 1000,
-          error: 'network_error',
+          error: 'network_error:${e.runtimeType}',
         );
         failedTransient += 1;
       }

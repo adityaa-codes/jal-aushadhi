@@ -64,7 +64,10 @@ class FcmPushTransport implements PartnerPushTransport {
       // Backend sends FCM HTTP v1 `message.token`; keep token API until FID migration.
       // ignore: deprecated_member_use
       return await FirebaseMessaging.instance.getToken();
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('FcmPushTransport getToken failed: $e');
+      }
       return null;
     }
   }

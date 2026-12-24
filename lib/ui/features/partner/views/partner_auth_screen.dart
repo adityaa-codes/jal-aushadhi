@@ -40,11 +40,6 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
     super.dispose();
   }
 
-  String _resolveTimezoneId() {
-    final tz = DateTime.now().timeZoneName;
-    return tz.contains('/') ? tz : 'UTC';
-  }
-
   Future<bool?> _showMergeOrCloudOnlyDialog() {
     return showDialog<bool>(
       context: context,
@@ -196,10 +191,12 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
         setState(() => _localValidationError = 'enter your password');
         return;
       }
+      final timezoneId = await widget.viewModel.resolveDeviceTimezoneId();
+      if (!mounted) return;
       final resolution = await widget.viewModel.loginAccount(
         email: email,
         password: password,
-        timezoneId: _resolveTimezoneId(),
+        timezoneId: timezoneId,
         mergeCustomLocalIntoCloud: mergeCustomLocalIntoCloud,
       );
       if (!mounted || resolution == null) return;
@@ -223,11 +220,13 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
       final name = _nameCtrl.text.trim().isEmpty
           ? email.split('@').first
           : _nameCtrl.text.trim();
+      final timezoneId = await widget.viewModel.resolveDeviceTimezoneId();
+      if (!mounted) return;
       final resolution = await widget.viewModel.registerAccount(
         email: email,
         password: password,
         displayName: name,
-        timezoneId: _resolveTimezoneId(),
+        timezoneId: timezoneId,
         uploadExistingLocalData: _uploadExistingLocal,
       );
       if (!mounted || resolution == null) return;

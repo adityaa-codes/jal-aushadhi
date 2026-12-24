@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 /// Server-enforced permission scopes for a linked partner.
 class PartnerScopes {
@@ -50,7 +51,11 @@ class PartnerScopes {
       if (decoded is Map<String, dynamic>) {
         return PartnerScopes.fromJson(decoded);
       }
-    } catch (_) {}
+    } on FormatException catch (e) {
+      if (kDebugMode) {
+        debugPrint('PartnerScopes.fromJsonString invalid JSON: $e');
+      }
+    }
     return const PartnerScopes();
   }
 }
@@ -97,7 +102,11 @@ class PartnerAlertPrefs {
       if (decoded is Map<String, dynamic>) {
         return PartnerAlertPrefs.fromJson(decoded);
       }
-    } catch (_) {}
+    } on FormatException catch (e) {
+      if (kDebugMode) {
+        debugPrint('PartnerAlertPrefs.fromJsonString invalid JSON: $e');
+      }
+    }
     return const PartnerAlertPrefs();
   }
 }

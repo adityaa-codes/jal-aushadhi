@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../data/services/partner/partner_api_client.dart';
@@ -106,6 +107,24 @@ class PartnerViewModel extends ChangeNotifier {
   void clearRecoveryCode() {
     latestRecoveryCode = null;
     notifyListeners();
+  }
+
+  /// Resolves the device's IANA timezone ID via `flutter_timezone`, defaulting to `UTC`.
+  Future<String> resolveDeviceTimezoneId() async {
+    if (kIsWeb) return 'UTC';
+    try {
+      final info = await FlutterTimezone.getLocalTimezone()
+          .timeout(const Duration(milliseconds: 500));
+      final id = info.identifier.trim();
+      return id.isEmpty ? 'UTC' : id;
+    } on MissingPluginException {
+      return 'UTC';
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Partner timezone lookup fallback to UTC: $e');
+      }
+      return 'UTC';
+    }
   }
 
   Future<OptInResolution?> registerAccount({
@@ -577,7 +596,11 @@ class PartnerViewModel extends ChangeNotifier {
     await dependencies.dbService.partnerDao.markAlertRead(alertId, now);
     try {
       await dependencies.partnerApiClient.markAlertRead(alertId);
-    } catch (_) {}
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('markAlertRead remote sync deferred: $e');
+      }
+    }
     alerts = await dependencies.dbService.partnerDao.getAlerts();
     notifyListeners();
   }
