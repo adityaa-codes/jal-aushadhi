@@ -32,7 +32,7 @@
           <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5" />
         </svg>
         <span>jal aushadhi</span>
-        <span class="brand-badge">privacy v1.1.0+2</span>
+        <span class="brand-badge">privacy v1.2.0+3</span>
       </a>
 
       <nav class="nav-links" aria-label="Main navigation">
@@ -69,7 +69,7 @@
       <article class="policy-article">
         <div class="hero-eyebrow">
           <span class="status-dot" aria-hidden="true"></span>
-          <span>effective date: dec 19, 2026 · matches v1.1.0+2 source</span>
+          <span>effective date: dec 25, 2026 · matches v1.2.0+3 source</span>
         </div>
 
         <h1 class="hero-title privacy-hero-title">
@@ -87,13 +87,13 @@
             <strong>Offline Mode (default):</strong> Jal Aushadhi runs locally with zero accounts, zero outbound network traffic, zero analytics, and zero advertising SDKs. Your medication names, dosages, timestamps, body weight, and hydration intake stay on your device unless you explicitly opt in to Partner Mode.
           </p>
           <p class="policy-prose">
-            <strong>Partner / Online Mode (opt-in, upcoming v1.2.0 on main):</strong> Users who enable Partner Mode with an email and password (no email verification provider is used) sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
+            <strong>Partner / Online Mode (opt-in, v1.2.0+3):</strong> Users who enable Partner Mode with an email and password (no email verification provider is used) sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
           </p>
           <p class="policy-prose">
             <strong>Retention, recovery &amp; deletion:</strong> Server <code>dose_logs</code>, <code>water_logs</code>, and <code>audit_logs</code> expire after 18 months rolling; delivered <code>alerts</code> expire after 30 days. Passwords are stored as salted, peppered PBKDF2-SHA-256 hashes (100,000 iterations). Export JSON or delete your cloud account permanently at any time. Losing both your password and one-time recovery code has no backdoor admin recovery, though on-device SQLite data stays readable offline.
           </p>
           <p class="policy-prose">
-            <strong>Manifest network distinction:</strong> Current release APK <code>v1.1.0+2</code> omits <code>INTERNET</code>. Development builds on <code>main</code> (targeting <code>v1.2.0</code>) declare <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> in <code>android/app/src/main/AndroidManifest.xml</code> strictly for opt-in Partner Mode.
+            <strong>Manifest network distinction:</strong> Starting with <code>v1.2.0+3</code>, <code>android/app/src/main/AndroidManifest.xml</code> declares <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> strictly for opt-in Partner Mode (earlier <code>v1.1.0+2</code> APKs omitted both).
           </p>
           <p class="policy-prose">
             <strong>Clipboard transparency:</strong> Jal Aushadhi never polls or reads your clipboard in the background. Clipboard access occurs strictly when you tap explicit buttons: copying an anonymous system diagnostics summary, copying JSON backup text (or pasting JSON backup text during restore), or copying the public privacy summary URL.
@@ -146,9 +146,9 @@
 
         <section id="section-03" class="policy-section">
           <div class="section-kicker">&sect; 03</div>
-          <h2>hardware &amp; Android manifest permissions (all 10 on main)</h2>
+          <h2>hardware &amp; Android manifest permissions (all 10)</h2>
           <p class="policy-prose">
-            Below are the Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code> on <code>main</code> (<code>v1.1.0+2</code> shipped without the last two network permissions), plus file picker invocation:
+            Below are the Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code> in <code>v1.2.0+3</code> (earlier <code>v1.1.0+2</code> omitted the last two network permissions), plus file picker invocation:
           </p>
           <div class="table-wrap">
             <table>
@@ -193,11 +193,11 @@
                 </tr>
                 <tr>
                   <td><code>INTERNET</code></td>
-                  <td>Used strictly by opt-in Partner / Online Mode on <code>main</code> (absent in offline <code>v1.1.0+2</code>).</td>
+                  <td>Used strictly by opt-in Partner / Online Mode (added in <code>v1.2.0+3</code>).</td>
                 </tr>
                 <tr>
                   <td><code>ACCESS_NETWORK_STATE</code></td>
-                  <td>Checks connectivity before draining the opt-in Partner Mode sync queue (absent in <code>v1.1.0+2</code>).</td>
+                  <td>Checks connectivity before draining the opt-in Partner Mode sync queue (added in <code>v1.2.0+3</code>).</td>
                 </tr>
               </tbody>
             </table>
@@ -255,11 +255,11 @@
                 </tr>
                 <tr>
                   <td>Cloud database or authentication backends</td>
-                  <td>offline default: none · opt-in Partner Mode (<code>main</code>): Cloudflare Workers, D1 &amp; Durable Objects</td>
+                  <td>offline default: none · opt-in Partner Mode: Cloudflare Workers, D1 &amp; Durable Objects</td>
                 </tr>
                 <tr>
-                  <td>Push wakeups (opt-in Partner Mode on <code>main</code>)</td>
-                  <td>Firebase Cloud Messaging (FCM HTTP v1) opaque IDs only; zero medicine names or dosages</td>
+                  <td>Push wakeups (opt-in Partner Mode)</td>
+                  <td>Firebase Cloud Messaging (FCM HTTP v1 via FID) opaque IDs only; zero medicine names or dosages</td>
                 </tr>
               </tbody>
             </table>
