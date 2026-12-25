@@ -92,7 +92,8 @@ class DemoVaultSeeder {
     ];
 
     for (final med in medicines) {
-      await db.insert('medicines', med.toMap());
+      final map = med.toMap()..['isSeedDemo'] = 1;
+      await db.insert('medicines', map);
     }
 
     final waterLogs = [

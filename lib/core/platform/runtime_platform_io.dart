@@ -15,6 +15,8 @@ class RuntimePlatform {
   static bool get isDesktop =>
       !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
+  static bool get isAndroid => !kIsWeb && Platform.isAndroid;
+
   static bool get supportsHomeWidgets => !kIsWeb && Platform.isAndroid;
 
   static String get operatingSystemLabel =>

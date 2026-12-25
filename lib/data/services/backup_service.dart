@@ -102,10 +102,19 @@ class BackupService {
   }
 
   /// Restores a vault backup, verifying SHA-256 integrity and typed table structure.
+  ///
+  /// When [isOnlineMode] is true, full-replace restore is blocked (Q16). Use [mergeVault] instead.
   Future<BackupResult> restoreVault(
     String input, {
+    bool isOnlineMode = false,
     void Function(String step, double progress)? onProgress,
   }) async {
+    if (isOnlineMode) {
+      return const BackupResult(
+        success: false,
+        message: 'full replace restore is blocked in partner mode. use merge missing records or switch offline first.',
+      );
+    }
     onProgress?.call('reading & validating backup format...', 0.15);
     final trimmed = input.trim();
     if (trimmed.isEmpty) {
@@ -201,6 +210,70 @@ class BackupService {
         message: 'database transaction failed during restore: $e',
       );
     }
+  }
+
+  /// Merges missing records from a SHA-256 verified backup without deleting synced rows (Q16).
+  Future<BackupResult> mergeVault(String input) async {
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) {
+      return const BackupResult(success: false, message: 'empty backup payload');
+    }
+    final Object? decoded;
+    try {
+      decoded = json.decode(trimmed);
+    } on FormatException catch (e) {
+      return BackupResult(success: false, message: 'json syntax error: ${e.message}');
+    }
+    if (decoded is! Map<String, dynamic> || !decoded.containsKey('schema')) {
+      return const BackupResult(
+        success: false,
+        message: 'integrity error: missing backup envelope schema and sha-256 checksum',
+      );
+    }
+    final schemaResult = _extractEnvelope(decoded);
+    if (schemaResult case final BackupResult errorResult) {
+      return errorResult;
+    }
+    final envelope = schemaResult as ({String checksum, String payload});
+    final matchedChecksum = _verifyPayloadChecksum(
+      rawPayload: envelope.payload,
+      expectedChecksum: envelope.checksum,
+    );
+    if (matchedChecksum == null) {
+      return const BackupResult(
+        success: false,
+        message: 'integrity error: checksum verification failed. file may be corrupted.',
+      );
+    }
+    final normalizedPayload = envelope.payload.replaceAll('\r\n', '\n');
+    final Object? payloadDecoded;
+    try {
+      payloadDecoded = json.decode(normalizedPayload);
+    } on FormatException catch (e) {
+      return BackupResult(
+        success: false,
+        message: 'invalid backup structure: json syntax error in payload (${e.message})',
+      );
+    }
+    if (payloadDecoded is! Map<String, dynamic>) {
+      return const BackupResult(
+        success: false,
+        message: 'invalid backup structure: payload is not a json object',
+      );
+    }
+    final tableError = _validatePayloadTables(payloadDecoded);
+    if (tableError != null) {
+      return BackupResult(success: false, message: tableError);
+    }
+    final merged = await _db.mergeJsonBackup(normalizedPayload);
+    return BackupResult(
+      success: true,
+      message: 'merged missing records cleanly (sha-256 match)',
+      medicineCount: merged.medicinesAdded,
+      doseLogCount: merged.doseLogsAdded,
+      waterLogCount: merged.waterLogsAdded,
+      checksum: matchedChecksum,
+    );
   }
 
   Object _extractEnvelope(Map<String, dynamic> decoded) {

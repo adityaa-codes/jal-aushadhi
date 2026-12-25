@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <title>jal aushadhi · privacy policy &amp; technical disclosure</title>
-  <meta name="description" content="Official privacy policy for jal aushadhi: offline SQLite architecture, 8 Android permissions, explicit clipboard disclosure, open-source licenses, and security contact." />
+  <meta name="description" content="Official privacy policy for jal aushadhi: offline-first SQLite default, opt-in Partner Mode on Cloudflare D1 with opaque FCM wakeups, 10 Android permissions, and security contact." />
   <link rel="canonical" href="https://jal-aushadhi.pages.dev/privacy" />
 
   <meta property="og:title" content="jal aushadhi · privacy policy" />
@@ -84,10 +84,16 @@
           <div class="section-kicker">&sect; 01</div>
           <h2>zero telemetry, network &amp; explicit clipboard behavior</h2>
           <p class="policy-prose">
-            Jal Aushadhi operates zero servers, zero cloud databases, and zero user accounts. Application logic makes zero outbound network requests. Your medication names, dosages, timestamps, body weight, and hydration intake never leave your device.
+            <strong>Offline Mode (default):</strong> Jal Aushadhi runs locally with zero accounts, zero outbound network traffic, zero analytics, and zero advertising SDKs. Your medication names, dosages, timestamps, body weight, and hydration intake stay on your device unless you explicitly opt in to Partner Mode.
           </p>
           <p class="policy-prose">
-            <strong>Manifest network distinction:</strong> Release manifests in <code>android/app/src/main/AndroidManifest.xml</code> do not declare <code>android.permission.INTERNET</code>. Only the debug manifest (<code>android/app/src/debug/AndroidManifest.xml</code>) declares <code>INTERNET</code> so Flutter development builds can attach a debugger and hot-reload during local development.
+            <strong>Partner / Online Mode (opt-in, upcoming v1.2.0 on main):</strong> Users who enable Partner Mode with an email and password (no email verification provider is used) sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
+          </p>
+          <p class="policy-prose">
+            <strong>Retention, recovery &amp; deletion:</strong> Server <code>dose_logs</code>, <code>water_logs</code>, and <code>audit_logs</code> expire after 18 months rolling; delivered <code>alerts</code> expire after 30 days. Passwords are stored as salted, peppered PBKDF2-SHA-256 hashes (100,000 iterations). Export JSON or delete your cloud account permanently at any time. Losing both your password and one-time recovery code has no backdoor admin recovery, though on-device SQLite data stays readable offline.
+          </p>
+          <p class="policy-prose">
+            <strong>Manifest network distinction:</strong> Current release APK <code>v1.1.0+2</code> omits <code>INTERNET</code>. Development builds on <code>main</code> (targeting <code>v1.2.0</code>) declare <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> in <code>android/app/src/main/AndroidManifest.xml</code> strictly for opt-in Partner Mode.
           </p>
           <p class="policy-prose">
             <strong>Clipboard transparency:</strong> Jal Aushadhi never polls or reads your clipboard in the background. Clipboard access occurs strictly when you tap explicit buttons: copying an anonymous system diagnostics summary, copying JSON backup text (or pasting JSON backup text during restore), or copying the public privacy summary URL.
@@ -140,9 +146,9 @@
 
         <section id="section-03" class="policy-section">
           <div class="section-kicker">&sect; 03</div>
-          <h2>hardware &amp; Android manifest permissions (all 8)</h2>
+          <h2>hardware &amp; Android manifest permissions (all 10 on main)</h2>
           <p class="policy-prose">
-            Below are all eight Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code>, plus file picker invocation:
+            Below are the Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code> on <code>main</code> (<code>v1.1.0+2</code> shipped without the last two network permissions), plus file picker invocation:
           </p>
           <div class="table-wrap">
             <table>
@@ -185,6 +191,14 @@
                   <td><code>VIBRATE</code></td>
                   <td>Plays local tactile haptic feedback on dose/water actions when haptics are enabled.</td>
                 </tr>
+                <tr>
+                  <td><code>INTERNET</code></td>
+                  <td>Used strictly by opt-in Partner / Online Mode on <code>main</code> (absent in offline <code>v1.1.0+2</code>).</td>
+                </tr>
+                <tr>
+                  <td><code>ACCESS_NETWORK_STATE</code></td>
+                  <td>Checks connectivity before draining the opt-in Partner Mode sync queue (absent in <code>v1.1.0+2</code>).</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -208,7 +222,7 @@
           <div class="section-kicker">&sect; 05</div>
           <h2>medical disclaimer &amp; regulatory status</h2>
           <p class="policy-prose">
-            Jal Aushadhi is a personal adherence organizer and logging utility, not a licensed medical device under FDA, EU MDR, or CDSCO rules. It provides no clinical diagnoses or dosage advice. Do not use it in emergencies. If you suspect toxicity, adverse drug reaction, or any life-threatening emergency, contact emergency services immediately (<strong>112 / 911 / 999 / 102 / 108</strong>).
+            Jal Aushadhi is a personal adherence organizer and logging utility, not a licensed medical device under FDA, EU MDR, or CDSCO rules. Partner Mode alerts are best-effort notifications, never a guaranteed medical monitoring service. It provides no clinical diagnoses or dosage advice. Do not use it in emergencies. If you suspect toxicity, adverse drug reaction, or any life-threatening emergency, contact emergency services immediately (<strong>112 / 911 / 999 / 102 / 108</strong>).
           </p>
         </section>
 
@@ -241,7 +255,11 @@
                 </tr>
                 <tr>
                   <td>Cloud database or authentication backends</td>
-                  <td class="accent-sage">absent · 0 endpoints</td>
+                  <td>offline default: none · opt-in Partner Mode (<code>main</code>): Cloudflare Workers, D1 &amp; Durable Objects</td>
+                </tr>
+                <tr>
+                  <td>Push wakeups (opt-in Partner Mode on <code>main</code>)</td>
+                  <td>Firebase Cloud Messaging (FCM HTTP v1) opaque IDs only; zero medicine names or dosages</td>
                 </tr>
               </tbody>
             </table>
@@ -252,7 +270,7 @@
           <div class="section-kicker">&sect; 07</div>
           <h2>GDPR, CCPA/CPRA, and HIPAA scope</h2>
           <p class="policy-prose">
-            <strong>GDPR (EU 2016/679):</strong> Because no personal data is collected, transmitted, or stored on maintainer-controlled servers, Jal Aushadhi acts neither as a data controller nor a processor of user health records. Portability (Article 20) and erasure (Article 17) are handled autonomously on-device via JSON backup export and Settings data wipe.
+            <strong>GDPR (EU 2016/679):</strong> In Offline Mode, no personal data is transmitted or stored on maintainer-controlled servers. In opt-in Partner Mode (<code>main</code>), Cloudflare processes synced regimen, email, and log records on our behalf; portability (Article 20) and erasure (Article 17) are provided via JSON export and permanent account deletion (<code>DELETE /v1/me</code>).
           </p>
           <p class="policy-prose">
             <strong>CCPA / CPRA:</strong> Zero personal information is collected, sold, or shared with third parties.
@@ -297,6 +315,10 @@
                 <tr><td><code>uuid</code></td><td><code>^4.6.0</code></td><td>Unique record identifiers</td><td>MIT</td></tr>
                 <tr><td><code>material_ui</code></td><td><code>^1.11.1</code></td><td>Material UI primitives &amp; theming</td><td>BSD-3-Clause</td></tr>
                 <tr><td><code>cupertino_icons</code></td><td><code>^1.0.8</code></td><td>Cupertino icon glyphs</td><td>MIT</td></tr>
+                <tr><td><code>qr_flutter</code></td><td><code>^4.1.0</code></td><td>Pure-Dart QR code rendering for Partner invites (no camera permission)</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>flutter_secure_storage</code></td><td><code>^11.2.0</code></td><td>Android Keystore / OS secure token storage for Partner Mode</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>firebase_core</code></td><td><code>^5.3.0</code></td><td>Firebase Android initialization for opt-in opaque wakeup push</td><td>BSD-3-Clause</td></tr>
+                <tr><td><code>firebase_messaging</code></td><td><code>^17.2.0</code></td><td>FCM HTTP v1 opaque wakeup receiver (zero health text in payloads)</td><td>BSD-3-Clause</td></tr>
               </tbody>
             </table>
           </div>

@@ -28,7 +28,7 @@ void showMedicalDisclaimerDialog(BuildContext context) {
                 ),
               ),
               child: Text(
-                'NOT MEDICAL ADVICE: Jal-Aushadhi is an offline adherence companion and personal logging tool. It does not provide medical diagnoses, treatment, or clinical prescriptions.',
+                'NOT MEDICAL ADVICE: Jal-Aushadhi is a personal adherence companion and logging tool (with optional Partner Mode). It does not provide medical diagnoses, treatment, clinical prescriptions, or continuous medical monitoring.',
                 style: AppTypography.mono(
                   fontSize: 12.5,
                   color: colors.alertRed,
@@ -54,9 +54,14 @@ void showMedicalDisclaimerDialog(BuildContext context) {
                   'You are responsible for entering accurate dosage and timing data. While alarms utilize high-priority exact alarm scheduling, device OEM battery managers or dead batteries can delay alarms. Do not rely solely on this app for life-critical medications.',
             ),
             const ClinicalDialogParagraph(
-              title: '4. LIMITATION OF LIABILITY',
+              title: '4. PARTNER MODE & REMOTE EDITS',
               body:
-                  'Under no circumstances shall the developers be liable for any missed doses, medication errors, adverse health events, or damages arising from the use of this software.',
+                  'Partner alerts (missed dose, hydration deficit, low stock, nudges) are best-effort notifications over the internet and push networks, never a guaranteed medical monitoring service. Network outages, OS battery savers, or revoked tokens can delay or drop alerts. Only grant medicine or water-schedule management permissions to people you fully trust, and verify every proposed or applied change against your physician’s prescription.',
+            ),
+            const ClinicalDialogParagraph(
+              title: '5. LIMITATION OF LIABILITY',
+              body:
+                  'Under no circumstances shall the developers be liable for any missed doses, medication errors, delayed partner alerts, adverse health events, or damages arising from the use of this software.',
             ),
           ],
         ),

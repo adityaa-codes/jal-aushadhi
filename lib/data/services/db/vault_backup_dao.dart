@@ -107,6 +107,71 @@ class VaultBackupDao {
     }
   }
 
+  /// Merges only missing rows from validated backup JSON without deleting existing records (Q16).
+  Future<({int medicinesAdded, int doseLogsAdded, int waterLogsAdded})> mergeJsonBackup(
+    String jsonStr,
+  ) async {
+    final decoded = json.decode(jsonStr) as Map<String, dynamic>;
+    final medicines = decoded.containsKey('medicines')
+        ? (decoded['medicines'] as List)
+            .map((m) => Medicine.fromMap(Map<String, dynamic>.from(m as Map)))
+            .toList()
+        : const <Medicine>[];
+    final doseLogs = decoded.containsKey('dose_logs')
+        ? (decoded['dose_logs'] as List)
+            .map((dl) => DoseLog.fromMap(Map<String, dynamic>.from(dl as Map)))
+            .toList()
+        : const <DoseLog>[];
+    final waterLogs = decoded.containsKey('water_logs')
+        ? (decoded['water_logs'] as List)
+            .map((wl) => WaterLog.fromMap(Map<String, dynamic>.from(wl as Map)))
+            .toList()
+        : const <WaterLog>[];
+
+    final db = await _connectionManager.database;
+    var medsAdded = 0;
+    var dosesAdded = 0;
+    var waterAdded = 0;
+
+    await db.transaction((txn) async {
+      for (final m in medicines) {
+        final existing = await txn.query('medicines', columns: ['id'], where: 'id = ?', whereArgs: [m.id]);
+        if (existing.isEmpty) {
+          await txn.insert('medicines', m.toMap());
+          medsAdded += 1;
+        }
+      }
+      for (final dl in doseLogs) {
+        final existing = await txn.query('dose_logs', columns: ['id'], where: 'id = ?', whereArgs: [dl.id]);
+        if (existing.isEmpty) {
+          final medExists = await txn.query(
+            'medicines',
+            columns: ['id'],
+            where: 'id = ?',
+            whereArgs: [dl.medicineId],
+          );
+          if (medExists.isNotEmpty) {
+            await txn.insert('dose_logs', dl.toMap());
+            dosesAdded += 1;
+          }
+        }
+      }
+      for (final wl in waterLogs) {
+        final existing = await txn.query('water_logs', columns: ['id'], where: 'id = ?', whereArgs: [wl.id]);
+        if (existing.isEmpty) {
+          await txn.insert('water_logs', wl.toMap());
+          waterAdded += 1;
+        }
+      }
+    });
+
+    return (
+      medicinesAdded: medsAdded,
+      doseLogsAdded: dosesAdded,
+      waterLogsAdded: waterAdded,
+    );
+  }
+
   Future<UserSettings?> _restoreSettingsRows(
     Transaction txn,
     List<UserSettings> settingsList,

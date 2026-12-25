@@ -8,6 +8,14 @@ import '../../data/services/clinical_report_service.dart';
 import '../../data/services/hydration_schedule_service.dart';
 import '../../data/services/local_db_service.dart';
 import '../../data/services/notification_service.dart';
+import '../../core/platform/runtime_platform.dart';
+import '../../data/services/partner/auth_token_store.dart';
+import '../../data/services/partner/fcm_push_transport.dart';
+import '../../data/services/partner/partner_api_client.dart';
+import '../../data/services/partner/partner_http_transport.dart';
+import '../../data/services/partner/partner_push_transport.dart';
+import '../../data/services/partner/secure_auth_token_store.dart';
+import '../../data/services/partner/sync_engine.dart';
 import '../../data/services/vibration_service.dart';
 import '../../data/services/widget_sync_service.dart';
 import '../../domain/models/medicine.dart';
@@ -37,6 +45,11 @@ class AppDependencies {
   late final ManageMedicineUseCase manageMedicineUseCase;
   late final LogWaterUseCase logWaterUseCase;
   late final UpdateSettingsUseCase updateSettingsUseCase;
+  late final AuthTokenStore authTokenStore;
+  late final PartnerHttpTransport partnerHttpTransport;
+  late final PartnerPushTransport partnerPushTransport;
+  late final PartnerApiClient partnerApiClient;
+  late final SyncEngine syncEngine;
 
   AppDependencies._({
     required this.dbService,
@@ -54,6 +67,12 @@ class AppDependencies {
     MedicineRepository? medicineRepo,
     WaterRepository? waterRepo,
     SettingsRepository? settingsRepo,
+    AuthTokenStore? authTokenStore,
+    PartnerHttpTransport? partnerHttpTransport,
+    PartnerPushTransport? partnerPushTransport,
+    PartnerApiClient? partnerApiClient,
+    SyncEngine? syncEngine,
+    String? partnerApiBaseUrl,
   }) {
     this.widgetSyncService = widgetSyncService ??
         WidgetSyncService(
@@ -110,6 +129,33 @@ class AppDependencies {
       notificationService: this.notificationService,
       widgetSyncService: this.widgetSyncService,
     );
+    this.authTokenStore = authTokenStore ??
+        (RuntimePlatform.isTestEnvironment
+            ? InMemoryAuthTokenStore()
+            : SecureAuthTokenStore());
+    this.partnerHttpTransport = partnerHttpTransport ?? const IoPartnerHttpTransport();
+    this.partnerPushTransport = partnerPushTransport ??
+        (!RuntimePlatform.isTestEnvironment && RuntimePlatform.isAndroid
+            ? FcmPushTransport()
+            : const NoopPushTransport());
+    this.partnerApiClient = partnerApiClient ??
+        PartnerApiClient(
+          baseUrl: partnerApiBaseUrl ?? PartnerApiClient.defaultProductionBaseUrl,
+          tokenStore: this.authTokenStore,
+          transport: this.partnerHttpTransport,
+          onDiagnostic: (category, statusCode, summary) =>
+              dbService.syncDao.appendDiagnostic(
+                category: category,
+                statusCode: statusCode,
+                summary: summary,
+              ),
+        );
+    this.syncEngine = syncEngine ??
+        SyncEngine(
+          dbService: dbService,
+          apiClient: this.partnerApiClient,
+          tokenStore: this.authTokenStore,
+        );
   }
 
   /// Creates an isolated production dependency graph owning its own database handle.
@@ -130,6 +176,12 @@ class AppDependencies {
     MedicineRepository? medicineRepo,
     WaterRepository? waterRepo,
     SettingsRepository? settingsRepo,
+    AuthTokenStore? authTokenStore,
+    PartnerHttpTransport? partnerHttpTransport,
+    PartnerPushTransport? partnerPushTransport,
+    PartnerApiClient? partnerApiClient,
+    SyncEngine? syncEngine,
+    String? partnerApiBaseUrl,
   }) {
     final resolvedDb = dbService ?? LocalDbService(dbPathOverride: dbPathOverride);
     final resolvedSchedule = scheduleService ?? HydrationScheduleService();
@@ -155,6 +207,12 @@ class AppDependencies {
       medicineRepo: medicineRepo,
       waterRepo: waterRepo,
       settingsRepo: settingsRepo,
+      authTokenStore: authTokenStore,
+      partnerHttpTransport: partnerHttpTransport,
+      partnerPushTransport: partnerPushTransport,
+      partnerApiClient: partnerApiClient,
+      syncEngine: syncEngine,
+      partnerApiBaseUrl: partnerApiBaseUrl,
     );
   }
 

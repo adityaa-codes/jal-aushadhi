@@ -8,7 +8,9 @@ import 'db/database_schema_migrator.dart';
 import 'db/demo_vault_seeder.dart';
 import 'db/dose_log_dao.dart';
 import 'db/medicine_dao.dart';
+import 'db/partner_dao.dart';
 import 'db/settings_dao.dart';
+import 'db/sync_dao.dart';
 import 'db/vault_backup_dao.dart';
 import 'db/water_log_dao.dart';
 
@@ -23,6 +25,8 @@ class LocalDbService {
     required this.waterLogs,
     required this.settings,
     required this.backup,
+    required this.syncDao,
+    required this.partnerDao,
   }) {
     connectionManager.onResetState = () => settings.updateCache(null);
   }
@@ -40,7 +44,14 @@ class LocalDbService {
       dbPathOverride: dbPathOverride,
       migrator: migrator,
     );
-    settingsDao = SettingsDao(connectionManager, seeder);
+    final syncDao = SyncDao(connectionManager);
+    final partnerDao = PartnerDao(connectionManager);
+    settingsDao = SettingsDao(
+      connectionManager,
+      seeder,
+      partnerDao: partnerDao,
+      syncDao: syncDao,
+    );
     return LocalDbService._internal(
       connectionManager: connectionManager,
       migrator: migrator,
@@ -50,6 +61,8 @@ class LocalDbService {
       waterLogs: WaterLogDao(connectionManager),
       settings: settingsDao,
       backup: VaultBackupDao(connectionManager, settingsDao),
+      syncDao: syncDao,
+      partnerDao: partnerDao,
     );
   }
 
@@ -64,6 +77,8 @@ class LocalDbService {
   final WaterLogDao waterLogs;
   final SettingsDao settings;
   final VaultBackupDao backup;
+  final SyncDao syncDao;
+  final PartnerDao partnerDao;
 
   /// Initializes `sqflite_common_ffi` at most once on native desktop hosts.
   static void ensureDesktopSqliteInitialized() {
@@ -154,6 +169,11 @@ class LocalDbService {
 
   Future<bool> restoreJsonBackup(String jsonStr) =>
       backup.restoreJsonBackup(jsonStr);
+
+  Future<({int medicinesAdded, int doseLogsAdded, int waterLogsAdded})> mergeJsonBackup(
+    String jsonStr,
+  ) =>
+      backup.mergeJsonBackup(jsonStr);
 
   Future<void> clearAllData() => settings.clearAllData();
 
