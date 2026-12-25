@@ -376,6 +376,14 @@ class PartnerApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> updateDevicePushToken(String? fcmToken) {
+    return _sendJson(
+      method: 'PATCH',
+      path: '/v1/me',
+      body: {'fcmToken': fcmToken},
+    );
+  }
+
   Future<Map<String, dynamic>> changeEmail({
     required String currentPassword,
     required String newEmail,

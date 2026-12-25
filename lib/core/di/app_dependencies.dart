@@ -13,6 +13,8 @@ import '../../data/services/partner/auth_token_store.dart';
 import '../../data/services/partner/fcm_push_transport.dart';
 import '../../data/services/partner/partner_api_client.dart';
 import '../../data/services/partner/partner_http_transport.dart';
+import '../../data/services/partner/partner_notification_dispatcher.dart';
+import '../../data/services/partner/partner_push_coordinator.dart';
 import '../../data/services/partner/partner_push_transport.dart';
 import '../../data/services/partner/secure_auth_token_store.dart';
 import '../../data/services/partner/sync_engine.dart';
@@ -48,8 +50,10 @@ class AppDependencies {
   late final AuthTokenStore authTokenStore;
   late final PartnerHttpTransport partnerHttpTransport;
   late final PartnerPushTransport partnerPushTransport;
+  late final PartnerNotificationDispatcher partnerNotificationDispatcher;
   late final PartnerApiClient partnerApiClient;
   late final SyncEngine syncEngine;
+  late final PartnerPushCoordinator partnerPushCoordinator;
 
   AppDependencies._({
     required this.dbService,
@@ -70,8 +74,10 @@ class AppDependencies {
     AuthTokenStore? authTokenStore,
     PartnerHttpTransport? partnerHttpTransport,
     PartnerPushTransport? partnerPushTransport,
+    PartnerNotificationDispatcher? partnerNotificationDispatcher,
     PartnerApiClient? partnerApiClient,
     SyncEngine? syncEngine,
+    PartnerPushCoordinator? partnerPushCoordinator,
     String? partnerApiBaseUrl,
   }) {
     this.widgetSyncService = widgetSyncService ??
@@ -138,6 +144,8 @@ class AppDependencies {
         (!RuntimePlatform.isTestEnvironment && RuntimePlatform.isAndroid
             ? FcmPushTransport()
             : const NoopPushTransport());
+    this.partnerNotificationDispatcher = partnerNotificationDispatcher ??
+        PartnerNotificationDispatcher(plugin: this.notificationService.plugin);
     this.partnerApiClient = partnerApiClient ??
         PartnerApiClient(
           baseUrl: partnerApiBaseUrl ?? PartnerApiClient.defaultProductionBaseUrl,
@@ -155,6 +163,15 @@ class AppDependencies {
           dbService: dbService,
           apiClient: this.partnerApiClient,
           tokenStore: this.authTokenStore,
+        );
+    this.partnerPushCoordinator = partnerPushCoordinator ??
+        PartnerPushCoordinator(
+          dbService: dbService,
+          settingsRepo: this.settingsRepo,
+          apiClient: this.partnerApiClient,
+          syncEngine: this.syncEngine,
+          pushTransport: this.partnerPushTransport,
+          notificationDispatcher: this.partnerNotificationDispatcher,
         );
   }
 
@@ -179,8 +196,10 @@ class AppDependencies {
     AuthTokenStore? authTokenStore,
     PartnerHttpTransport? partnerHttpTransport,
     PartnerPushTransport? partnerPushTransport,
+    PartnerNotificationDispatcher? partnerNotificationDispatcher,
     PartnerApiClient? partnerApiClient,
     SyncEngine? syncEngine,
+    PartnerPushCoordinator? partnerPushCoordinator,
     String? partnerApiBaseUrl,
   }) {
     final resolvedDb = dbService ?? LocalDbService(dbPathOverride: dbPathOverride);
@@ -210,8 +229,10 @@ class AppDependencies {
       authTokenStore: authTokenStore,
       partnerHttpTransport: partnerHttpTransport,
       partnerPushTransport: partnerPushTransport,
+      partnerNotificationDispatcher: partnerNotificationDispatcher,
       partnerApiClient: partnerApiClient,
       syncEngine: syncEngine,
+      partnerPushCoordinator: partnerPushCoordinator,
       partnerApiBaseUrl: partnerApiBaseUrl,
     );
   }

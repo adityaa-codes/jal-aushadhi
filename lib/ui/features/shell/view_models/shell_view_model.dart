@@ -118,6 +118,7 @@ class ShellViewModel extends ChangeNotifier {
       settingsVm.settings,
       triggerAuthIfLocked: true,
     );
+    unawaited(dependencies.partnerPushCoordinator.startIfOnline());
   }
 
   void selectTab(int index) {
@@ -223,6 +224,7 @@ class ShellViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(dependencies.partnerPushCoordinator.stop());
     _widgetSubscription?.cancel();
     _notificationNavSubscription?.cancel();
     vaultLockVm.removeListener(_onVaultLockChanged);

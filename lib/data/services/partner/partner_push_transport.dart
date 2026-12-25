@@ -34,6 +34,7 @@ class PartnerWakeupEvent {
 abstract class PartnerPushTransport {
   Future<void> initialize();
   Future<String?> getToken();
+  Stream<String> get onRegistrationChanged;
   Stream<PartnerWakeupEvent> get onWakeup;
   Future<void> dispose();
 }
@@ -47,6 +48,9 @@ class NoopPushTransport implements PartnerPushTransport {
 
   @override
   Future<String?> getToken() async => null;
+
+  @override
+  Stream<String> get onRegistrationChanged => const Stream<String>.empty();
 
   @override
   Stream<PartnerWakeupEvent> get onWakeup => const Stream<PartnerWakeupEvent>.empty();

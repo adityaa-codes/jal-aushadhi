@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -155,6 +156,7 @@ class PartnerViewModel extends ChangeNotifier {
       if (resolution == OptInResolution.ready) {
         statusMessage = 'partner mode enabled; save your recovery code';
         await loadLocalState();
+        unawaited(dependencies.partnerPushCoordinator.startIfOnline());
       }
       return resolution;
     } on PartnerApiException catch (e) {
@@ -192,6 +194,7 @@ class PartnerViewModel extends ChangeNotifier {
       if (resolution == OptInResolution.ready) {
         statusMessage = 'partner mode enabled';
         await loadLocalState();
+        unawaited(dependencies.partnerPushCoordinator.startIfOnline());
       }
       return resolution;
     } on PartnerApiException catch (e) {
@@ -610,6 +613,7 @@ class PartnerViewModel extends ChangeNotifier {
     errorMessage = null;
     notifyListeners();
     try {
+      await dependencies.partnerPushCoordinator.stop();
       await dependencies.syncEngine.leaveOnlineMode(deleteCloudData: deleteCloudData);
       contextController.selectMe();
       await loadLocalState();
