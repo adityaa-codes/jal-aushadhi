@@ -8,6 +8,23 @@ No accounts, no telemetry, and no backend servers. Medication schedules, dose lo
 - Privacy policy: <https://jal-aushadhi.pages.dev/privacy>
 - Security policy: [SECURITY.md](SECURITY.md)
 
+## Screenshots
+
+Rendered directly from the Flutter widget tree in dark mode using `DemoVaultSeeder` sample data (run `flutter test tool/render_site_screenshots.dart` to regenerate). Partner Mode stays offline until you opt in.
+
+<table>
+  <tr>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/today.png" alt="Today dashboard" width="240" /><br /><sub><strong>today dashboard</strong></sub></td>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/meds.png" alt="Medicine locker" width="240" /><br /><sub><strong>medicine locker</strong></sub></td>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/water.png" alt="Hydration hub" width="240" /><br /><sub><strong>hydration hub</strong></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/settings.png" alt="Settings and body metrics" width="240" /><br /><sub><strong>settings &amp; metrics</strong></sub></td>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/partner-hub.png" alt="Partner Mode hub offline by default" width="240" /><br /><sub><strong>partner mode (offline default)</strong></sub></td>
+    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/partner-auth.png" alt="Partner Mode sign-in and recovery" width="240" /><br /><sub><strong>partner sign-in &amp; recovery</strong></sub></td>
+  </tr>
+</table>
+
 ## Features
 
 - **Medicine locker**: Dosing schedules tied to meal windows, multiple formats (pill, capsule, drops), stock tracking with low-stock threshold alerts, critical-medicine flags, and dose state logging (taken, snooze, skip, undo).

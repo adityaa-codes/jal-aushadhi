@@ -1018,7 +1018,55 @@ tr:last-child td {
   color: var(--text-primary);
 }
 
+/* App screenshot gallery */
+.screenshot-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.screenshot-card {
+  margin: 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.screenshot-img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 784 / 1748;
+  object-fit: cover;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-void);
+}
+
+.screenshot-caption {
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.screenshot-title {
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.screenshot-note {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
 /* Responsive breakpoints */
+@media (min-width: 34rem) {
+  .screenshot-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 48rem) {
   .nav-links {
     display: flex;
@@ -1056,6 +1104,10 @@ tr:last-child td {
 }
 
 @media (min-width: 64rem) {
+  .screenshot-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .card-grid-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
