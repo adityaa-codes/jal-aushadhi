@@ -77,7 +77,7 @@ export interface FcmWakeupPayload {
   kind: string;
 }
 
-/** Sends opaque wakeup pings only. Medicine names and dosages never enter FCM payloads. */
+/** Sends opaque wakeup pings via FCM HTTP v1 FID targeting. Medicine names and dosages never enter FCM payloads. */
 export async function sendOpaqueWakeupToUser(
   env: Env,
   recipientUserId: string,
@@ -109,7 +109,7 @@ export async function sendOpaqueWakeupToUser(
         },
         body: JSON.stringify({
           message: {
-            token: device.fcm_token,
+            fid: device.fcm_token,
             android: { priority },
             data: {
               type: "jal_wakeup",
@@ -130,7 +130,7 @@ export async function sendOpaqueWakeupToUser(
       }
       if (!res.ok) {
         const text = await res.text();
-        if (text.includes("UNREGISTERED")) {
+        if (text.includes("UNREGISTERED") || text.includes("NOT_FOUND")) {
           await env.DB.prepare("UPDATE devices SET fcm_token = NULL WHERE id = ?")
             .bind(device.id)
             .run();

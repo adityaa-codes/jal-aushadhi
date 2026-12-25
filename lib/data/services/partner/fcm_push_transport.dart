@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import '../../../core/platform/runtime_platform.dart';
 import 'partner_push_transport.dart';
 
 /// Top-level background handler invoked when an opaque FCM wakeup arrives while terminated.
@@ -19,19 +19,24 @@ Future<void> jalAushadhiFcmBackgroundHandler(RemoteMessage message) async {
   }
 }
 
-/// Android FCM HTTP v1 opaque wakeup transport (zero health text in FCM payloads).
+/// Android FCM HTTP v1 opaque wakeup transport using Firebase Installation IDs (FID).
 class FcmPushTransport implements PartnerPushTransport {
   FcmPushTransport();
 
   final StreamController<PartnerWakeupEvent> _controller =
       StreamController<PartnerWakeupEvent>.broadcast();
+  final StreamController<String> _registrationController =
+      StreamController<String>.broadcast();
+
   StreamSubscription<RemoteMessage>? _foregroundSub;
   StreamSubscription<RemoteMessage>? _openedSub;
+  StreamSubscription<String>? _registeredSub;
+  String? _latestFid;
   bool _initialized = false;
 
   @override
   Future<void> initialize() async {
-    if (_initialized || kIsWeb || !Platform.isAndroid) return;
+    if (_initialized || !RuntimePlatform.isAndroid) return;
     try {
       if (Firebase.apps.isEmpty) {
         await Firebase.initializeApp();
@@ -39,6 +44,19 @@ class FcmPushTransport implements PartnerPushTransport {
       FirebaseMessaging.onBackgroundMessage(jalAushadhiFcmBackgroundHandler);
       _foregroundSub = FirebaseMessaging.onMessage.listen(_forwardMessage);
       _openedSub = FirebaseMessaging.onMessageOpenedApp.listen(_forwardMessage);
+      _registeredSub = FirebaseMessaging.instance.onRegistered.listen((fid) {
+        final clean = fid.trim();
+        if (clean.isEmpty) return;
+        _latestFid = clean;
+        if (!_registrationController.isClosed) {
+          _registrationController.add(clean);
+        }
+      });
+      await FirebaseMessaging.instance.register();
+      final initial = await FirebaseMessaging.instance.getInitialMessage();
+      if (initial != null) {
+        _forwardMessage(initial);
+      }
       _initialized = true;
     } catch (e) {
       if (kDebugMode) {
@@ -59,18 +77,21 @@ class FcmPushTransport implements PartnerPushTransport {
     if (!_initialized) {
       await initialize();
     }
+    if (_latestFid != null) return _latestFid;
     if (!_initialized) return null;
     try {
-      // Backend sends FCM HTTP v1 `message.token`; keep token API until FID migration.
-      // ignore: deprecated_member_use
-      return await FirebaseMessaging.instance.getToken();
+      return await _registrationController.stream.first
+          .timeout(const Duration(seconds: 5));
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('FcmPushTransport getToken failed: $e');
+        debugPrint('FcmPushTransport FID registration wait timed out: $e');
       }
-      return null;
+      return _latestFid;
     }
   }
+
+  @override
+  Stream<String> get onRegistrationChanged => _registrationController.stream;
 
   @override
   Stream<PartnerWakeupEvent> get onWakeup => _controller.stream;
@@ -79,6 +100,8 @@ class FcmPushTransport implements PartnerPushTransport {
   Future<void> dispose() async {
     await _foregroundSub?.cancel();
     await _openedSub?.cancel();
+    await _registeredSub?.cancel();
+    await _registrationController.close();
     await _controller.close();
   }
 }

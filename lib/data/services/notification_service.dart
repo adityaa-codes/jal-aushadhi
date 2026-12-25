@@ -89,6 +89,7 @@ class NotificationService {
   static int medicineLowStockId(String medId) =>
       NotificationConstants.medicineLowStockId(medId);
 
+  late final FlutterLocalNotificationsPlugin plugin;
   late final NotificationBootstrap _bootstrap;
   late final NotificationPermissionCoordinator _permissions;
   late final AlarmScheduler _scheduler;
@@ -110,6 +111,7 @@ class NotificationService {
         (isTestEnv
             ? _NoopNotificationsPlugin()
             : FlutterLocalNotificationsPlugin());
+    this.plugin = resolvedPlugin;
     _bootstrap = NotificationBootstrap(
       plugin: resolvedPlugin,
       isTestOverride: isTestOverride,
