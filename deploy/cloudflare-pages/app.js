@@ -1,450 +1,216 @@
 (function () {
   'use strict';
 
-  const DEFAULT_TARGET_ML = 2900; // 68 kg * 35 + 2100/100*15 + 200 moderate -> 2,900 ml
+  const TARGET_ML = 2500;
+  const BASE_WATER_ML = 1250;
+  const STEP_ML = 250;
 
-  const INITIAL_STATE = {
-    waterTargetMl: DEFAULT_TARGET_ML,
-    waterLogs: [
-      { time: '14:45', amountMl: 500, context: 'afternoon hydrate' },
-      { time: '12:30', amountMl: 400, context: 'before lunch' },
-      { time: '10:30', amountMl: 250, context: 'morning interval' },
-      { time: '08:00', amountMl: 300, context: 'before breakfast' },
-    ],
-    medicines: [
-      {
-        id: 'metformin',
-        name: 'metformin',
-        dosage: '500 mg',
-        format: 'pill',
-        scheduledTime: '08:30',
-        foodTiming: 'after breakfast',
-        frequency: 'daily',
-        isCritical: true,
-        stock: 14,
-        refillThreshold: 7,
-        totalQuantity: 30,
-        status: 'taken',
-      },
-      {
-        id: 'bcomplex',
-        name: 'vitamin b-complex',
-        dosage: '1 capsule',
-        format: 'capsule',
-        scheduledTime: '08:00',
-        foodTiming: 'before breakfast',
-        frequency: 'weekdays',
-        isCritical: false,
-        stock: 45,
-        refillThreshold: 10,
-        totalQuantity: 60,
-        status: 'pending',
-      },
-      {
-        id: 'vitamind3',
-        name: 'vitamin d3',
-        dosage: '1000 iu',
-        format: 'drops',
-        scheduledTime: '13:00',
-        foodTiming: 'with lunch',
-        frequency: 'mon, wed, fri',
-        isCritical: false,
-        stock: 28,
-        refillThreshold: 5,
-        totalQuantity: 30,
-        status: 'pending',
-      },
-      {
-        id: 'omega3',
-        name: 'omega 3',
-        dosage: '1000 mg',
-        format: 'capsule',
-        scheduledTime: '20:30',
-        foodTiming: 'after dinner',
-        frequency: 'daily',
-        isCritical: false,
-        stock: 7,
-        refillThreshold: 7,
-        totalQuantity: 30,
-        status: 'pending',
-      },
-    ],
-  };
-
-  function cloneInitialState() {
-    return {
-      waterTargetMl: INITIAL_STATE.waterTargetMl,
-      waterLogs: INITIAL_STATE.waterLogs.map((l) => Object.assign({}, l)),
-      medicines: INITIAL_STATE.medicines.map((m) => Object.assign({}, m)),
-    };
-  }
-
-  let state = cloneInitialState();
-  let activeTab = 'today';
+  let waterMl = BASE_WATER_ML;
+  let eveningDone = false;
+  let refilled = false;
   let toastTimer = null;
 
-  const elements = {
-    tabs: Array.from(document.querySelectorAll('[data-tab]')),
-    panels: Array.from(document.querySelectorAll('[data-panel]')),
-    waterAddButtons: Array.from(document.querySelectorAll('[data-water-add]')),
-    resetDemoBtn: document.getElementById('resetDemoBtn'),
-    todayWaterReadout: document.getElementById('todayWaterReadout'),
-    todayWaterPct: document.getElementById('todayWaterPct'),
-    todayWaterBar: document.getElementById('todayWaterBar'),
-    todayWaterRemaining: document.getElementById('todayWaterRemaining'),
-    todayDoseCount: document.getElementById('todayDoseCount'),
-    todayDoseList: document.getElementById('todayDoseList'),
-    medStockBadge: document.getElementById('medStockBadge'),
-    medLockerList: document.getElementById('medLockerList'),
-    waterHubReadout: document.getElementById('waterHubReadout'),
-    waterHubPct: document.getElementById('waterHubPct'),
-    waterHubBar: document.getElementById('waterHubBar'),
-    waterLogsCount: document.getElementById('waterLogsCount'),
-    waterLogList: document.getElementById('waterLogList'),
-    openReportBtn: document.getElementById('openReportBtn'),
-    reportModal: document.getElementById('reportModal'),
-    closeReportBtn: document.getElementById('closeReportBtn'),
-    closeReportFooterBtn: document.getElementById('closeReportFooterBtn'),
-    reportAdherence: document.getElementById('reportAdherence'),
-    reportHydration: document.getElementById('reportHydration'),
-    reportMedCount: document.getElementById('reportMedCount'),
-    reportLowStock: document.getElementById('reportLowStock'),
-    toast: document.getElementById('simToast'),
+  const els = {
+    addWaterBtn: document.getElementById('demoAddWaterBtn'),
+    takeAllBtn: document.getElementById('demoTakeAllBtn'),
+    takeAllLabel: document.getElementById('demoTakeAllLabel'),
+    takeAllMirrors: Array.from(document.querySelectorAll('.js-take-all-mirror')),
+    doseRatios: Array.from(document.querySelectorAll('.js-dose-ratio')),
+    waterShorts: Array.from(document.querySelectorAll('.js-water-short')),
+    waterCaptions: Array.from(document.querySelectorAll('.js-water-caption')),
+    waterPcts: Array.from(document.querySelectorAll('.js-water-pct')),
+    waterNow: document.getElementById('demoWaterNow'),
+    waterNote: document.getElementById('demoWaterNote'),
+    vesselLiquid: document.getElementById('demoVesselLiquid'),
+    refillRow: document.getElementById('demoRefillRow'),
+    refillStock: document.getElementById('demoRefillStock'),
+    refillBtn: document.getElementById('demoRefillBtn'),
+    resetBtn: document.getElementById('demoResetBtn'),
+    openBuildsBtn: document.getElementById('openBuildsBtn'),
+    closeBuildsBtn: document.getElementById('closeBuildsBtn'),
+    doneBuildsBtn: document.getElementById('doneBuildsBtn'),
+    buildsModal: document.getElementById('buildsModal'),
+    toast: document.getElementById('lpToast'),
   };
 
   function formatNumber(n) {
     return n.toLocaleString('en-US');
   }
 
-  function showToast(message) {
-    const toast = elements.toast;
-    if (!toast) return;
-    toast.textContent = message;
-    toast.hidden = false;
-    if (toastTimer) {
-      window.clearTimeout(toastTimer);
-    }
+  function showToast(msg) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
+    if (toastTimer) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
-      toast.hidden = true;
-    }, 2600);
+      els.toast.hidden = true;
+    }, 2400);
   }
 
-  function getTotalWaterMl() {
-    return state.waterLogs.reduce((sum, item) => sum + item.amountMl, 0);
+  function updateVesselLevel(pct) {
+    if (!els.vesselLiquid) return;
+    const snapped = Math.min(100, Math.max(0, Math.round(pct / 10) * 10));
+    els.vesselLiquid.className = `lp-vessel-liquid vessel-level-${snapped}`;
   }
 
-  function getAdherenceSummary() {
-    let taken = 0;
-    let skipped = 0;
-    let snoozed = 0;
-    for (const med of state.medicines) {
-      if (med.status === 'taken') taken++;
-      else if (med.status === 'skipped') skipped++;
-      else if (med.status === 'snoozed') snoozed++;
-    }
-    const decided = taken + skipped;
-    const score = decided === 0 ? null : Math.round((taken / decided) * 100);
-    return { taken, skipped, snoozed, total: state.medicines.length, score };
+  function triggerWaveSettle() {
+    if (!els.vesselLiquid) return;
+    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+    els.vesselLiquid.classList.remove('is-sloshing');
+    void els.vesselLiquid.offsetWidth;
+    els.vesselLiquid.classList.add('is-sloshing');
   }
 
-  function createEl(tag, className, text) {
-    const el = document.createElement(tag);
-    if (className) el.className = className;
-    if (typeof text === 'string') el.textContent = text;
-    return el;
+  function render() {
+    const pct = Math.min(100, Math.round((waterMl / TARGET_ML) * 100));
+    const shortLabel = `${formatNumber(waterMl)} ml`;
+    for (const el of els.waterShorts) el.textContent = shortLabel;
+    for (const el of els.waterCaptions) {
+      el.textContent = pct >= 100 ? 'goal reached' : `${pct}% of goal`;
+    }
+    for (const el of els.waterPcts) el.textContent = `${pct}%`;
+    if (els.waterNow) els.waterNow.textContent = formatNumber(waterMl);
+    if (els.waterNote) {
+      els.waterNote.textContent =
+        pct >= 100 ? 'daily goal reached' : 'gentle sips between meals';
+    }
+    updateVesselLevel(pct);
+
+    const ratio = eveningDone ? '4/4' : '3/4';
+    for (const el of els.doseRatios) el.textContent = ratio;
+    if (els.takeAllLabel) {
+      els.takeAllLabel.textContent = eveningDone ? 'all done' : 'take all 2';
+    }
+    if (els.takeAllBtn) {
+      els.takeAllBtn.setAttribute('aria-pressed', eveningDone ? 'true' : 'false');
+      els.takeAllBtn.classList.toggle('lp-mini-btn--sage', !eveningDone);
+      els.takeAllBtn.classList.toggle('lp-mini-btn--done', eveningDone);
+    }
+    for (const el of els.takeAllMirrors) {
+      el.textContent = eveningDone ? 'all done' : 'take all 2';
+      el.classList.toggle('lp-mini-btn--sage', !eveningDone);
+      el.classList.toggle('lp-mini-btn--done', eveningDone);
+    }
+
+    if (els.refillRow) {
+      els.refillRow.classList.toggle('lp-refill-item--amber', !refilled);
+      els.refillRow.classList.toggle('lp-refill-item--done', refilled);
+    }
+    if (els.refillStock) {
+      els.refillStock.textContent = refilled ? '19 left · strip' : '4 left · strip';
+      els.refillStock.classList.toggle('lp-tone-amber', !refilled);
+      els.refillStock.classList.toggle('lp-tone-sage', refilled);
+    }
+    if (els.refillBtn) {
+      els.refillBtn.textContent = refilled ? 'refilled' : '+15 strip';
+      els.refillBtn.setAttribute('aria-pressed', refilled ? 'true' : 'false');
+      els.refillBtn.classList.toggle('lp-mini-pill--amber', !refilled);
+      els.refillBtn.classList.toggle('lp-mini-pill--done', refilled);
+    }
+
+    if (els.resetBtn) {
+      const dirty = waterMl !== BASE_WATER_ML || eveningDone || refilled;
+      els.resetBtn.hidden = !dirty;
+    }
   }
 
-  function renderWaterState() {
-    const total = getTotalWaterMl();
-    const target = state.waterTargetMl;
-    const rawPct = Math.round((total / target) * 100);
-    const clampedPct = Math.min(100, Math.max(0, rawPct));
-    const remaining = Math.max(0, target - total);
-
-    const readoutText = `${formatNumber(total)} / ${formatNumber(target)} ml`;
-    if (elements.todayWaterReadout) elements.todayWaterReadout.textContent = readoutText;
-    if (elements.waterHubReadout) elements.waterHubReadout.textContent = readoutText;
-    if (elements.todayWaterPct) elements.todayWaterPct.textContent = `${rawPct}%`;
-    if (elements.waterHubPct) elements.waterHubPct.textContent = `${rawPct}%`;
-    if (elements.todayWaterBar) {
-      elements.todayWaterBar.max = target;
-      elements.todayWaterBar.value = Math.min(target, total);
+  function wireScrollRevealFallback() {
+    if (
+      CSS.supports('(animation-timeline: view()) and (animation-range: entry)') ||
+      !window.matchMedia('(prefers-reduced-motion: no-preference)').matches ||
+      typeof IntersectionObserver !== 'function'
+    ) {
+      return;
     }
-    if (elements.waterHubBar) {
-      elements.waterHubBar.max = target;
-      elements.waterHubBar.value = Math.min(target, total);
-    }
-
-    if (elements.todayWaterRemaining) {
-      elements.todayWaterRemaining.textContent =
-        remaining === 0
-          ? 'daily target met (2,900 ml default formula)'
-          : `${formatNumber(remaining)} ml remaining · default 2,900 ml formula`;
-    }
-
-    if (elements.waterLogsCount) {
-      elements.waterLogsCount.textContent = `${state.waterLogs.length} logs today`;
-    }
-
-    if (elements.waterLogList) {
-      elements.waterLogList.replaceChildren();
-      for (const entry of state.waterLogs.slice(0, 5)) {
-        const row = createEl('div', 'dose-item');
-        const left = createEl('div');
-        left.appendChild(createEl('strong', 'accent-water', `+${entry.amountMl} ml`));
-        left.appendChild(createEl('div', 'device-subtitle', entry.context));
-        const right = createEl('span', 'device-subtitle', entry.time);
-        row.append(left, right);
-        elements.waterLogList.appendChild(row);
+    const items = Array.from(document.querySelectorAll('.lp-reveal'));
+    if (!items.length) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.remove('is-revealed-pending');
+            entry.target.classList.add('is-revealed');
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.12 }
+    );
+    for (const item of items) {
+      const rect = item.getBoundingClientRect();
+      if (rect.top > window.innerHeight * 0.92) {
+        item.classList.add('is-revealed-pending');
       }
+      observer.observe(item);
     }
-  }
-
-  function toggleMedicineAction(medId, targetStatus) {
-    const med = state.medicines.find((m) => m.id === medId);
-    if (!med) return;
-
-    const prevStatus = med.status;
-    if (prevStatus === targetStatus && targetStatus !== 'snooze') {
-      med.status = 'pending';
-      if (prevStatus === 'taken') {
-        med.stock += 1;
-      }
-      showToast(`reverted ${med.name} dose log`);
-    } else {
-      if (prevStatus === 'taken' && targetStatus !== 'taken') {
-        med.stock += 1;
-      } else if (prevStatus !== 'taken' && targetStatus === 'taken' && med.stock > 0) {
-        med.stock -= 1;
-      }
-      med.status = targetStatus;
-      if (targetStatus === 'snooze') {
-        showToast(`snoozed ${med.name} (+30m reminder)`);
-      } else if (targetStatus === 'taken') {
-        showToast(`logged ${med.name} ${med.dosage} taken`);
-      } else {
-        showToast(`marked ${med.name} skipped`);
-      }
-    }
-
-    renderAll();
-  }
-
-  function refillMedicine(medId) {
-    const med = state.medicines.find((m) => m.id === medId);
-    if (!med) return;
-    med.stock += med.totalQuantity;
-    showToast(`refilled ${med.name} (+${med.totalQuantity} ${med.format}s)`);
-    renderAll();
-  }
-
-  function renderTodayDoses() {
-    if (!elements.todayDoseList) return;
-    const summary = getAdherenceSummary();
-    if (elements.todayDoseCount) {
-      elements.todayDoseCount.textContent = `${summary.taken} of ${summary.total} taken`;
-    }
-
-    elements.todayDoseList.replaceChildren();
-    for (const med of state.medicines) {
-      const cardClass =
-        med.status === 'taken'
-          ? 'dose-item dose-item--taken'
-          : med.status === 'snooze'
-          ? 'dose-item dose-item--snoozed'
-          : med.status === 'skip'
-          ? 'dose-item dose-item--skipped'
-          : 'dose-item';
-
-      const item = createEl('div', cardClass);
-      const info = createEl('div');
-      const titleRow = createEl('div', 'quick-add-row');
-      titleRow.appendChild(createEl('strong', '', `${med.name} ${med.dosage}`));
-      if (med.isCritical) {
-        titleRow.appendChild(createEl('span', 'pill-badge pill-badge--critical', 'critical'));
-      }
-      const meta = createEl(
-        'div',
-        'device-subtitle',
-        `${med.scheduledTime} · ${med.foodTiming} · stock ${med.stock}`
-      );
-      info.append(titleRow, meta);
-
-      const actions = createEl('div', 'dose-actions');
-      const defs = [
-        { key: 'taken', label: 'take', cls: 'is-taken' },
-        { key: 'snooze', label: 'snooze', cls: 'is-snooze' },
-        { key: 'skip', label: 'skip', cls: 'is-skip' },
-      ];
-      for (const def of defs) {
-        const btn = createEl('button', `action-btn ${def.cls}`, def.label);
-        btn.type = 'button';
-        btn.setAttribute('aria-pressed', med.status === def.key ? 'true' : 'false');
-        btn.setAttribute('aria-label', `${def.label} ${med.name}`);
-        btn.addEventListener('click', () => toggleMedicineAction(med.id, def.key));
-        actions.appendChild(btn);
-      }
-
-      item.append(info, actions);
-      elements.todayDoseList.appendChild(item);
-    }
-  }
-
-  function renderMedsLocker() {
-    if (!elements.medLockerList) return;
-    const lowStockMeds = state.medicines.filter((m) => m.stock <= m.refillThreshold);
-    if (elements.medStockBadge) {
-      elements.medStockBadge.textContent =
-        lowStockMeds.length > 0
-          ? `${lowStockMeds.length} low stock alert`
-          : 'all stock healthy';
-      elements.medStockBadge.className =
-        lowStockMeds.length > 0 ? 'pill-badge pill-badge--amber' : 'pill-badge pill-badge--sage';
-    }
-
-    elements.medLockerList.replaceChildren();
-    for (const med of state.medicines) {
-      const isLow = med.stock <= med.refillThreshold;
-      const card = createEl('div', 'sim-card');
-      const top = createEl('div', 'sim-row-between');
-      const left = createEl('div');
-      left.appendChild(createEl('strong', '', `${med.name} ${med.dosage}`));
-      left.appendChild(
-        createEl(
-          'div',
-          'device-subtitle',
-          `${med.scheduledTime} · ${med.foodTiming} · ${med.frequency}`
-        )
-      );
-
-      const unitLabel = med.format === 'drops' ? 'drops' : `${med.format}s`;
-      const stockPill = createEl(
-        'span',
-        isLow ? 'pill-badge pill-badge--amber' : 'pill-badge',
-        `${med.stock}/${med.totalQuantity} ${unitLabel}`
-      );
-      top.append(left, stockPill);
-      card.appendChild(top);
-
-      if (isLow) {
-        const refillRow = createEl('div', 'sim-row-between refill-row');
-        refillRow.appendChild(
-          createEl('span', 'device-subtitle accent-amber', `threshold <= ${med.refillThreshold}`)
-        );
-        const refillBtn = createEl('button', 'chip-btn', `refill +${med.totalQuantity}`);
-        refillBtn.type = 'button';
-        refillBtn.addEventListener('click', () => refillMedicine(med.id));
-        refillRow.appendChild(refillBtn);
-        card.appendChild(refillRow);
-      }
-
-      elements.medLockerList.appendChild(card);
-    }
-  }
-
-  function renderReportPreview() {
-    const adherence = getAdherenceSummary();
-    const totalMl = getTotalWaterMl();
-    const lowStock = state.medicines.filter((m) => m.stock <= m.refillThreshold).length;
-
-    if (elements.reportAdherence) {
-      elements.reportAdherence.textContent =
-        adherence.score === null ? '--' : `${adherence.score}% (${adherence.taken} taken)`;
-    }
-    if (elements.reportHydration) {
-      elements.reportHydration.textContent = `${formatNumber(totalMl)} / ${formatNumber(
-        state.waterTargetMl
-      )} ml`;
-    }
-    if (elements.reportMedCount) {
-      elements.reportMedCount.textContent = `${state.medicines.length} active prescriptions`;
-    }
-    if (elements.reportLowStock) {
-      elements.reportLowStock.textContent = `${lowStock} low stock`;
-    }
-  }
-
-  function switchTab(nextTab) {
-    activeTab = nextTab;
-    for (const tab of elements.tabs) {
-      const selected = tab.dataset.tab === activeTab;
-      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-    }
-    for (const panel of elements.panels) {
-      panel.hidden = panel.dataset.panel !== activeTab;
-    }
-  }
-
-  function logWater(amountMl) {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    state.waterLogs.unshift({
-      time: `${hh}:${mm}`,
-      amountMl: amountMl,
-      context: 'quick log',
-    });
-    renderWaterState();
-    renderReportPreview();
-    showToast(`logged +${amountMl} ml water`);
-  }
-
-  function renderAll() {
-    renderWaterState();
-    renderTodayDoses();
-    renderMedsLocker();
-    renderReportPreview();
-    switchTab(activeTab);
   }
 
   function wireEvents() {
-    for (const tab of elements.tabs) {
-      tab.addEventListener('click', () => {
-        if (tab.dataset.tab) switchTab(tab.dataset.tab);
+    if (els.addWaterBtn) {
+      els.addWaterBtn.addEventListener('click', () => {
+        if (waterMl >= TARGET_ML) {
+          waterMl = BASE_WATER_ML;
+          render();
+          showToast('water preview reset to 1,250 ml');
+          return;
+        }
+        waterMl = Math.min(TARGET_ML, waterMl + STEP_ML);
+        render();
+        triggerWaveSettle();
+        showToast(`+${STEP_ML} ml logged · ${formatNumber(waterMl)} ml today`);
       });
     }
 
-    for (const btn of elements.waterAddButtons) {
-      btn.addEventListener('click', () => {
-        const ml = Number(btn.dataset.waterAdd || '0');
-        if (ml > 0 && ml <= 2000) logWater(ml);
+    if (els.takeAllBtn) {
+      els.takeAllBtn.addEventListener('click', () => {
+        eveningDone = !eveningDone;
+        render();
+        showToast(eveningDone ? 'took omega 3 and magnesium' : 'evening doses restored');
       });
     }
 
-    if (elements.resetDemoBtn) {
-      elements.resetDemoBtn.addEventListener('click', () => {
-        state = cloneInitialState();
-        renderAll();
-        showToast('demo vault state reset to starter seed');
+    if (els.refillBtn) {
+      els.refillBtn.addEventListener('click', () => {
+        refilled = !refilled;
+        render();
+        showToast(refilled ? 'refilled metformin +15 strip' : 'refill preview reset');
       });
     }
 
-    const modal = elements.reportModal;
-    if (modal && elements.openReportBtn) {
-      elements.openReportBtn.addEventListener('click', () => {
-        renderReportPreview();
+    if (els.resetBtn) {
+      els.resetBtn.addEventListener('click', () => {
+        waterMl = BASE_WATER_ML;
+        eveningDone = false;
+        refilled = false;
+        render();
+        showToast('preview reset');
+      });
+    }
+
+    const modal = els.buildsModal;
+    if (modal && els.openBuildsBtn) {
+      els.openBuildsBtn.addEventListener('click', () => {
         if (typeof modal.showModal === 'function') {
           modal.showModal();
         }
       });
     }
-    if (modal && elements.closeReportBtn) {
-      elements.closeReportBtn.addEventListener('click', () => modal.close());
+    if (modal && els.closeBuildsBtn) {
+      els.closeBuildsBtn.addEventListener('click', () => modal.close());
     }
-    if (modal && elements.closeReportFooterBtn) {
-      elements.closeReportFooterBtn.addEventListener('click', () => modal.close());
+    if (modal && els.doneBuildsBtn) {
+      els.doneBuildsBtn.addEventListener('click', () => modal.close());
     }
     if (modal) {
       modal.addEventListener('click', (event) => {
-        if (event.target === modal) {
-          modal.close();
-        }
+        if (event.target === modal) modal.close();
       });
     }
   }
 
-  if (elements.todayDoseList) {
+  if (els.addWaterBtn || els.buildsModal) {
+    render();
     wireEvents();
-    renderAll();
+    wireScrollRevealFallback();
   }
 })();
