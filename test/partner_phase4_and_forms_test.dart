@@ -116,19 +116,16 @@ void main() {
 
     await tester.tap(find.text('open med'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'medicine name'), 'Metformin');
-    await tester.enterText(find.widgetWithText(TextField, 'dosage'), '500');
-    await tester.tap(find.text('propose'));
+    await tester.enterText(find.byType(TextField).at(0), 'Metformin');
+    await tester.enterText(find.byType(TextField).at(1), '500');
+    await tester.tap(find.text('suggest'));
     await tester.pumpAndSettle();
     expect(medResult?['name'], 'Metformin');
     expect(medResult?['scheduledTime'], '08:00');
 
     await tester.tap(find.text('open water'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'custom daily target ml (optional)'),
-      '2600',
-    );
+    await tester.enterText(find.byType(TextField).first, '2600');
     await tester.tap(find.text('save'));
     await tester.pumpAndSettle();
     expect(waterResult?['customTargetWaterMl'], 2600);

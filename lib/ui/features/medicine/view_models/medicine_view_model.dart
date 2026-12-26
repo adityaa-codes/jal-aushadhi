@@ -130,10 +130,45 @@ class MedicineViewModel extends ChangeNotifier {
     }
   }
 
+  /// Returns all recorded dose logs so detail mosaic strips and doctor PDF ranges stay accurate.
+  Future<List<DoseLog>> getAllDoseLogs() => _medRepo.getAllDoseLogs();
+
+  /// Computes adherence summary across an arbitrary trailing [days] window (`7`, `30`, or `90`).
+  Future<Map<String, dynamic>> getAdherenceForDays(int days) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = DateTime(today.year, today.month, today.day - (days - 1));
+    final allLogs = await _medRepo.getAllDoseLogs();
+    final rangeLogs = allLogs.where((l) => !l.timestamp.isBefore(start)).toList();
+    final taken = rangeLogs.where((l) => l.action.toLowerCase() == 'taken').length;
+    final snoozed = rangeLogs.where((l) => l.action.toLowerCase() == 'snooze').length;
+    final skipped = rangeLogs.where((l) => l.action.toLowerCase() == 'skip').length;
+    final skipReasons = <String, int>{};
+    for (final log in rangeLogs) {
+      if (log.action.toLowerCase() == 'skip' &&
+          log.notes != null &&
+          log.notes!.trim().isNotEmpty) {
+        final key = log.notes!.trim().toLowerCase();
+        skipReasons[key] = (skipReasons[key] ?? 0) + 1;
+      }
+    }
+    final denom = taken + skipped;
+    final score = denom > 0 ? ((taken / denom) * 100).round() : null;
+    return {
+      'score': score,
+      'taken': taken,
+      'snoozed': snoozed,
+      'skipped': skipped,
+      'skipReasons': skipReasons,
+      'days': days,
+      'logs': rangeLogs,
+    };
+  }
+
   Future<void> toggleDose(
     Medicine med,
     String action, {
-    int snoozeMinutes = 15,
+    int snoozeMinutes = 30,
     int? slotIndex,
   }) async {
     await _logDoseUseCase.toggleDose(

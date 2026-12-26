@@ -3,21 +3,22 @@ import '../../../../core/di/app_dependencies.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_feedback.dart';
-import '../../../core/widgets/offline_badge.dart';
+import '../../../core/widgets/compact_switch.dart';
+import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
 import '../../onboarding/view_models/onboarding_view_model.dart';
 import '../../onboarding/views/onboarding_screen.dart';
 import '../../partner/view_models/partner_view_model.dart';
 import '../../partner/views/partner_hub_screen.dart';
 import '../view_models/settings_view_model.dart';
+import 'backups_privacy_screen.dart';
 import 'dialogs/legal_dialogs.dart';
 import 'dialogs/restore_progress_modal.dart';
 import 'dialogs/vault_dialogs.dart';
-import 'widgets/settings_about_section.dart';
-import 'widgets/settings_alerts_report_section.dart';
-import 'widgets/settings_appearance_metrics_section.dart';
-import 'widgets/settings_cadence_section.dart';
-import 'widgets/settings_vault_section.dart';
+import 'reminders_sound_screen.dart';
 
+/// Lean v2 `settings` hub: 4 icon rows, inline `app lock` switch, inline theme pill,
+/// `about & safety` with `load sample data`, and quiet local-storage footer.
 class SettingsScreen extends StatefulWidget {
   final SettingsViewModel viewModel;
   final AppDependencies? dependencies;
@@ -54,14 +55,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final export = await vm.exportBackupWithDetails();
       if (export == null || !mounted) return;
-      AppFeedback.showToast(
-        context,
-        'backup snapshot ready (${(export.byteLength / 1024).toStringAsFixed(1)} kb)',
-      );
       showExportCompleteDialog(context, export, viewModel: vm);
     } catch (e) {
       if (mounted) {
-        AppFeedback.showToast(context, 'export error: $e');
+        AppFeedback.showToast(context, 'could not export backup');
       }
     }
   }
@@ -77,20 +74,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           builder: (_) => RestoreProgressModal(
             viewModel: vm,
             payload: payload,
-            onVaultRestored: () {
-              widget.onVaultRestored?.call();
-            },
+            onVaultRestored: () => widget.onVaultRestored?.call(),
           ),
         );
       },
     );
-  }
-
-  Future<void> _exportDoctorPdf(SettingsViewModel vm) async {
-    final ok = await vm.exportDoctorPdf();
-    if (!ok && mounted && vm.pdfExportError != null) {
-      AppFeedback.showToast(context, 'pdf export error: ${vm.pdfExportError}');
-    }
   }
 
   Future<void> _replayOnboarding(SettingsViewModel vm) async {
@@ -115,188 +103,421 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final listenable = widget.partnerVm != null
+        ? Listenable.merge([widget.viewModel, _deps.themeController, widget.partnerVm!])
+        : Listenable.merge([widget.viewModel, _deps.themeController]);
+
     return ListenableBuilder(
-      listenable: Listenable.merge([widget.viewModel, _deps.themeController]),
+      listenable: listenable,
       builder: (context, _) {
         final vm = widget.viewModel;
         final colors = AppColors.of(context);
+        final partnerActive =
+            (widget.partnerVm?.syncState.isOnlineMode ?? false) ||
+                (widget.partnerVm?.activeLinkCount ?? 0) > 0;
 
         return Scaffold(
           body: SafeArea(
-            child: RefreshIndicator(
-              color: colors.slateBlue,
-              backgroundColor: colors.surface,
-              onRefresh: vm.loadSettings,
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'settings',
+                    style: AppTypography.headlineMedium.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
                 ),
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                const SizedBox(height: 14),
+                // Inline dark / light / system theme pill.
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      _ThemeOption(
+                        icon: Icons.dark_mode_rounded,
+                        label: 'dark',
+                        selected: _deps.themeController.themeModeName == 'dark',
+                        onTap: () => vm.setThemeMode('dark'),
+                      ),
+                      _ThemeOption(
+                        icon: Icons.light_mode_rounded,
+                        label: 'light',
+                        selected: _deps.themeController.themeModeName == 'light',
+                        onTap: () => vm.setThemeMode('light'),
+                      ),
+                      _ThemeOption(
+                        icon: Icons.brightness_auto_rounded,
+                        label: 'system',
+                        selected: _deps.themeController.themeModeName == 'system',
+                        onTap: () => vm.setThemeMode('system'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                // Primary 4-row lean settings hub.
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    children: [
+                      _HubRow(
+                        icon: Icons.notifications_none_rounded,
+                        color: colors.alertAmber,
+                        title: 'reminders & sound',
+                        onTap: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => RemindersSoundScreen(viewModel: vm),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colors),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
                           children: [
-                            Semantics(
-                              header: true,
+                            IconTileBadge(
+                              icon: Icons.lock_outline_rounded,
+                              color: colors.sage,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
                               child: Text(
-                                'settings',
-                                style: AppTypography.headlineMedium.copyWith(
+                                'app lock',
+                                style: AppTypography.bodyMedium.copyWith(
                                   color: colors.textPrimary,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'offline vault',
-                              style: AppTypography.labelMono.copyWith(
-                                color: colors.textSecondary,
-                              ),
+                            CompactSwitch(
+                              semanticLabel: 'toggle app lock',
+                              value: vm.settings.biometricLockEnabled,
+                              activeTrackColor: colors.sage,
+                              onChanged: (next) async {
+                                final res = await vm.toggleBiometricLock(next);
+                                if (!res.ok && context.mounted && res.message != null) {
+                                  AppFeedback.showToast(context, res.message!);
+                                }
+                              },
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      OfflineBadge(text: 'offline', dotColor: colors.sage),
+                      _rowDivider(colors),
+                      _HubRow(
+                        icon: Icons.cloud_off_rounded,
+                        color: colors.slateBlue,
+                        title: 'backups & data',
+                        onTap: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => BackupsPrivacyScreen(
+                              viewModel: vm,
+                              onExportBackup: () => _exportBackup(vm),
+                              onRestoreBackup: () => _openRestoreFlow(vm),
+                              onConfirmClear: () => showConfirmClearDialog(
+                                context,
+                                viewModel: vm,
+                                onCleared: () {
+                                  if (!mounted) return;
+                                  widget.onVaultWiped?.call();
+                                },
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      _rowDivider(colors),
+                      _HubRow(
+                        icon: Icons.group_outlined,
+                        color: colors.slateBlue,
+                        title: 'partner sharing',
+                        trailingText: partnerActive ? 'on' : 'off',
+                        onTap: () async {
+                          final pVm = widget.partnerVm ??
+                              PartnerViewModel(dependencies: _deps);
+                          await Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => PartnerHubScreen(viewModel: pVm),
+                            ),
+                          );
+                          if (mounted && widget.partnerVm != null) {
+                            await widget.partnerVm!.loadLocalState();
+                          }
+                        },
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  if (vm.errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: colors.alertRedMuted,
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: colors.alertRed.withValues(alpha: 0.5),
+                ),
+                const SizedBox(height: 14),
+                // About & safety.
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(2, 8, 2, 4),
+                        child: Text(
+                          'about & safety',
+                          style: AppTypography.sans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textTertiary,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        vm.errorMessage!,
-                        style: AppTypography.mono(
-                          fontSize: 12,
-                          color: colors.alertRed,
-                        ),
+                      _CompactLinkRow(
+                        icon: Icons.science_outlined,
+                        label: 'load sample data',
+                        onTap: () async {
+                          await vm.loadSampleData();
+                          if (!context.mounted) return;
+                          widget.onVaultRestored?.call();
+                          AppFeedback.show(
+                            context,
+                            message: 'sample data loaded',
+                            icon: Icons.check_rounded,
+                            accentColor: colors.sage,
+                          );
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  SettingsThemeSection(viewModel: vm),
-                  const SizedBox(height: 14),
-                  SettingsFormulaSection(viewModel: vm),
-                  const SizedBox(height: 14),
-                  SettingsCadenceSection(viewModel: vm),
-                  const SizedBox(height: 14),
-                  SettingsAlertsSection(
-                    viewModel: vm,
-                    onOpenBatteryGuide: () => showBatteryOptimizationDialog(
-                      context,
-                      viewModel: vm,
-                    ),
+                      _CompactLinkRow(
+                        icon: Icons.auto_awesome_outlined,
+                        label: 'setup guide',
+                        onTap: () => _replayOnboarding(vm),
+                      ),
+                      _CompactLinkRow(
+                        icon: Icons.privacy_tip_outlined,
+                        label: 'privacy',
+                        onTap: () => showPrivacyPolicyDialog(context, viewModel: vm),
+                      ),
+                      _CompactLinkRow(
+                        icon: Icons.medical_information_outlined,
+                        label: 'medical notice',
+                        onTap: () => showMedicalDisclaimerDialog(context),
+                      ),
+                      _CompactLinkRow(
+                        icon: Icons.mail_outline_rounded,
+                        label: 'contact',
+                        onTap: () => showDeveloperContactDialog(context, viewModel: vm),
+                      ),
+                      _CompactLinkRow(
+                        icon: Icons.article_outlined,
+                        label: 'licenses',
+                        onTap: () => showSettingsLicensesPage(context),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 14),
-                  SettingsClinicalReportSection(
-                    isExporting: vm.isExportingPdf,
-                    onExportPdf: () => _exportDoctorPdf(vm),
-                  ),
-                  const SizedBox(height: 14),
-                  _SettingsPartnerEntryCard(
-                    onOpen: () async {
-                      final pVm = widget.partnerVm ??
-                          PartnerViewModel(dependencies: _deps);
-                      await Navigator.push<void>(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => PartnerHubScreen(viewModel: pVm),
-                        ),
-                      );
-                      if (mounted && widget.partnerVm != null) {
-                        await widget.partnerVm!.loadLocalState();
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  SettingsVaultSection(
-                    viewModel: vm,
-                    onExportBackup: () => _exportBackup(vm),
-                    onRestoreBackup: () => _openRestoreFlow(vm),
-                    onConfirmClear: () => showConfirmClearDialog(
-                      context,
-                      viewModel: vm,
-                      onCleared: () {
-                        if (!mounted) return;
-                        widget.onVaultWiped?.call();
-                      },
+                ),
+                const SizedBox(height: 18),
+                Center(
+                  child: Text(
+                    'jal aushadhi · stored on this phone',
+                    style: AppTypography.mono(
+                      fontSize: 11,
+                      color: colors.textTertiary,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  SettingsAboutSection(
-                    onShowLicenses: () => showSettingsLicensesPage(context),
-                    onShowPrivacyPolicy: () =>
-                        showPrivacyPolicyDialog(context, viewModel: vm),
-                    onShowMedicalDisclaimer: () =>
-                        showMedicalDisclaimerDialog(context),
-                    onShowDeveloperContact: () => showDeveloperContactDialog(
-                      context,
-                      viewModel: vm,
-                    ),
-                    onReplayOnboarding: () => _replayOnboarding(vm),
-                  ),
-                  const SizedBox(height: 30),
-                ],
-              ),
+                ),
+                const SizedBox(height: 20),
+              ],
             ),
           ),
         );
       },
     );
   }
+
+  Widget _rowDivider(AppColorTokens colors) => Divider(
+        height: 4,
+        color: colors.textPrimary.withValues(alpha: 0.06),
+      );
 }
 
-class _SettingsPartnerEntryCard extends StatelessWidget {
-  final VoidCallback onOpen;
+class _ThemeOption extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
 
-  const _SettingsPartnerEntryCard({required this.onOpen});
+  const _ThemeOption({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return InkWell(
-      onTap: onOpen,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
+    final isLargeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.3;
+    return Expanded(
+      child: FocusableSurface(
+        semanticLabel: '$label theme',
+        semanticSelected: selected,
+        haptic: SurfaceHaptic.selection,
+        minHeight: 36,
+        borderRadius: BorderRadius.circular(10),
         decoration: BoxDecoration(
-          color: colors.surface,
+          color: selected ? colors.surfaceElevated : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: colors.border),
         ),
-        child: Row(
-          children: [
-            Icon(Icons.group_outlined, size: 20, color: colors.slateBlueLight),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+        onTap: onTap,
+        child: isLargeText
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'partner & online mode',
-                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected ? colors.slateBlue : colors.textTertiary,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'opt-in sync, shared meds, water tracking & alerts (requires internet)',
-                    style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.sans(
+                      fontSize: 11.5,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      color: selected ? colors.textPrimary : colors.textSecondary,
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 14,
+                    color: selected ? colors.slateBlue : colors.textTertiary,
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.sans(
+                        fontSize: 12,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        color: selected ? colors.textPrimary : colors.textSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ),
+      ),
+    );
+  }
+}
+
+class _HubRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? trailingText;
+  final VoidCallback onTap;
+
+  const _HubRow({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.trailingText,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return FocusableSurface(
+      semanticLabel: title,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          IconTileBadge(icon: icon, color: color),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              title,
+              style: AppTypography.bodyMedium.copyWith(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-            Icon(Icons.chevron_right, color: colors.textSecondary),
+          ),
+          if (trailingText != null) ...[
+            Text(
+              trailingText!,
+              style: AppTypography.mono(
+                fontSize: 11,
+                color: colors.textTertiary,
+              ),
+            ),
+            const SizedBox(width: 4),
           ],
-        ),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: colors.textTertiary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactLinkRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _CompactLinkRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return FocusableSurface(
+      semanticLabel: label,
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: colors.textTertiary),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              label,
+              style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, size: 17, color: colors.textTertiary),
+        ],
       ),
     );
   }

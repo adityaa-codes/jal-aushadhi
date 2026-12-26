@@ -9,6 +9,7 @@ import '../../../../data/services/widget_sync_service.dart';
 import '../../../../domain/models/user_settings.dart';
 import '../../../../domain/models/water_log.dart';
 import '../../../../domain/use_cases/log_water_use_case.dart';
+import '../../../../domain/use_cases/update_settings_use_case.dart';
 
 typedef CadenceSlot = SmartHydrationSlot;
 
@@ -20,6 +21,7 @@ class WaterViewModel extends ChangeNotifier {
   final WidgetSyncService _widgetSync;
   final VibrationService _vibration;
   final LogWaterUseCase _logWaterUseCase;
+  final UpdateSettingsUseCase _updateSettingsUseCase;
   final DateTime Function() _clock;
 
   UserSettings _settings = const UserSettings();
@@ -42,6 +44,7 @@ class WaterViewModel extends ChangeNotifier {
     required WidgetSyncService widgetSyncService,
     required VibrationService vibrationService,
     required LogWaterUseCase logWaterUseCase,
+    required UpdateSettingsUseCase updateSettingsUseCase,
     required DateTime Function() clock,
   })  : _waterRepo = waterRepo,
         _settingsRepo = settingsRepo,
@@ -49,6 +52,7 @@ class WaterViewModel extends ChangeNotifier {
         _widgetSync = widgetSyncService,
         _vibration = vibrationService,
         _logWaterUseCase = logWaterUseCase,
+        _updateSettingsUseCase = updateSettingsUseCase,
         _clock = clock;
 
   factory WaterViewModel({
@@ -60,6 +64,7 @@ class WaterViewModel extends ChangeNotifier {
     WidgetSyncService? widgetSyncService,
     VibrationService? vibrationService,
     LogWaterUseCase? logWaterUseCase,
+    UpdateSettingsUseCase? updateSettingsUseCase,
     DateTime Function()? clock,
   }) {
     final resolvedDeps = dependencies ?? AppDependencies.legacyBridge();
@@ -78,6 +83,13 @@ class WaterViewModel extends ChangeNotifier {
           LogWaterUseCase(
             waterRepo: resolvedWater,
             settingsRepo: resolvedSettings,
+            notificationService: resolvedNotif,
+            widgetSyncService: resolvedWidgets,
+          ),
+      updateSettingsUseCase: updateSettingsUseCase ??
+          UpdateSettingsUseCase(
+            settingsRepo: resolvedSettings,
+            medRepo: resolvedDeps.medicineRepo,
             notificationService: resolvedNotif,
             widgetSyncService: resolvedWidgets,
           ),
@@ -201,6 +213,16 @@ class WaterViewModel extends ChangeNotifier {
     await _logWaterUseCase.deleteWaterLog(id, cachedSettings: _settings);
     _cachedSlots = null;
     _nextSlotCutoffAt = null;
+    await loadWaterData();
+  }
+
+  /// Persists updated hydration goal, container sizes, or meal/sleep cadence settings.
+  Future<void> saveSettings(UserSettings next) async {
+    _settings = next;
+    _cachedSlots = null;
+    _nextSlotCutoffAt = null;
+    _safeNotify();
+    await _updateSettingsUseCase.execute(next, rescheduleMedicines: false);
     await loadWaterData();
   }
 

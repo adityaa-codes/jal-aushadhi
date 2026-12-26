@@ -197,27 +197,23 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Verify clear clinical title is present
-      expect(find.text('reminders & alarm audio'), findsOneWidget);
-
-      // 2. Verify misleading old titles / redundant badges are REMOVED
-      expect(find.text('alerts & alarms'), findsNothing);
+      // 1. Verify lean v2 Settings hub rows without silent bypass clutter
+      expect(find.text('reminders & sound'), findsOneWidget);
+      expect(find.text('app lock'), findsOneWidget);
+      expect(find.text('backups & data'), findsOneWidget);
+      expect(find.text('partner sharing'), findsOneWidget);
       expect(find.text('silent bypass'), findsNothing);
 
-      // 3. Verify descriptive subtitles are present
-      expect(find.textContaining('sound on silent'), findsOneWidget);
-      expect(find.text('physical haptics'), findsOneWidget);
-      expect(find.text('full-screen critical alarms'), findsOneWidget);
-
-      // 4. Verify configurable pre-meal and post-meal pause selectors
-      expect(find.text('pre-meal pause'), findsOneWidget);
-      expect(find.text('post-meal pause'), findsOneWidget);
-
-      // 5. Verify target water intake control
-      expect(find.text('target water intake'), findsOneWidget);
+      // 2. Open reminders & sound sub-page and confirm calm controls
+      await tester.tap(find.text('reminders & sound'));
+      await tester.pumpAndSettle();
+      expect(find.text('reminder sound'), findsOneWidget);
+      expect(find.text('vibration'), findsOneWidget);
+      expect(find.text('reminders not ringing?'), findsOneWidget);
+      expect(find.text('reschedule on reboot'), findsNothing);
     });
 
-    testWidgets('WaterHubScreen displays effective target, custom target badge, and pre/post buffer info', (tester) async {
+    testWidgets('WaterHubScreen displays effective target and opens unified goal & schedule controls', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -248,14 +244,16 @@ void main() {
       );
       await tester.pump();
 
-      // Verify custom target badge is rendered
-      expect(find.text('custom target'), findsOneWidget);
-
       // Verify effective daily target is rendered in hero text
       expect(find.textContaining('3,300 ml'), findsOneWidget);
 
-      // Verify digestion buffer row displays both pre-meal and post-meal durations
-      expect(find.text('buffer: 30m pre-meal · 45m post-meal'), findsOneWidget);
+      // Open unified goal & schedule page and verify split before/after meal pauses
+      await tester.tap(find.byTooltip('goal and schedule'));
+      await tester.pumpAndSettle();
+      expect(find.text('goal & schedule'), findsOneWidget);
+      expect(find.text('before meals'), findsOneWidget);
+      expect(find.text('after meals'), findsOneWidget);
+      expect(find.text('set your own daily goal'), findsOneWidget);
     });
 
     test('SQLite persistence clears customTargetWaterMl back to null when reset', () async {

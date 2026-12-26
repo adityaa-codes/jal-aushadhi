@@ -57,12 +57,11 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: AppColors.darkBorder, width: 1),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.darkBorder,
+      dividerTheme: DividerThemeData(
+        color: AppColors.darkTextPrimary.withValues(alpha: 0.08),
         thickness: 1,
         space: 1,
       ),
@@ -77,29 +76,30 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.darkSurfaceElevated,
+        isDense: true,
         constraints: const BoxConstraints(minHeight: 48),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        hintStyle: AppTypography.labelMono.copyWith(color: AppColors.darkTextTertiary),
-        labelStyle: AppTypography.labelMono.copyWith(color: AppColors.darkTextSecondary),
-        floatingLabelStyle: AppTypography.labelMono.copyWith(color: AppColors.darkSlateBlue),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        hintStyle: AppTypography.sans(fontSize: 13.5, color: AppColors.darkTextTertiary),
+        labelStyle: AppTypography.sans(fontSize: 13, color: AppColors.darkTextSecondary),
+        floatingLabelStyle: AppTypography.sans(fontSize: 12.5, color: AppColors.darkSlateBlue),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: AppColors.darkTextPrimary.withValues(alpha: 0.08)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.darkBorder, width: 1),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: AppColors.darkTextPrimary.withValues(alpha: 0.08)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.darkSlateBlue, width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.darkAlertRed, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.darkAlertRed, width: 2.0),
         ),
       ),
@@ -137,8 +137,7 @@ class AppTheme {
         modalBackgroundColor: AppColors.darkSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: AppColors.darkBorder, width: 1),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -205,12 +204,11 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          side: const BorderSide(color: AppColors.lightBorder, width: 1),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(14),
         ),
       ),
-      dividerTheme: const DividerThemeData(
-        color: AppColors.lightBorder,
+      dividerTheme: DividerThemeData(
+        color: AppColors.lightTextPrimary.withValues(alpha: 0.08),
         thickness: 1,
         space: 1,
       ),
@@ -225,29 +223,30 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.lightSurfaceElevated,
+        isDense: true,
         constraints: const BoxConstraints(minHeight: 48),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        hintStyle: AppTypography.labelMono.copyWith(color: AppColors.lightTextTertiary),
-        labelStyle: AppTypography.labelMono.copyWith(color: AppColors.lightTextSecondary),
-        floatingLabelStyle: AppTypography.labelMono.copyWith(color: AppColors.lightSlateBlue),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        hintStyle: AppTypography.sans(fontSize: 13.5, color: AppColors.lightTextTertiary),
+        labelStyle: AppTypography.sans(fontSize: 13, color: AppColors.lightTextSecondary),
+        floatingLabelStyle: AppTypography.sans(fontSize: 12.5, color: AppColors.lightSlateBlue),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: AppColors.lightTextPrimary.withValues(alpha: 0.08)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: const BorderSide(color: AppColors.lightBorder, width: 1),
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(color: AppColors.lightTextPrimary.withValues(alpha: 0.08)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.lightSlateBlue, width: 2.0),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.lightAlertRed, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: AppColors.lightAlertRed, width: 2.0),
         ),
       ),
@@ -285,8 +284,7 @@ class AppTheme {
         modalBackgroundColor: AppColors.lightSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: AppColors.lightBorder, width: 1),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -306,8 +304,15 @@ class AppTheme {
     required Color focusBorderColor,
   }) {
     return ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 48)),
+      minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 40)),
+      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+        EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      ),
+      visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.padded,
+      shape: WidgetStatePropertyAll<OutlinedBorder>(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
       overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.focused) ||
             states.contains(WidgetState.hovered)) {
@@ -342,7 +347,7 @@ class AppTheme {
             states.contains(WidgetState.focused) ? focusOutline : restOutline,
       ),
       trackOutlineWidth: WidgetStateProperty.resolveWith<double>(
-        (states) => states.contains(WidgetState.focused) ? 2.0 : 1.2,
+        (states) => states.contains(WidgetState.focused) ? 2.0 : 1.0,
       ),
     );
   }

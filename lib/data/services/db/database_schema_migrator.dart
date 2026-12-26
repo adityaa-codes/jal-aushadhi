@@ -13,8 +13,8 @@ class DatabaseSchemaMigrator {
   final DemoVaultSeeder _seeder;
   final void Function()? _onSchemaCreated;
 
-  /// Current SQLite schema revision (`v4` adds sync metadata and isolated partner mirror tables).
-  static const int databaseVersion = 4;
+  /// Current SQLite schema revision (`v5` adds refill pack memory, meal anchors, personal containers, and grace window).
+  static const int databaseVersion = 5;
 
   static final RegExp _identifierPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 
@@ -26,10 +26,17 @@ class DatabaseSchemaMigrator {
       'pauseBeforeMealMinutes': 'INTEGER DEFAULT 30',
       'customTargetWaterMl': 'INTEGER',
       'hasCompletedOnboarding': 'INTEGER DEFAULT 0',
+      'waterContainerSmallMl': 'INTEGER NOT NULL DEFAULT 150',
+      'waterContainerMediumMl': 'INTEGER NOT NULL DEFAULT 250',
+      'waterContainerLargeMl': 'INTEGER NOT NULL DEFAULT 500',
+      'primaryWaterContainer': "TEXT NOT NULL DEFAULT 'medium'",
+      'partnerGraceMinutes': 'INTEGER NOT NULL DEFAULT 30',
     },
     'medicines': {
       'isCritical': 'INTEGER DEFAULT 0',
       'instructions': "TEXT DEFAULT ''",
+      'lastRefillSize': 'INTEGER NOT NULL DEFAULT 30',
+      'mealAnchor': 'TEXT',
       'updatedAtMs': 'INTEGER NOT NULL DEFAULT 0',
       'deletedAtMs': 'INTEGER',
       'serverRev': 'INTEGER NOT NULL DEFAULT 0',
@@ -77,6 +84,8 @@ class DatabaseSchemaMigrator {
         isActive INTEGER NOT NULL,
         isCritical INTEGER NOT NULL DEFAULT 0,
         instructions TEXT DEFAULT '',
+        lastRefillSize INTEGER NOT NULL DEFAULT 30,
+        mealAnchor TEXT,
         createdAt TEXT NOT NULL,
         updatedAtMs INTEGER NOT NULL DEFAULT 0,
         deletedAtMs INTEGER,
@@ -140,7 +149,12 @@ class DatabaseSchemaMigrator {
         themeMode TEXT DEFAULT 'dark',
         biometricLockEnabled INTEGER DEFAULT 0,
         autoRescheduleOnBoot INTEGER DEFAULT 1,
-        hasCompletedOnboarding INTEGER DEFAULT 0
+        hasCompletedOnboarding INTEGER DEFAULT 0,
+        waterContainerSmallMl INTEGER NOT NULL DEFAULT 150,
+        waterContainerMediumMl INTEGER NOT NULL DEFAULT 250,
+        waterContainerLargeMl INTEGER NOT NULL DEFAULT 500,
+        primaryWaterContainer TEXT NOT NULL DEFAULT 'medium',
+        partnerGraceMinutes INTEGER NOT NULL DEFAULT 30
       )
     ''');
 
@@ -168,6 +182,22 @@ class DatabaseSchemaMigrator {
     if (oldVersion < 4) {
       await _upgradeV3ToV4(db);
     }
+    if (oldVersion < 5) {
+      await _upgradeV4ToV5(db);
+    }
+  }
+
+  Future<void> _upgradeV4ToV5(Database db) async {
+    await _addColumnIfMissing(db, 'medicines', 'lastRefillSize');
+    await _addColumnIfMissing(db, 'medicines', 'mealAnchor');
+    await _addColumnIfMissing(db, 'user_settings', 'waterContainerSmallMl');
+    await _addColumnIfMissing(db, 'user_settings', 'waterContainerMediumMl');
+    await _addColumnIfMissing(db, 'user_settings', 'waterContainerLargeMl');
+    await _addColumnIfMissing(db, 'user_settings', 'primaryWaterContainer');
+    await _addColumnIfMissing(db, 'user_settings', 'partnerGraceMinutes');
+    await db.execute(
+      'UPDATE medicines SET lastRefillSize = totalQuantity WHERE totalQuantity > 0',
+    );
   }
 
   Future<void> _addColumnIfMissing(

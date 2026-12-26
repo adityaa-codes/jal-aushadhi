@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/partner/hydration_profile.dart';
 import '../../../../domain/models/partner/partner_link.dart';
 import '../../../../domain/models/partner/partner_scopes.dart';
+import '../../../../domain/utils/meal_anchor.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../view_models/partner_view_model.dart';
@@ -498,6 +500,17 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
     return 'wake ${profile.wakeTime} · sleep ${profile.sleepTime} · meal pause ${profile.pauseBeforeMealMinutes}m/${profile.pauseAfterMealMinutes}m · ${profile.timezoneId.toLowerCase()}';
   }
 
+  List<String> _formatProposalLines(String rawJson) {
+    try {
+      final decoded = json.decode(rawJson);
+      if (decoded is Map<String, dynamic>) {
+        final lines = formatReadableDiffLines(decoded);
+        if (lines.isNotEmpty) return lines;
+      }
+    } catch (_) {}
+    return const ['schedule change'];
+  }
+
   Widget _buildScopesAndProposalsTab(
     AppColorTokens colors,
     PartnerViewModel vm,
@@ -531,10 +544,15 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'status: ${p.status} · ${p.payloadJson}',
-                  style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
+                  'status: ${p.status.toLowerCase()}',
+                  style: AppTypography.sans(fontSize: 11.5, color: colors.textTertiary),
+                ),
+                const SizedBox(height: 4),
+                ..._formatProposalLines(p.payloadJson).map(
+                  (line) => Text(
+                    line,
+                    style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
+                  ),
                 ),
                 if (isOwner && p.status == 'pending') ...[
                   const SizedBox(height: 8),

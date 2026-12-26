@@ -153,8 +153,8 @@ void main() {
       expect(plugin.shown[1].id, equals(9991));
       expect(plugin.shown[1].payload, equals('vault_9991'));
       expect(plugin.shown[2].id, equals(NotificationService.medicineLowStockId('low-stock-med')));
-      expect(plugin.shown[2].title, contains('Atorvastatin'));
-      expect(plugin.shown[2].body, contains('only 3 left'));
+      expect(plugin.shown[2].title, contains('atorvastatin'));
+      expect(plugin.shown[2].body, contains('3 left'));
     });
 
     test('Medicine reminder weekday recurrence, PRN skipping, and water cadence scheduling behave accurately',
@@ -253,53 +253,62 @@ void main() {
       expect(plugin.cancelAllCount, equals(1));
     });
 
-    test('Notification configurations are non-dismissable (ongoing: true, autoCancel: false) and require actions', () {
+    test('Standard, water, and general notifications are swipeable while critical medicine alerts stay ongoing', () {
       final deps = createScopedTestDependencies();
       addTearDown(() => disposeScopedTestDependencies(deps));
       final notifService = deps.notificationService;
 
-      // 1. Medicine Alarm Notification Details
+      // 1. Standard medicine reminder is calm & swipeable
       final medDetails = notifService.createAlarmNotificationDetails(
-        title: 'time for aspirin',
+        title: 'aspirin',
         body: '100mg · after food',
         isMedicine: true,
       );
       final medAndroid = medDetails.android!;
-      expect(medAndroid.ongoing, isTrue, reason: 'Medicine notification must be ongoing (non-dismissable)');
-      expect(medAndroid.autoCancel, isFalse, reason: 'Tapping medicine notification body must not dismiss it');
-      expect(medAndroid.actions, isNotNull);
+      expect(medAndroid.ongoing, isFalse);
+      expect(medAndroid.autoCancel, isTrue);
       expect(medAndroid.actions!.length, equals(3));
       expect(medAndroid.actions!.every((dynamic a) => a.cancelNotification == true), isTrue);
       final medActionIds = medAndroid.actions!.map((dynamic a) => a.id).toList();
       expect(medActionIds, containsAll(<String>['action_take', 'action_snooze', 'action_skip']));
       expect(medDetails.iOS?.categoryIdentifier, equals('med_reminder_category'));
 
-      // 2. Water Reminder Notification Details
+      // 2. Critical medicine alarm stays ongoing and non-auto-dismissed
+      final critDetails = notifService.createAlarmNotificationDetails(
+        title: 'urgent · insulin',
+        body: '10 units',
+        isCritical: true,
+        isMedicine: true,
+        ongoing: true,
+        autoCancel: false,
+      );
+      expect(critDetails.android!.ongoing, isTrue);
+      expect(critDetails.android!.autoCancel, isFalse);
+
+      // 3. Water reminder is calm & swipeable with drink + later actions
       final waterDetails = notifService.createAlarmNotificationDetails(
-        title: 'water reminder',
+        title: 'water time',
         body: '250 ml · morning',
         isWater: true,
         waterMl: 250,
       );
       final waterAndroid = waterDetails.android!;
-      expect(waterAndroid.ongoing, isTrue, reason: 'Water notification must be ongoing (non-dismissable)');
-      expect(waterAndroid.autoCancel, isFalse, reason: 'Tapping water notification body must not dismiss it');
-      expect(waterAndroid.actions, isNotNull);
+      expect(waterAndroid.ongoing, isFalse);
+      expect(waterAndroid.autoCancel, isTrue);
       expect(waterAndroid.actions!.length, equals(2));
       expect(waterAndroid.actions!.every((dynamic a) => a.cancelNotification == true), isTrue);
       final waterActionIds = waterAndroid.actions!.map((dynamic a) => a.id).toList();
       expect(waterActionIds, containsAll(<String>['action_drink_water', 'action_snooze_water']));
       expect(waterDetails.iOS?.categoryIdentifier, equals('water_reminder_category'));
 
-      // 3. General Alert / Test Alert Notification Details
+      // 4. General alert is calm & swipeable
       final alertDetails = notifService.createAlarmNotificationDetails(
-        title: 'immediate alarm',
+        title: 'reminder',
         body: 'test alert',
       );
       final alertAndroid = alertDetails.android!;
-      expect(alertAndroid.ongoing, isTrue, reason: 'General alert notification must be ongoing (non-dismissable)');
-      expect(alertAndroid.autoCancel, isFalse, reason: 'Tapping alert notification body must not dismiss it');
-      expect(alertAndroid.actions, isNotNull);
+      expect(alertAndroid.ongoing, isFalse);
+      expect(alertAndroid.autoCancel, isTrue);
       expect(alertAndroid.actions!.length, equals(1));
       expect(alertAndroid.actions!.first.id, equals('action_dismiss'));
       expect(alertAndroid.actions!.first.cancelNotification, isTrue);

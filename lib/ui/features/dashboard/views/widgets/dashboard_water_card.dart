@@ -1,44 +1,50 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_feedback.dart';
-import '../../../../core/widgets/custom_water_dialog.dart';
-import '../../../../core/widgets/monochrome_fill_bar.dart';
-import '../../../../core/widgets/tactile_pressable.dart';
+import '../../../../core/widgets/focusable_surface.dart';
+import '../../../../core/widgets/water_vessel_gauge.dart';
 import '../../view_models/dashboard_view_model.dart';
 
-/// Daily hydration goal progress card and quick-log action row on the Dashboard.
+/// Compact v2 hydration row featuring the glass vessel gauge and 1-tap primary container pill.
 class DashboardWaterCard extends StatelessWidget {
   final DashboardViewModel viewModel;
+  final VoidCallback? onOpenWater;
 
-  const DashboardWaterCard({super.key, required this.viewModel});
+  const DashboardWaterCard({
+    super.key,
+    required this.viewModel,
+    this.onOpenWater,
+  });
 
-  Future<void> _logWaterAndAnnounce(
-    BuildContext context,
-    int amount, {
-    String mealContext = 'interval',
-    DateTime? timestamp,
-    String? timeLabel,
-  }) async {
-    final targetTime = timestamp ?? DateTime.now();
+  Future<void> _logPrimaryContainer(BuildContext context) async {
+    final ml = viewModel.settings.primaryWaterContainerMl;
+    final label = viewModel.settings.primaryWaterContainerLabel;
+    final targetTime = DateTime.now();
     final log = await viewModel.quickAddWater(
-      amount,
-      mealContext: mealContext,
+      ml,
+      mealContext: label,
       timestamp: targetTime,
     );
-    final timeStr = timeLabel ?? DateFormat('HH:mm').format(targetTime);
     if (log == null || !context.mounted) return;
     final colors = AppColors.of(context);
     AppFeedback.show(
       context,
-      message: '✓ +${amount}ml logged at $timeStr',
+      message: '+$ml ml logged',
+      icon: Icons.water_drop_rounded,
       actionLabel: 'undo',
       accentColor: colors.slateBlue,
       onAction: () async {
         await viewModel.deleteWaterLog(log.id);
         if (context.mounted) {
-          AppFeedback.show(context, message: 'log removed (-${amount}ml)');
+          AppFeedback.show(
+            context,
+            message: 'removed -$ml ml',
+            icon: Icons.undo_rounded,
+            haptic: FeedbackHaptic.selection,
+          );
         }
       },
     );
@@ -48,195 +54,110 @@ class DashboardWaterCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final percentage = (viewModel.waterProgress * 100).round();
-    final isLargeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
+    final primaryMl = viewModel.settings.primaryWaterContainerMl;
+    final formatter = NumberFormat('#,###');
 
-    return Container(
-      padding: const EdgeInsets.all(14),
+    return FocusableSurface(
+      semanticLabel:
+          'water progress ${viewModel.todayWaterMl} of ${viewModel.dailyTargetMl} ml. tap to open water.',
+      borderRadius: BorderRadius.circular(16),
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: colors.border),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onOpenWater,
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'water',
-                  style: AppTypography.labelMono.copyWith(color: colors.slateBlue),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: colors.slateBlueMuted,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(
-                    color: colors.slateBlue.withValues(alpha: 0.3),
+          WaterVesselGauge.mini(
+            progress: viewModel.waterProgress,
+            centerLabel: '$percentage%',
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TweenAnimationBuilder<int>(
+                  tween: IntTween(
+                    begin: viewModel.todayWaterMl,
+                    end: viewModel.todayWaterMl,
+                  ),
+                  duration: AppMotion.durationOf(context, AppMotion.fill),
+                  curve: AppMotion.curve,
+                  builder: (context, ml, _) => Text(
+                    '${formatter.format(ml)} / ${formatter.format(viewModel.dailyTargetMl)} ml',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
-                child: Text(
-                  '$percentage%',
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    AnimatedSwitcher(
+                      duration: AppMotion.durationOf(context, AppMotion.fast),
+                      child: Icon(
+                        viewModel.remainingWaterMl == 0
+                            ? Icons.check_circle_outline_rounded
+                            : Icons.schedule_rounded,
+                        key: ValueKey<bool>(viewModel.remainingWaterMl == 0),
+                        size: 13,
+                        color: viewModel.remainingWaterMl == 0
+                            ? colors.sage
+                            : colors.textTertiary,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        viewModel.waterPacingHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.sans(
+                          fontSize: 12,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FocusableSurface(
+            semanticLabel: 'add $primaryMl ml water',
+            minHeight: 36,
+            scaleFactor: 0.94,
+            borderRadius: BorderRadius.circular(12),
+            decoration: BoxDecoration(
+              color: colors.slateBlueMuted,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            onTap: () => _logPrimaryContainer(context),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.add_rounded, size: 15, color: colors.slateBlue),
+                const SizedBox(width: 3),
+                Text(
+                  '$primaryMl',
                   style: AppTypography.mono(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: colors.slateBlue,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 2,
-              children: [
-                Text(
-                  '${NumberFormat('#,###').format(viewModel.todayWaterMl)} / ${NumberFormat('#,###').format(viewModel.dailyTargetMl)} ml',
-                  style: AppTypography.mono(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-                ),
-                Text(
-                  '${viewModel.remainingWaterMl} ml left',
-                  style: AppTypography.mono(
-                    fontSize: 12,
-                    color: colors.textSecondary,
-                  ),
-                ),
               ],
             ),
           ),
-          const SizedBox(height: 8),
-          MonochromeFillBar(
-            progress: viewModel.waterProgress,
-            fillColor: colors.slateBlue,
-            height: 8,
-            semanticLabel: 'Daily hydration progress',
-          ),
-          const SizedBox(height: 12),
-          if (isLargeText) ...[
-            Row(
-              children: [
-                _QuickWaterButton(
-                  label: '+150ml',
-                  onTap: () => _logWaterAndAnnounce(context, 150),
-                ),
-                const SizedBox(width: 6),
-                _QuickWaterButton(
-                  label: '+250ml',
-                  onTap: () => _logWaterAndAnnounce(context, 250),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                _QuickWaterButton(
-                  label: '+500ml',
-                  onTap: () => _logWaterAndAnnounce(context, 500),
-                ),
-                const SizedBox(width: 6),
-                _QuickWaterButton(
-                  label: '+custom',
-                  onTap: () => _openCustomDialog(context),
-                ),
-              ],
-            ),
-          ] else
-            Row(
-              children: [
-                _QuickWaterButton(
-                  label: '+150ml',
-                  onTap: () => _logWaterAndAnnounce(context, 150),
-                ),
-                const SizedBox(width: 6),
-                _QuickWaterButton(
-                  label: '+250ml',
-                  onTap: () => _logWaterAndAnnounce(context, 250),
-                ),
-                const SizedBox(width: 6),
-                _QuickWaterButton(
-                  label: '+500ml',
-                  onTap: () => _logWaterAndAnnounce(context, 500),
-                ),
-                const SizedBox(width: 6),
-                _QuickWaterButton(
-                  label: '+custom',
-                  onTap: () => _openCustomDialog(context),
-                ),
-              ],
-            ),
         ],
-      ),
-    );
-  }
-
-  void _openCustomDialog(BuildContext context) {
-    showCustomWaterDialog(
-      context,
-      onConfirm: (amount, logDate, timeStr) => _logWaterAndAnnounce(
-        context,
-        amount,
-        mealContext: 'custom',
-        timestamp: logDate,
-        timeLabel: timeStr,
-      ),
-    );
-  }
-}
-
-class _QuickWaterButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _QuickWaterButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-    return Expanded(
-      child: TactilePressable(
-        onTap: onTap,
-        scaleFactor: 0.94,
-        semanticLabel: 'Log $label water',
-        child: AnimatedContainer(
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
-          constraints: const BoxConstraints(minHeight: 48),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          decoration: BoxDecoration(
-            color: colors.surfaceElevated,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: colors.border),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            maxLines: textScale > 1.35 ? 2 : 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: AppTypography.mono(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
       ),
     );
   }

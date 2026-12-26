@@ -5,54 +5,51 @@ class NotificationConstants {
   NotificationConstants._();
 
   static const String channelId = 'jal_aushadhi_alarms';
-  static const String channelName = 'jal aushadhi reminders';
-  static const String channelDesc = 'scheduled medication doses & hydration alerts';
+  static const String channelName = 'reminders';
+  static const String channelDesc = 'medicine doses and water reminders';
 
   static const String silentChannelId = 'jal_aushadhi_alarms_silent';
-  static const String silentChannelName = 'jal aushadhi silent reminders';
-  static const String silentChannelDesc =
-      'silent visual reminders when notification sound is disabled';
+  static const String silentChannelName = 'silent reminders';
+  static const String silentChannelDesc = 'quiet visual reminders without sound';
 
   static const String criticalChannelId = 'jal_aushadhi_critical_alarms';
-  static const String criticalChannelName = 'jal aushadhi critical medicine alarms';
+  static const String criticalChannelName = 'urgent medicine alarms';
   static const String criticalChannelDesc =
-      'high-priority alarms for life-critical medications';
+      'high-priority ongoing alarms for urgent medicines';
 
   static const String silentCriticalChannelId = 'jal_aushadhi_critical_alarms_silent';
-  static const String silentCriticalChannelName = 'jal aushadhi silent critical alarms';
+  static const String silentCriticalChannelName = 'silent urgent medicine alarms';
   static const String silentCriticalChannelDesc =
-      'silent high-priority reminders for critical medications';
+      'quiet high-priority reminders for urgent medicines';
 
   static const String refillChannelId = 'jal_aushadhi_refill_channel';
-  static const String refillChannelName = 'jal aushadhi refill alerts';
-  static const String refillChannelDesc =
-      'advance warnings when medication inventory is low';
+  static const String refillChannelName = 'refill reminders';
+  static const String refillChannelDesc = 'gentle reminders when stock runs low';
 
   static const String vaultChannelId = 'jal_aushadhi_vault_channel';
-  static const String vaultChannelName = 'jal aushadhi vault & backup alerts';
-  static const String vaultChannelDesc =
-      'vault export, restore progress and integrity notifications';
+  static const String vaultChannelName = 'backups';
+  static const String vaultChannelDesc = 'backup export and restore updates';
 
   // Dedicated opt-in Partner Mode notification channels (never reuse personal alarm channels).
   static const String partnerMissedUrgentChannelId = 'partner_missed_urgent';
   static const String partnerMissedUrgentChannelName = 'partner urgent missed doses';
   static const String partnerMissedUrgentChannelDesc =
-      'high-importance missed critical dose alerts for linked partners';
+      'high-priority missed urgent dose alerts for linked partners';
 
   static const String partnerMissedStandardChannelId = 'partner_missed_standard';
-  static const String partnerMissedStandardChannelName = 'partner missed dose alerts';
+  static const String partnerMissedStandardChannelName = 'partner missed doses';
   static const String partnerMissedStandardChannelDesc =
-      'standard missed dose notifications for linked partners';
+      'standard missed dose updates for linked partners';
 
   static const String partnerWaterAlertsChannelId = 'partner_water_alerts';
-  static const String partnerWaterAlertsChannelName = 'partner hydration alerts';
+  static const String partnerWaterAlertsChannelName = 'partner water updates';
   static const String partnerWaterAlertsChannelDesc =
-      'hydration deficit and water check-in alerts for linked partners';
+      'hydration updates and check-ins for linked partners';
 
   static const String partnerUpdatesEditsChannelId = 'partner_updates_edits';
-  static const String partnerUpdatesEditsChannelName = 'partner updates & edits';
+  static const String partnerUpdatesEditsChannelName = 'partner updates';
   static const String partnerUpdatesEditsChannelDesc =
-      'regimen edits, proposals, low stock, and manual check-in notices';
+      'routine suggestions, low stock, and gentle check-ins';
 
   static const int waterInactivityId = 195;
   static const int waterSnoozeId = 199;

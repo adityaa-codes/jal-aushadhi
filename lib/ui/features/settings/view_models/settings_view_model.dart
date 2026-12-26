@@ -162,6 +162,15 @@ class SettingsViewModel extends ChangeNotifier {
     }
   }
 
+  /// Seeds sample medicines and logs from `about & safety` (clean starts stay empty by default).
+  Future<void> loadSampleData() async {
+    await _settingsRepo.seedDemoRegimen(_settings.copyWith(hasCompletedOnboarding: true));
+    await loadSettings();
+    await rescheduleAllAlarms();
+    await _widgetSync.syncWidgets();
+  }
+
+  /// Persists an updated `themeMode` (`dark`, `light`, or `system`).
   Future<void> setThemeMode(String modeName) async {
     _themeController.setModeByName(modeName);
     playSelectionHaptic();

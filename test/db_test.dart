@@ -462,7 +462,26 @@ void main() {
         'timestamp': now.toUtc().toIso8601String(),
         'timestampMs': now.millisecondsSinceEpoch,
       });
-      await v2Db.insert('user_settings', UserSettings().toMap()..['id'] = 1);
+      await v2Db.insert('user_settings', {
+        'id': 1,
+        'bodyWeightKg': 68.0,
+        'calorieTarget': 2100,
+        'activityLevel': 'moderate',
+        'wakeTime': '07:00',
+        'sleepTime': '23:00',
+        'breakfastTime': '08:00',
+        'lunchTime': '13:00',
+        'dinnerTime': '20:00',
+        'pauseBeforeMealMinutes': 30,
+        'pauseAfterMealMinutes': 45,
+        'customTargetWaterMl': null,
+        'soundEnabled': 1,
+        'hapticsEnabled': 1,
+        'themeMode': 'dark',
+        'biometricLockEnabled': 0,
+        'autoRescheduleOnBoot': 1,
+        'hasCompletedOnboarding': 0,
+      });
       await v2Db.close();
 
       final service = LocalDbService(dbPathOverride: dbPath);

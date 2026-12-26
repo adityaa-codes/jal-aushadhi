@@ -37,6 +37,7 @@ class DoseLogDao {
     required String newLogId,
     required DateTime now,
     int? slotIndex,
+    String? skipReason,
   }) async {
     final db = await _connectionManager.database;
     final normalizedAction = targetAction.trim().toLowerCase();
@@ -68,6 +69,7 @@ class DoseLogDao {
             normalizedAction: normalizedAction,
             snoozeMinutes: snoozeMinutes,
             now: now,
+            skipReason: skipReason,
           );
         }
         return _insertFreshDoseLog(
@@ -77,6 +79,7 @@ class DoseLogDao {
           snoozeMinutes: snoozeMinutes,
           newLogId: newLogId,
           now: now,
+          skipReason: skipReason,
         );
       }
 
@@ -93,6 +96,7 @@ class DoseLogDao {
             snoozeMinutes: snoozeMinutes,
             newLogId: newLogId,
             now: now,
+            skipReason: skipReason,
           );
         }
 
@@ -107,6 +111,7 @@ class DoseLogDao {
               snoozeMinutes: snoozeMinutes,
               newLogId: newLogId,
               now: now,
+              skipReason: skipReason,
             );
           }
         } else if (lastAction == 'taken' && existingLogs.length < expectedDoses) {
@@ -117,6 +122,7 @@ class DoseLogDao {
             snoozeMinutes: snoozeMinutes,
             newLogId: newLogId,
             now: now,
+            skipReason: skipReason,
           );
         }
 
@@ -127,6 +133,7 @@ class DoseLogDao {
           normalizedAction: normalizedAction,
           snoozeMinutes: snoozeMinutes,
           now: now,
+          skipReason: skipReason,
         );
       }
 
@@ -138,6 +145,7 @@ class DoseLogDao {
           normalizedAction: normalizedAction,
           snoozeMinutes: snoozeMinutes,
           now: now,
+          skipReason: skipReason,
         );
       }
 
@@ -148,6 +156,7 @@ class DoseLogDao {
         snoozeMinutes: snoozeMinutes,
         newLogId: newLogId,
         now: now,
+        skipReason: skipReason,
       );
     });
   }
@@ -160,7 +169,12 @@ class DoseLogDao {
     required String normalizedAction,
     required int snoozeMinutes,
     required DateTime now,
+    String? skipReason,
   }) async {
+    final normalizedSkipReason =
+        skipReason != null && skipReason.trim().isNotEmpty
+            ? skipReason.trim().toLowerCase()
+            : null;
     final existingAction = existing.action.toLowerCase();
     if (existingAction == normalizedAction) {
       if (normalizedAction == 'snooze') {
@@ -225,7 +239,9 @@ class DoseLogDao {
       timestamp: now,
       notes: normalizedAction == 'snooze'
           ? 'snoozed ${snoozeMinutes}m'
-          : (willBeDepleted ? 'depleted_stock' : null),
+          : (normalizedAction == 'skip'
+              ? normalizedSkipReason
+              : (willBeDepleted ? 'depleted_stock' : null)),
     );
     await txn.update(
       'dose_logs',
@@ -271,7 +287,12 @@ class DoseLogDao {
     required int snoozeMinutes,
     required String newLogId,
     required DateTime now,
+    String? skipReason,
   }) async {
+    final normalizedSkipReason =
+        skipReason != null && skipReason.trim().isNotEmpty
+            ? skipReason.trim().toLowerCase()
+            : null;
     final willBeDepleted = normalizedAction == 'taken' && liveMed.currentStock <= 0;
     final newLog = DoseLog(
       id: newLogId,
@@ -283,7 +304,9 @@ class DoseLogDao {
       timestamp: now,
       notes: normalizedAction == 'snooze'
           ? 'snoozed ${snoozeMinutes}m'
-          : (willBeDepleted ? 'depleted_stock' : null),
+          : (normalizedAction == 'skip'
+              ? normalizedSkipReason
+              : (willBeDepleted ? 'depleted_stock' : null)),
     );
     await txn.insert('dose_logs', newLog.toMap());
 
@@ -417,7 +440,7 @@ class DoseLogDao {
     });
   }
 
-  /// Atomically adds stock to a medicine using its live DB stock value.
+  /// Atomically adds stock to a medicine using its live DB stock value and remembers [addedPills] as its pack size.
   Future<Medicine?> refillMedicineStockTransaction(
     String medId,
     int addedPills,
@@ -438,6 +461,7 @@ class DoseLogDao {
         currentStock: nextStock,
         totalQuantity:
             liveMed.totalQuantity < nextStock ? nextStock : liveMed.totalQuantity,
+        lastRefillSize: addedPills,
       );
       await txn.update(
         'medicines',
@@ -447,5 +471,53 @@ class DoseLogDao {
       );
       return updated;
     });
+  }
+
+  /// Updates the optional note (such as a skip reason) on an existing dose log row.
+  Future<DoseLog?> updateDoseLogNote(String logId, String? note) async {
+    final db = await _connectionManager.database;
+    final normalized = note != null && note.trim().isNotEmpty
+        ? note.trim().toLowerCase()
+        : null;
+    final rows = await db.query(
+      'dose_logs',
+      where: 'id = ?',
+      whereArgs: [logId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    await db.update(
+      'dose_logs',
+      {'notes': normalized},
+      where: 'id = ?',
+      whereArgs: [logId],
+    );
+    return DoseLog.fromMap({...rows.first, 'notes': normalized});
+  }
+
+  /// Counts snooze entries recorded for [medicineId] across the trailing [days] calendar window.
+  Future<int> getRecentSnoozeCount(
+    String medicineId, {
+    int days = 7,
+    DateTime? referenceTime,
+  }) async {
+    final db = await _connectionManager.database;
+    final now = referenceTime ?? DateTime.now();
+    final safeDays = days < 1 ? 1 : days;
+    final startMs = CalendarDate.addDays(now, -(safeDays - 1)).millisecondsSinceEpoch;
+    final endMs = CalendarDate.addDays(now, 1).millisecondsSinceEpoch;
+    final result = await db.rawQuery(
+      '''
+      SELECT COUNT(*) AS cnt
+      FROM dose_logs
+      WHERE medicineId = ?
+        AND LOWER(action) = 'snooze'
+        AND timestampMs >= ?
+        AND timestampMs < ?
+      ''',
+      [medicineId, startMs, endMs],
+    );
+    final raw = result.firstOrNull?['cnt'];
+    return raw is int ? raw : (raw is num ? raw.toInt() : 0);
   }
 }

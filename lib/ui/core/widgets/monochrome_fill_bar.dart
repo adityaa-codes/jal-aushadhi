@@ -30,8 +30,11 @@ class MonochromeFillBar extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         color: trackColor ?? colors.surfaceElevated,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: colors.border, width: 1),
+        borderRadius: BorderRadius.circular(height),
+        border: Border.all(
+          color: colors.textPrimary.withValues(alpha: 0.06),
+          width: 0.8,
+        ),
       ),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: clamped),

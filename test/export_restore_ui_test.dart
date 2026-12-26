@@ -44,10 +44,9 @@ void main() {
     await tester.pumpWidget(buildTestSettingsScreen(vm: vm));
     await tester.pumpAndSettle();
 
-    final exportBtn = find.text('export');
-    await tester.scrollUntilVisible(exportBtn, 300, scrollable: find.byType(Scrollable));
+    await tester.tap(find.text('backups & data'));
     await tester.pumpAndSettle();
-
+    final exportBtn = find.text('export backup');
     expect(exportBtn, findsOneWidget);
 
     await tester.tap(exportBtn);
@@ -99,10 +98,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final restoreBtn = find.text('restore');
-    await tester.scrollUntilVisible(restoreBtn, 300, scrollable: find.byType(Scrollable));
+    await tester.tap(find.text('backups & data'));
     await tester.pumpAndSettle();
-
+    final restoreBtn = find.text('restore backup');
     expect(restoreBtn, findsOneWidget);
     await tester.tap(restoreBtn);
     await tester.pumpAndSettle();

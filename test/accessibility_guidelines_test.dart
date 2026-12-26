@@ -535,59 +535,36 @@ void main() {
       final deps = createScopedTestDependencies();
       addTearDown(() => disposeScopedTestDependencies(deps));
 
-      for (int step = 0; step <= 4; step++) {
-        final vm = OnboardingViewModel(dependencies: deps, initialStep: step);
-        addTearDown(vm.dispose);
-        await tester.pumpWidget(
-          _wrapForA11y(
-            OnboardingScreen(
-              key: ValueKey('onb_$step'),
-              viewModel: vm,
-              dependencies: deps,
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await _verifyA11yGuidelines(tester, 'OnboardingScreen step $step');
-      }
-
-      // Verify Step 4 with custom medicine form expanded
-      final step4Vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
-      addTearDown(step4Vm.dispose);
+      final vm = OnboardingViewModel(dependencies: deps);
+      addTearDown(vm.dispose);
       await tester.pumpWidget(
         _wrapForA11y(
           OnboardingScreen(
-            key: const ValueKey('onb_4_expanded'),
-            viewModel: step4Vm,
+            key: const ValueKey('onb_welcome'),
+            viewModel: vm,
             dependencies: deps,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      final customMedFinder = find.text('+ custom medicine');
-      await tester.ensureVisible(customMedFinder);
-      await tester.tap(customMedFinder);
-      await tester.pumpAndSettle();
-      await _verifyA11yGuidelines(tester, 'OnboardingScreen step 4 expanded');
+      await _verifyA11yGuidelines(tester, 'OnboardingScreen welcome');
 
-      // Extreme font scale check across all 5 steps
-      for (int step = 0; step <= 4; step++) {
-        final scaledVm = OnboardingViewModel(dependencies: deps, initialStep: step);
-        addTearDown(scaledVm.dispose);
-        await tester.pumpWidget(
-          _wrapForA11y(
-            OnboardingScreen(
-              key: ValueKey('onb_scaled_$step'),
-              viewModel: scaledVm,
-              dependencies: deps,
-            ),
-            size: const Size(360, 740),
-            textScale: 1.75,
+      // Extreme font scale check on the calm 1-screen welcome view
+      final scaledVm = OnboardingViewModel(dependencies: deps);
+      addTearDown(scaledVm.dispose);
+      await tester.pumpWidget(
+        _wrapForA11y(
+          OnboardingScreen(
+            key: const ValueKey('onb_welcome_scaled'),
+            viewModel: scaledVm,
+            dependencies: deps,
           ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      }
+          size: const Size(360, 740),
+          textScale: 1.75,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

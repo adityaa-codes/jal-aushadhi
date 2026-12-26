@@ -1,10 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
+import 'vibration_scope.dart';
 
-/// Accessible interactive container enforcing 48dp hit targets and a high-contrast 2px focus ring.
+/// Optional haptic response emitted when a [FocusableSurface] is triggered.
+enum SurfaceHaptic { none, tap, selection, success }
+
+/// Accessible interactive container enforcing 48dp hit targets, a 2px focus ring,
+/// subtle press compression, and smooth decoration transitions.
 class FocusableSurface extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final String? semanticLabel;
   final bool semanticButton;
   final bool? semanticSelected;
@@ -16,11 +23,15 @@ class FocusableSurface extends StatefulWidget {
   final EdgeInsetsGeometry? padding;
   final AlignmentGeometry? alignment;
   final bool shrinkWrap;
+  final bool enableScaleFeedback;
+  final double scaleFactor;
+  final SurfaceHaptic haptic;
 
   const FocusableSurface({
     super.key,
     required this.child,
     required this.onTap,
+    this.onLongPress,
     this.semanticLabel,
     this.semanticButton = true,
     this.semanticSelected,
@@ -32,6 +43,9 @@ class FocusableSurface extends StatefulWidget {
     this.padding,
     this.alignment,
     this.shrinkWrap = true,
+    this.enableScaleFeedback = true,
+    this.scaleFactor = 0.97,
+    this.haptic = SurfaceHaptic.none,
   });
 
   @override
@@ -40,29 +54,95 @@ class FocusableSurface extends StatefulWidget {
 
 class _FocusableSurfaceState extends State<FocusableSurface> {
   bool _isFocused = false;
+  bool _isPressed = false;
+
+  void _emitHaptic(SurfaceHaptic kind) {
+    final vib = VibrationScope.maybeOf(context);
+    if (vib == null) return;
+    switch (kind) {
+      case SurfaceHaptic.none:
+        break;
+      case SurfaceHaptic.tap:
+        vib.tap();
+      case SurfaceHaptic.selection:
+        vib.selection();
+      case SurfaceHaptic.success:
+        vib.success();
+    }
+  }
+
+  void _handleTap() {
+    if (widget.onTap == null) return;
+    _emitHaptic(widget.haptic);
+    widget.onTap!();
+  }
+
+  void _handleLongPress() {
+    if (widget.onLongPress == null) return;
+    _emitHaptic(SurfaceHaptic.selection);
+    widget.onLongPress!();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final enabled = widget.onTap != null;
+    final enabled = widget.onTap != null || widget.onLongPress != null;
+    final reduced = AppMotion.reduced(context);
 
-    Widget surface = Ink(
-      decoration: widget.decoration,
-      child: Container(
-        constraints: BoxConstraints(
-          minWidth: widget.minWidth,
-          minHeight: widget.minHeight,
-        ),
-        padding: widget.padding,
-        alignment: widget.alignment,
-        child: widget.child,
+    final innerContent = Container(
+      constraints: BoxConstraints(
+        minWidth: widget.minWidth,
+        minHeight: widget.minHeight,
+      ),
+      padding: widget.padding,
+      alignment: widget.alignment,
+      child: widget.child,
+    );
+
+    Widget surface = Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap == null ? null : _handleTap,
+        onLongPress: widget.onLongPress == null ? null : _handleLongPress,
+        borderRadius: widget.borderRadius,
+        focusColor: colors.borderFocused.withValues(alpha: 0.25),
+        onHighlightChanged: (highlighted) {
+          if (_isPressed != highlighted) {
+            setState(() => _isPressed = highlighted);
+          }
+        },
+        onFocusChange: (focused) {
+          if (_isFocused != focused) {
+            setState(() => _isFocused = focused);
+          }
+        },
+        child: innerContent,
       ),
     );
+
+    if (widget.decoration != null) {
+      surface = AnimatedContainer(
+        duration: AppMotion.durationOf(context, AppMotion.fast),
+        curve: AppMotion.curve,
+        decoration: widget.decoration,
+        clipBehavior: Clip.antiAlias,
+        child: surface,
+      );
+    }
 
     if (widget.shrinkWrap) {
       surface = Center(
         widthFactor: 1,
         heightFactor: 1,
+        child: surface,
+      );
+    }
+
+    if (widget.enableScaleFeedback && enabled && !reduced) {
+      surface = AnimatedScale(
+        scale: _isPressed ? widget.scaleFactor : 1.0,
+        duration: _isPressed ? AppMotion.tap : AppMotion.tapRelease,
+        curve: _isPressed ? Curves.easeOut : AppMotion.popCurve,
         child: surface,
       );
     }
@@ -84,20 +164,7 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
       selected: widget.semanticSelected,
       label: widget.semanticLabel,
       excludeSemantics: widget.excludeSemantics && widget.semanticLabel != null,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: widget.onTap,
-          borderRadius: widget.borderRadius,
-          focusColor: colors.borderFocused.withValues(alpha: 0.25),
-          onFocusChange: (focused) {
-            if (_isFocused != focused) {
-              setState(() => _isFocused = focused);
-            }
-          },
-          child: surface,
-        ),
-      ),
+      child: surface,
     );
   }
 }

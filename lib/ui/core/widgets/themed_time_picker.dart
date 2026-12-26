@@ -6,12 +6,14 @@ import '../theme/app_colors.dart';
 Future<TimeOfDay?> showThemedTimeOfDayPicker(
   BuildContext context, {
   required TimeOfDay initialTime,
+  String? helpText,
 }) async {
   final colors = AppColors.of(context);
 
   return showTimePicker(
     context: context,
     initialTime: initialTime,
+    helpText: helpText,
     builder: (pickerContext, child) {
       return Theme(
         data: Theme.of(pickerContext).copyWith(

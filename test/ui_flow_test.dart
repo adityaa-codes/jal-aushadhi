@@ -33,31 +33,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    // 1. Verify on 'today' dashboard initially
-    expect(find.text('jal aushadhi'), findsOneWidget);
-    expect(find.text('water'), findsWidgets);
-    expect(find.text('doses'), findsOneWidget);
-    expect(find.text('white'), findsOneWidget);
-
-    // 1b. Test White Mode theme toggle
-    await tester.tap(find.text('white'));
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('dark'), findsOneWidget); // Header now shows button to switch back to dark
-
-    expect(find.text('taken'), findsWidgets);
-    expect(find.text('snooze'), findsWidgets);
-    expect(find.text('skip'), findsWidgets);
-
-    // Tap snooze on the first dose
-    await tester.tap(find.text('snooze').first);
-    await tester.runAsync(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-    });
-    await tester.pump(const Duration(milliseconds: 300));
+    // 1. Verify on 'today' dashboard initially (calm greeting + history button + take action)
+    expect(find.byTooltip('activity history'), findsOneWidget);
+    expect(find.text('take'), findsWidgets);
 
     // 2. Tap 'meds' tab
     await tester.tap(find.text('meds').first);
@@ -66,7 +44,8 @@ void main() {
     });
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('lockers'), findsOneWidget);
+    expect(find.byTooltip('doctor pdf summary'), findsOneWidget);
+    expect(find.text('add'), findsOneWidget);
 
     // 3. Tap 'water' tab
     await tester.tap(find.text('water').first);
@@ -75,17 +54,22 @@ void main() {
     });
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('quick add'), findsOneWidget);
+    expect(find.text('today rhythm'), findsOneWidget);
+    expect(find.byTooltip('goal and schedule'), findsOneWidget);
 
-    // 4. Tap 'settings' tab
+    // 4. Tap 'settings' tab and verify inline theme switcher
     await tester.tap(find.text('settings'));
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 300));
     });
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('appearance'), findsOneWidget);
-    expect(find.text('body metrics'), findsOneWidget);
+    expect(find.text('reminders & sound'), findsOneWidget);
+    expect(find.text('dark'), findsOneWidget);
+    expect(find.text('light'), findsOneWidget);
+    expect(find.text('system'), findsOneWidget);
+    await tester.tap(find.text('light'));
+    await tester.pump(const Duration(milliseconds: 200));
 
     // Flush multi-step FakeAsync + FFI SQLite tasks cleanly before closing the DB.
     for (int i = 0; i < 6; i++) {

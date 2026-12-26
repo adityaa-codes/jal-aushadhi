@@ -1,61 +1,60 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Monochrome dual-tone palette tuned for WCAG 2.1 AA legibility in dark and white modes.
+/// Calm stepped tonal slate and warm light palette tuned for WCAG 2.1 AA contrast.
 class AppColors {
   AppColors._();
 
-  // --- Dark Monochrome Void Palette ---
-  static const Color darkBackground = Color(0xFF0D0D0D);
-  static const Color darkSurface = Color(0xFF161616);
-  static const Color darkSurfaceElevated = Color(0xFF1C1C1C);
-  // WCAG 1.4.11 >= 3.0:1 UI border contrast against darkSurfaceElevated (#1C1C1C).
-  static const Color darkBorder = Color(0xFF6A6A6A);
-  static const Color darkBorderFocused = Color(0xFF9A9A9A);
+  // --- Calm Dark Slate Palette ---
+  static const Color darkBackground = Color(0xFF111418);
+  static const Color darkSurface = Color(0xFF181C21);
+  static const Color darkSurfaceElevated = Color(0xFF20252C);
+  // Subtle slate hairline kept >= 3.0:1 on darkSurfaceElevated for UI controls.
+  static const Color darkBorder = Color(0xFF667282);
+  static const Color darkBorderFocused = Color(0xFF9BB0C9);
 
-  static const Color darkTextPrimary = Color(0xFFF4F4F4);
+  static const Color darkTextPrimary = Color(0xFFF1F5F9);
   // WCAG 2.1 AA >= 4.5:1 across darkSurfaceElevated and muted surfaces.
-  static const Color darkTextSecondary = Color(0xFFADADAD);
-  static const Color darkTextTertiary = Color(0xFF969696);
+  static const Color darkTextSecondary = Color(0xFFAAB5C3);
+  static const Color darkTextTertiary = Color(0xFF94A1B2);
 
-  static const Color darkSlateBlue = Color(0xFF7FA4C2);
-  static const Color darkSlateBlueMuted = Color(0xFF1E2933);
-  static const Color darkSlateBlueLight = Color(0xFFA7CBEA);
+  static const Color darkSlateBlue = Color(0xFF7CB7E8);
+  static const Color darkSlateBlueMuted = Color(0xFF1A2835);
+  static const Color darkSlateBlueLight = Color(0xFFB6D8F4);
 
-  static const Color darkSage = Color(0xFF91A896);
-  static const Color darkSageMuted = Color(0xFF1E2620);
-  static const Color darkSageLight = Color(0xFFB7CCBB);
+  static const Color darkSage = Color(0xFF86B89A);
+  static const Color darkSageMuted = Color(0xFF1A2922);
+  static const Color darkSageLight = Color(0xFFB6DBC4);
 
-  static const Color darkAlertAmber = Color(0xFFD49963);
-  static const Color darkAlertAmberMuted = Color(0xFF281D12);
-  static const Color darkAlertRed = Color(0xFFE07D86);
-  static const Color darkAlertRedMuted = Color(0xFF3B1D20);
+  static const Color darkAlertAmber = Color(0xFFE0A458);
+  static const Color darkAlertAmberMuted = Color(0xFF2B2114);
+  static const Color darkAlertRed = Color(0xFFE5868E);
+  static const Color darkAlertRedMuted = Color(0xFF351D21);
 
-  // --- White Mode Brutalist Monochrome Palette ---
-  static const Color lightBackground = Color(0xFFF0F0F0);
+  // --- Calm Warm Light Palette ---
+  static const Color lightBackground = Color(0xFFF4F6F8);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceElevated = Color(0xFFE5E5E5);
-  static const Color lightBorder = Color(0xFF1C1C1C);
-  static const Color lightBorderFocused = Color(0xFF000000);
+  static const Color lightSurfaceElevated = Color(0xFFEAEFF4);
+  static const Color lightBorder = Color(0xFF6B7785);
+  static const Color lightBorderFocused = Color(0xFF1F2937);
 
-  static const Color lightTextPrimary = Color(0xFF111111);
-  static const Color lightTextSecondary = Color(0xFF525252);
-  // WCAG 2.1 AA >= 4.5:1 against lightSurfaceElevated (#E5E5E5) and muted cards.
-  static const Color lightTextTertiary = Color(0xFF5C5C5C);
+  static const Color lightTextPrimary = Color(0xFF14181F);
+  static const Color lightTextSecondary = Color(0xFF475261);
+  static const Color lightTextTertiary = Color(0xFF546070);
 
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
 
-  static const Color lightSlateBlue = Color(0xFF2D597B);
-  static const Color lightSlateBlueMuted = Color(0xFFD6E4F0);
-  static const Color lightSlateBlueLight = Color(0xFF1C3C54);
+  static const Color lightSlateBlue = Color(0xFF215D87);
+  static const Color lightSlateBlueMuted = Color(0xFFDFEDF7);
+  static const Color lightSlateBlueLight = Color(0xFF184566);
 
-  static const Color lightSage = Color(0xFF385E42);
-  static const Color lightSageMuted = Color(0xFFD8E7DC);
-  static const Color lightSageLight = Color(0xFF203B27);
+  static const Color lightSage = Color(0xFF2B6342);
+  static const Color lightSageMuted = Color(0xFFDFEEE4);
+  static const Color lightSageLight = Color(0xFF1D462E);
 
-  static const Color lightAlertAmber = Color(0xFF8A4E0E);
-  static const Color lightAlertAmberMuted = Color(0xFFFDEBD2);
-  static const Color lightAlertRed = Color(0xFFB42323);
-  static const Color lightAlertRedMuted = Color(0xFFFDE8E8);
+  static const Color lightAlertAmber = Color(0xFF874D0B);
+  static const Color lightAlertAmberMuted = Color(0xFFFCECD6);
+  static const Color lightAlertRed = Color(0xFFA82730);
+  static const Color lightAlertRedMuted = Color(0xFFFBE6E8);
 
   /// Resolves the theme-aware [AppColorTokens] extension from [context].
   static AppColorTokens of(BuildContext context) {

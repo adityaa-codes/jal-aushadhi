@@ -1,48 +1,78 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../../domain/models/partner/partner_link.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/focusable_surface.dart';
+import '../../../partner/view_models/partner_context_controller.dart';
 import '../../view_models/dashboard_view_model.dart';
+import '../activity_log_screen.dart';
 
-/// Top header bar for Dashboard showing app title, formatted date, and theme toggle.
+/// Calm single-line header for v2 `today`: greeting, conditional `me | peer` toggle, and history icon.
 class DashboardHeader extends StatelessWidget {
   final String dateString;
   final DashboardViewModel viewModel;
+  final PartnerContextController? partnerContext;
+  final List<PartnerLink> activeIncomingLinks;
+  final VoidCallback? onOpenHistory;
 
   const DashboardHeader({
     super.key,
     required this.dateString,
     required this.viewModel,
+    this.partnerContext,
+    this.activeIncomingLinks = const [],
+    this.onOpenHistory,
   });
+
+  String _greetingForNow() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'good morning';
+    if (hour < 17) return 'good afternoon';
+    return 'good evening';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = AppColors.of(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final showPeerSwitch =
+        partnerContext != null && activeIncomingLinks.isNotEmpty;
 
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  'jal aushadhi',
-                  style: AppTypography.headlineLarge.copyWith(
-                    color: colors.textPrimary,
+              Row(
+                children: [
+                  Flexible(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        _greetingForNow(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.headlineMedium.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  if (showPeerSwitch) ...[
+                    const SizedBox(width: 8),
+                    _MePeerTogglePill(
+                      controller: partnerContext!,
+                      peer: activeIncomingLinks.first,
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 dateString,
                 style: AppTypography.mono(
-                  fontSize: 12.5,
-                  color: colors.textSecondary,
+                  fontSize: 12,
+                  color: colors.textTertiary,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -51,82 +81,122 @@ class DashboardHeader extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Tooltip(
-          message: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+          message: 'history',
           excludeFromSemantics: true,
-          child: FocusableSurface(
-            semanticLabel: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-            borderRadius: BorderRadius.circular(6),
-            onTap: () {
-              viewModel.playSelectionHaptic();
-              viewModel.toggleTheme(isCurrentlyDark: isDark);
-            },
-            decoration: BoxDecoration(
-              color: colors.surfaceElevated,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: colors.border),
-            ),
-            child: AnimatedContainer(
-              duration: disableAnimations
-                  ? Duration.zero
-                  : const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 6,
+          child: IconButton(
+            tooltip: 'activity history',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            padding: EdgeInsets.zero,
+            onPressed: onOpenHistory ??
+                () {
+                  Navigator.push<void>(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => ActivityLogScreen(dashboardVm: viewModel),
+                    ),
+                  );
+                },
+            icon: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(10),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AnimatedRotation(
-                    turns: isDark ? 0.0 : 0.5,
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 320),
-                    curve: Curves.easeInOutCubic,
-                    child: AnimatedSwitcher(
-                      duration: disableAnimations
-                          ? Duration.zero
-                          : const Duration(milliseconds: 220),
-                      transitionBuilder: (child, animation) {
-                        return ScaleTransition(
-                          scale: animation,
-                          child: FadeTransition(
-                            opacity: animation,
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: Icon(
-                        isDark
-                            ? Icons.light_mode_outlined
-                            : Icons.dark_mode_outlined,
-                        key: ValueKey<bool>(isDark),
-                        size: 13,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  AnimatedSwitcher(
-                    duration: disableAnimations
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    child: Text(
-                      isDark ? 'white' : 'dark',
-                      key: ValueKey<bool>(isDark),
-                      style: AppTypography.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.history_rounded,
+                size: 18,
+                color: colors.textSecondary,
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _MePeerTogglePill extends StatelessWidget {
+  final PartnerContextController controller;
+  final PartnerLink peer;
+
+  const _MePeerTogglePill({
+    required this.controller,
+    required this.peer,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isViewingMe = controller.activePartner == null;
+    final peerShort = peer.peerDisplayName.trim().toLowerCase().split(' ').first;
+
+    return Container(
+      height: 30,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _SegOption(
+            label: 'me',
+            selected: isViewingMe,
+            activeColor: colors.slateBlue,
+            onTap: controller.selectMe,
+          ),
+          _SegOption(
+            label: peerShort.isEmpty ? 'peer' : peerShort,
+            selected: !isViewingMe,
+            activeColor: colors.sage,
+            onTap: () => controller.selectPartner(peer),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SegOption extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _SegOption({
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return FocusableSurface(
+      semanticLabel: 'switch view to $label',
+      semanticSelected: selected,
+      haptic: SurfaceHaptic.selection,
+      minHeight: 26,
+      minWidth: 36,
+      borderRadius: BorderRadius.circular(999),
+      decoration: BoxDecoration(
+        color: selected ? activeColor.withValues(alpha: 0.16) : Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      onTap: onTap,
+      child: Text(
+        label,
+        style: AppTypography.sans(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? activeColor : colors.textSecondary,
+        ),
+      ),
     );
   }
 }

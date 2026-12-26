@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/tactile_pressable.dart';
+import '../../medicine/views/doctor_summary_screen.dart';
 import '../view_models/activity_log_view_model.dart';
 import '../view_models/dashboard_view_model.dart';
 import 'widgets/activity_filter_panel.dart';
@@ -210,6 +211,23 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
         ],
       ),
       actions: [
+        IconButton(
+          tooltip: 'doctor pdf',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          onPressed: () {
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const DoctorSummaryScreen(),
+              ),
+            );
+          },
+          icon: Icon(
+            Icons.picture_as_pdf_outlined,
+            size: 19,
+            color: colors.textSecondary,
+          ),
+        ),
         if (_viewModel.hasActiveFilters)
           Padding(
             padding: const EdgeInsets.only(right: 8),

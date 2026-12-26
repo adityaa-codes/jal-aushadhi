@@ -16,6 +16,8 @@ class Medicine {
   final bool isActive;
   final bool isCritical;
   final String instructions;
+  final int lastRefillSize;
+  final String? mealAnchor;
   final DateTime createdAt;
 
   const Medicine({
@@ -33,6 +35,8 @@ class Medicine {
     this.isActive = true,
     this.isCritical = false,
     this.instructions = '',
+    this.lastRefillSize = 30,
+    this.mealAnchor,
     required this.createdAt,
   });
 
@@ -147,6 +151,8 @@ class Medicine {
 
   double get stockProgress => totalQuantity > 0 ? (currentStock / totalQuantity).clamp(0.0, 1.0) : 0.0;
 
+  int get effectiveRefillSize => lastRefillSize > 0 ? lastRefillSize : (totalQuantity > 0 ? totalQuantity : 30);
+
   Medicine copyWith({
     String? id,
     String? name,
@@ -162,6 +168,9 @@ class Medicine {
     bool? isActive,
     bool? isCritical,
     String? instructions,
+    int? lastRefillSize,
+    String? mealAnchor,
+    bool clearMealAnchor = false,
     DateTime? createdAt,
   }) {
     return Medicine(
@@ -179,6 +188,8 @@ class Medicine {
       isActive: isActive ?? this.isActive,
       isCritical: isCritical ?? this.isCritical,
       instructions: instructions ?? this.instructions,
+      lastRefillSize: lastRefillSize ?? this.lastRefillSize,
+      mealAnchor: clearMealAnchor ? null : (mealAnchor ?? this.mealAnchor),
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -199,6 +210,8 @@ class Medicine {
       'isActive': isActive ? 1 : 0,
       'isCritical': isCritical ? 1 : 0,
       'instructions': instructions,
+      'lastRefillSize': lastRefillSize,
+      'mealAnchor': mealAnchor,
       'createdAt': createdAt.toUtc().toIso8601String(),
     };
   }
@@ -241,6 +254,13 @@ class Medicine {
       isActive: _parseFlag(map['isActive'], defaultValue: true),
       isCritical: _parseFlag(map['isCritical'], defaultValue: false),
       instructions: (map['instructions'] as String?) ?? '',
+      lastRefillSize: ((map['lastRefillSize'] as num?)?.toInt() ??
+              (map['totalQuantity'] as num?)?.toInt() ??
+              DomainBounds.defaultTotalQuantity)
+          .clamp(1, DomainBounds.maxStock),
+      mealAnchor: (map['mealAnchor'] as String?)?.trim().isEmpty == true
+          ? null
+          : (map['mealAnchor'] as String?),
       createdAt: parsedCreatedAt.toLocal(),
     );
   }

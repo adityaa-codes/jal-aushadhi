@@ -183,12 +183,12 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    // Verify 'full log →' button is present on Dashboard
-    final fullLogBtn = find.text('full log →');
-    expect(fullLogBtn, findsOneWidget);
+    // Verify header history icon button is present on Dashboard
+    final historyBtn = find.byTooltip('activity history');
+    expect(historyBtn, findsOneWidget);
 
-    // Tap 'full log →' button to navigate
-    await tester.tap(fullLogBtn);
+    // Tap history icon button to navigate
+    await tester.tap(historyBtn);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300)); // route animation
     for (int i = 0; i < 40; i++) {

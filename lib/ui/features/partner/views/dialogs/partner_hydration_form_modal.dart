@@ -2,8 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../domain/models/partner/hydration_profile.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/compact_chip.dart';
+import '../../../../core/widgets/focusable_surface.dart';
+import '../../../../core/widgets/themed_time_picker.dart';
 
-/// Opens a dialog for editing a partner's hydration target, wake/sleep, and meal pause settings.
+/// Opens a calm dialog for editing a partner's water target, wake/sleep pickers, and meal-pause chips.
 Future<Map<String, dynamic>?> showPartnerHydrationFormDialog(
   BuildContext context, {
   required String ownerName,
@@ -41,10 +44,10 @@ class _PartnerHydrationFormDialog extends StatefulWidget {
 
 class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog> {
   late final TextEditingController _targetCtrl;
-  late final TextEditingController _wakeCtrl;
-  late final TextEditingController _sleepCtrl;
-  late final TextEditingController _pauseBeforeCtrl;
-  late final TextEditingController _pauseAfterCtrl;
+  late String _wakeTime;
+  late String _sleepTime;
+  late int _pauseBefore;
+  late int _pauseAfter;
   String? _error;
 
   @override
@@ -52,57 +55,40 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
     super.initState();
     final e = widget.existing;
     _targetCtrl = TextEditingController(text: e?.customTargetWaterMl?.toString() ?? '');
-    _wakeCtrl = TextEditingController(text: e?.wakeTime ?? '07:00');
-    _sleepCtrl = TextEditingController(text: e?.sleepTime ?? '23:00');
-    _pauseBeforeCtrl = TextEditingController(text: '${e?.pauseBeforeMealMinutes ?? 30}');
-    _pauseAfterCtrl = TextEditingController(text: '${e?.pauseAfterMealMinutes ?? 45}');
+    _wakeTime = e?.wakeTime ?? '07:00';
+    _sleepTime = e?.sleepTime ?? '23:00';
+    _pauseBefore = e?.pauseBeforeMealMinutes ?? 30;
+    _pauseAfter = e?.pauseAfterMealMinutes ?? 45;
   }
 
   @override
   void dispose() {
     _targetCtrl.dispose();
-    _wakeCtrl.dispose();
-    _sleepCtrl.dispose();
-    _pauseBeforeCtrl.dispose();
-    _pauseAfterCtrl.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final wake = _wakeCtrl.text.trim();
-    final sleep = _sleepCtrl.text.trim();
-    final hhmm = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
-    if (!hhmm.hasMatch(wake) || !hhmm.hasMatch(sleep)) {
-      setState(() => _error = 'wake and sleep must use hh:mm');
-      return;
-    }
     final customRaw = _targetCtrl.text.trim();
     int? customMl;
     if (customRaw.isNotEmpty) {
       customMl = int.tryParse(customRaw);
       if (customMl == null || customMl < 500 || customMl > 6000) {
-        setState(() => _error = 'custom water target must be 500-6000 ml');
+        setState(() => _error = 'daily water goal must be 500 to 6000 ml');
         return;
       }
-    }
-    final before = int.tryParse(_pauseBeforeCtrl.text.trim()) ?? -1;
-    final after = int.tryParse(_pauseAfterCtrl.text.trim()) ?? -1;
-    if (before < 0 || before > 120 || after < 0 || after > 120) {
-      setState(() => _error = 'meal pauses must be 0-120 min');
-      return;
     }
     final e = widget.existing;
     Navigator.pop(context, {
       'bodyWeightKg': e?.bodyWeightKg ?? 68.0,
       'calorieTarget': e?.calorieTarget ?? 2100,
       'activityLevel': e?.activityLevel ?? 'moderate',
-      'wakeTime': wake,
-      'sleepTime': sleep,
+      'wakeTime': _wakeTime,
+      'sleepTime': _sleepTime,
       'breakfastTime': e?.breakfastTime ?? '08:00',
       'lunchTime': e?.lunchTime ?? '13:00',
       'dinnerTime': e?.dinnerTime ?? '20:00',
-      'pauseBeforeMealMinutes': before,
-      'pauseAfterMealMinutes': after,
+      'pauseBeforeMealMinutes': _pauseBefore,
+      'pauseAfterMealMinutes': _pauseAfter,
       'customTargetWaterMl': customMl,
       'timezoneId': e?.timezoneId ?? widget.fallbackTimezoneId,
       if (e != null) 'expectedRev': e.serverRev,
@@ -114,12 +100,9 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
     final colors = AppColors.of(context);
     return AlertDialog(
       backgroundColor: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.zero,
-        side: BorderSide(color: colors.slateBlue),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       title: Text(
-        "water schedule for ${widget.ownerName.toLowerCase()}",
+        'water schedule for ${widget.ownerName.toLowerCase()}',
         style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
       ),
       content: SingleChildScrollView(
@@ -131,8 +114,8 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Text(
-                  'will send as a proposal for approval.',
-                  style: AppTypography.mono(fontSize: 11.5, color: colors.alertAmber),
+                  'sent as a suggestion for approval',
+                  style: AppTypography.bodySmall.copyWith(color: colors.alertAmber),
                 ),
               ),
             if (_error != null)
@@ -140,25 +123,110 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   _error!,
-                  style: AppTypography.mono(fontSize: 11.5, color: colors.alertRed),
+                  style: AppTypography.bodySmall.copyWith(color: colors.alertRed),
                 ),
               ),
-            _field(_targetCtrl, 'custom daily target ml (optional)', colors, TextInputType.number),
-            const SizedBox(height: 8),
+            TextField(
+              controller: _targetCtrl,
+              keyboardType: TextInputType.number,
+              style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
+              decoration: const InputDecoration(hintText: 'daily goal ml (optional)'),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
-                Expanded(child: _field(_wakeCtrl, 'wake (hh:mm)', colors, TextInputType.text)),
+                Expanded(
+                  child: FocusableSurface(
+                    semanticLabel: 'wake time $_wakeTime',
+                    borderRadius: BorderRadius.circular(10),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    onTap: () => showThemedTimePicker(
+                      context,
+                      currentHhMm: _wakeTime,
+                      onSelected: (t) => setState(() => _wakeTime = t),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('wake', style: AppTypography.sans(fontSize: 11, color: colors.textTertiary)),
+                        Text(
+                          _wakeTime,
+                          style: AppTypography.mono(fontSize: 13, fontWeight: FontWeight.w600, color: colors.slateBlue),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _field(_sleepCtrl, 'sleep (hh:mm)', colors, TextInputType.text)),
+                Expanded(
+                  child: FocusableSurface(
+                    semanticLabel: 'sleep time $_sleepTime',
+                    borderRadius: BorderRadius.circular(10),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceElevated,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    onTap: () => showThemedTimePicker(
+                      context,
+                      currentHhMm: _sleepTime,
+                      onSelected: (t) => setState(() => _sleepTime = t),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('sleep', style: AppTypography.sans(fontSize: 11, color: colors.textTertiary)),
+                        Text(
+                          _sleepTime,
+                          style: AppTypography.mono(fontSize: 13, fontWeight: FontWeight.w600, color: colors.slateBlue),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(child: _field(_pauseBeforeCtrl, 'before meal (m)', colors, TextInputType.number)),
-                const SizedBox(width: 8),
-                Expanded(child: _field(_pauseAfterCtrl, 'after meal (m)', colors, TextInputType.number)),
-              ],
+            const SizedBox(height: 12),
+            Text(
+              'before meals',
+              style: AppTypography.sans(fontSize: 12, color: colors.textSecondary),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: const [0, 15, 30, 45]
+                  .map(
+                    (m) => CompactChip(
+                      label: m == 0 ? 'off' : '${m}m',
+                      isSelected: _pauseBefore == m,
+                      selectedColor: colors.alertAmber,
+                      onTap: () => setState(() => _pauseBefore = m),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'after meals',
+              style: AppTypography.sans(fontSize: 12, color: colors.textSecondary),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: const [15, 30, 45, 60]
+                  .map(
+                    (m) => CompactChip(
+                      label: '${m}m',
+                      isSelected: _pauseAfter == m,
+                      selectedColor: colors.alertAmber,
+                      onTap: () => setState(() => _pauseAfter = m),
+                    ),
+                  )
+                  .toList(),
             ),
           ],
         ),
@@ -166,44 +234,25 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('cancel', style: AppTypography.mono(color: colors.textSecondary)),
+          child: Text('cancel', style: AppTypography.sans(color: colors.textSecondary)),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: colors.slateBlue,
             foregroundColor: colors.onPrimary,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onPressed: _submit,
           child: Text(
-            widget.isProposeMode ? 'propose' : 'save',
-            style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+            widget.isProposeMode ? 'suggest' : 'save',
+            style: AppTypography.sans(
+              fontWeight: FontWeight.w600,
+              color: colors.onPrimary,
+            ),
           ),
         ),
       ],
-    );
-  }
-
-  Widget _field(
-    TextEditingController ctrl,
-    String label,
-    AppColorTokens colors,
-    TextInputType type,
-  ) {
-    return TextField(
-      controller: ctrl,
-      keyboardType: type,
-      style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
-        filled: true,
-        fillColor: colors.background,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.zero,
-          borderSide: BorderSide(color: colors.border),
-        ),
-      ),
     );
   }
 }

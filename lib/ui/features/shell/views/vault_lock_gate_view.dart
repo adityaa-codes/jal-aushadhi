@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
 import '../view_models/vault_lock_view_model.dart';
 
-/// Enforces fail-closed vault visibility, biometric unlock UI, and unavailable-hardware recovery.
+/// Enforces fail-closed vault visibility, calm biometric unlock UI, and unavailable-hardware recovery.
 class VaultLockGateView extends StatefulWidget {
   final VaultLockViewModel viewModel;
   final Widget child;
@@ -56,7 +57,7 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                     body: const Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        semanticsLabel: 'Checking vault lock status',
+                        semanticsLabel: 'checking app lock',
                       ),
                     ),
                   ),
@@ -86,25 +87,18 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: Icon(
-                    Icons.fingerprint,
-                    size: 32,
-                    color: colors.slateBlue,
-                  ),
+                IconTileBadge(
+                  icon: Icons.fingerprint_rounded,
+                  color: colors.slateBlue,
+                  backgroundColor: colors.slateBlueMuted,
+                  size: 64,
+                  iconSize: 32,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Semantics(
                   header: true,
                   child: Text(
-                    'vault locked',
+                    'app locked',
                     style: AppTypography.headlineMedium.copyWith(
                       color: colors.textPrimary,
                     ),
@@ -112,33 +106,34 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'biometric authentication required to view prescription records and dose logs',
+                  'unlock to view your medicines, water log, and reminders',
                   textAlign: TextAlign.center,
                   style: AppTypography.bodySmall.copyWith(
                     color: colors.textSecondary,
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 22),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.slateBlue,
                     foregroundColor: colors.onPrimary,
-                    minimumSize: const Size(48, 48),
+                    elevation: 0,
+                    minimumSize: const Size(140, 42),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
-                      vertical: 12,
+                      vertical: 10,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   onPressed: vm.isResettingVault ? null : vm.authenticate,
-                  icon: const Icon(Icons.lock_open, size: 16),
+                  icon: const Icon(Icons.lock_open_rounded, size: 16),
                   label: Text(
-                    'unlock vault',
-                    style: AppTypography.mono(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                    'unlock app',
+                    style: AppTypography.sans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
                       color: colors.onPrimary,
                     ),
                   ),
@@ -148,10 +143,10 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                   Semantics(
                     liveRegion: true,
                     child: Text(
-                      vm.authErrorMessage!,
+                      vm.authErrorMessage!.toLowerCase(),
                       textAlign: TextAlign.center,
-                      style: AppTypography.mono(
-                        fontSize: 11.5,
+                      style: AppTypography.bodySmall.copyWith(
+                        fontSize: 12,
                         color: colors.alertRed,
                       ),
                     ),
@@ -164,13 +159,12 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colors.border),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       children: [
                         Text(
-                          're-enable a device pin, pattern, or biometric in system settings and tap unlock vault, or reset the local vault to start fresh.',
+                          'turn on a phone pin or biometric in system settings, then tap unlock app, or erase local data to start fresh.',
                           textAlign: TextAlign.center,
                           style: AppTypography.bodySmall.copyWith(
                             color: colors.textSecondary,
@@ -182,27 +176,27 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                           OutlinedButton(
                             style: outlinedFocusStyle(
                               colors: colors,
-                              restBorderColor: colors.alertRed,
+                              restBorderColor: colors.alertRed.withValues(alpha: 0.45),
                               foregroundColor: colors.alertRed,
                             ),
                             onPressed: vm.isResettingVault
                                 ? null
                                 : () => setState(() => _confirmingReset = true),
                             child: Text(
-                              'reset local vault',
-                              style: AppTypography.mono(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                              'reset local data',
+                              style: AppTypography.sans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
                                 color: colors.alertRed,
                               ),
                             ),
                           )
                         else ...[
                           Text(
-                            'this permanently erases all medicines, dose logs, water history, and settings from this device.',
+                            'this permanently deletes all medicines, dose logs, water history, and settings from this phone.',
                             textAlign: TextAlign.center,
-                            style: AppTypography.mono(
-                              fontSize: 11.5,
+                            style: AppTypography.bodySmall.copyWith(
+                              fontSize: 12,
                               color: colors.alertRed,
                             ),
                           ),
@@ -216,9 +210,10 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: colors.alertRed,
                                   foregroundColor: colors.onPrimary,
-                                  minimumSize: const Size(48, 48),
+                                  elevation: 0,
+                                  minimumSize: const Size(48, 40),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
                                 ),
                                 onPressed: vm.isResettingVault
@@ -227,17 +222,17 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                                 child: Text(
                                   vm.isResettingVault
                                       ? 'resetting...'
-                                      : 'confirm reset vault',
-                                  style: AppTypography.mono(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                      : 'confirm reset',
+                                  style: AppTypography.sans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
                                     color: colors.onPrimary,
                                   ),
                                 ),
                               ),
                               TextButton(
                                 style: TextButton.styleFrom(
-                                  minimumSize: const Size(48, 48),
+                                  minimumSize: const Size(48, 40),
                                 ),
                                 onPressed: vm.isResettingVault
                                     ? null
@@ -246,8 +241,8 @@ class _VaultLockGateViewState extends State<VaultLockGateView> {
                                       ),
                                 child: Text(
                                   'cancel',
-                                  style: AppTypography.mono(
-                                    fontSize: 12,
+                                  style: AppTypography.sans(
+                                    fontSize: 12.5,
                                     color: colors.textSecondary,
                                   ),
                                 ),

@@ -23,6 +23,11 @@ class UserSettings {
   final bool biometricLockEnabled;
   final bool autoRescheduleOnBoot;
   final bool hasCompletedOnboarding;
+  final int waterContainerSmallMl;
+  final int waterContainerMediumMl;
+  final int waterContainerLargeMl;
+  final String primaryWaterContainer; // 'small', 'medium', 'large'
+  final int partnerGraceMinutes;
 
   const UserSettings({
     this.id = 1,
@@ -43,6 +48,11 @@ class UserSettings {
     this.biometricLockEnabled = false,
     this.autoRescheduleOnBoot = true,
     this.hasCompletedOnboarding = false,
+    this.waterContainerSmallMl = 150,
+    this.waterContainerMediumMl = 250,
+    this.waterContainerLargeMl = 500,
+    this.primaryWaterContainer = 'medium',
+    this.partnerGraceMinutes = 30,
   });
 
   /// computes daily water target based on weight and calorie intake
@@ -61,6 +71,20 @@ class UserSettings {
 
   /// Returns custom target if set, otherwise falls back to formula-computed target
   int get effectiveDailyTargetMl => customTargetWaterMl ?? computedDailyTargetMl;
+
+  /// Volume in ml of the user's primary quick-log container.
+  int get primaryWaterContainerMl => switch (primaryWaterContainer) {
+        'small' => waterContainerSmallMl,
+        'large' => waterContainerLargeMl,
+        _ => waterContainerMediumMl,
+      };
+
+  /// Display name of the user's primary quick-log container.
+  String get primaryWaterContainerLabel => switch (primaryWaterContainer) {
+        'small' => 'mug',
+        'large' => 'bottle',
+        _ => 'glass',
+      };
 
   UserSettings copyWith({
     int? id,
@@ -82,6 +106,11 @@ class UserSettings {
     bool? biometricLockEnabled,
     bool? autoRescheduleOnBoot,
     bool? hasCompletedOnboarding,
+    int? waterContainerSmallMl,
+    int? waterContainerMediumMl,
+    int? waterContainerLargeMl,
+    String? primaryWaterContainer,
+    int? partnerGraceMinutes,
   }) {
     return UserSettings(
       id: id ?? this.id,
@@ -102,6 +131,11 @@ class UserSettings {
       biometricLockEnabled: biometricLockEnabled ?? this.biometricLockEnabled,
       autoRescheduleOnBoot: autoRescheduleOnBoot ?? this.autoRescheduleOnBoot,
       hasCompletedOnboarding: hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+      waterContainerSmallMl: waterContainerSmallMl ?? this.waterContainerSmallMl,
+      waterContainerMediumMl: waterContainerMediumMl ?? this.waterContainerMediumMl,
+      waterContainerLargeMl: waterContainerLargeMl ?? this.waterContainerLargeMl,
+      primaryWaterContainer: primaryWaterContainer ?? this.primaryWaterContainer,
+      partnerGraceMinutes: partnerGraceMinutes ?? this.partnerGraceMinutes,
     );
   }
 
@@ -125,6 +159,11 @@ class UserSettings {
       'biometricLockEnabled': biometricLockEnabled ? 1 : 0,
       'autoRescheduleOnBoot': autoRescheduleOnBoot ? 1 : 0,
       'hasCompletedOnboarding': hasCompletedOnboarding ? 1 : 0,
+      'waterContainerSmallMl': waterContainerSmallMl,
+      'waterContainerMediumMl': waterContainerMediumMl,
+      'waterContainerLargeMl': waterContainerLargeMl,
+      'primaryWaterContainer': primaryWaterContainer,
+      'partnerGraceMinutes': partnerGraceMinutes,
     };
   }
 
@@ -194,6 +233,24 @@ class UserSettings {
       autoRescheduleOnBoot: _parseFlag(map['autoRescheduleOnBoot'], defaultValue: true),
       hasCompletedOnboarding:
           _parseFlag(map['hasCompletedOnboarding'], defaultValue: false),
+      waterContainerSmallMl:
+          ((map['waterContainerSmallMl'] as num?)?.toInt() ?? 150)
+              .clamp(50, 2000),
+      waterContainerMediumMl:
+          ((map['waterContainerMediumMl'] as num?)?.toInt() ?? 250)
+              .clamp(50, 2000),
+      waterContainerLargeMl:
+          ((map['waterContainerLargeMl'] as num?)?.toInt() ?? 500)
+              .clamp(50, 2000),
+      primaryWaterContainer: switch ((map['primaryWaterContainer'] as String?)
+          ?.trim()
+          .toLowerCase()) {
+        'small' => 'small',
+        'large' => 'large',
+        _ => 'medium',
+      },
+      partnerGraceMinutes:
+          ((map['partnerGraceMinutes'] as num?)?.toInt() ?? 30).clamp(15, 180),
     );
   }
 
@@ -227,7 +284,12 @@ class UserSettings {
           themeMode == other.themeMode &&
           biometricLockEnabled == other.biometricLockEnabled &&
           autoRescheduleOnBoot == other.autoRescheduleOnBoot &&
-          hasCompletedOnboarding == other.hasCompletedOnboarding;
+          hasCompletedOnboarding == other.hasCompletedOnboarding &&
+          waterContainerSmallMl == other.waterContainerSmallMl &&
+          waterContainerMediumMl == other.waterContainerMediumMl &&
+          waterContainerLargeMl == other.waterContainerLargeMl &&
+          primaryWaterContainer == other.primaryWaterContainer &&
+          partnerGraceMinutes == other.partnerGraceMinutes;
 
   @override
   int get hashCode => Object.hashAll([
@@ -249,6 +311,11 @@ class UserSettings {
         biometricLockEnabled,
         autoRescheduleOnBoot,
         hasCompletedOnboarding,
+        waterContainerSmallMl,
+        waterContainerMediumMl,
+        waterContainerLargeMl,
+        primaryWaterContainer,
+        partnerGraceMinutes,
       ]);
 
   @override

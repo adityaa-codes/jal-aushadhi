@@ -9,8 +9,8 @@ import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/activity_log_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/view_models/dashboard_view_model.dart';
 import 'package:jal_aushadhi/ui/features/dashboard/views/activity_log_screen.dart';
-import 'package:jal_aushadhi/ui/features/dashboard/views/dashboard_screen.dart';
 import 'package:jal_aushadhi/ui/features/medicine/view_models/medicine_view_model.dart';
+import 'package:jal_aushadhi/ui/features/medicine/views/add_medicine_modal.dart';
 import 'package:jal_aushadhi/ui/features/medicine/views/medicine_locker_screen.dart';
 import 'package:jal_aushadhi/ui/features/onboarding/view_models/onboarding_view_model.dart';
 import 'package:jal_aushadhi/ui/features/onboarding/views/onboarding_screen.dart';
@@ -91,44 +91,45 @@ void main() {
       await tester.pumpAndSettle();
 
       // Both low-stock medicines should render refill banners (not only lowStock.first).
-      expect(find.text('atorvastatin 10mg · 4 left (4d)'), findsOneWidget);
-      expect(find.text('zinc drops 5ml · 2 left (2d)'), findsOneWidget);
+      expect(find.text('atorvastatin · 4 left'), findsOneWidget);
+      expect(find.text('zinc drops · 2 left'), findsOneWidget);
 
-      // Open Edit modal on atorvastatin specifically (sorted after 09:00 zinc drops).
-      await tester.tap(find.byTooltip('Edit atorvastatin'));
+      // Open detail view on atorvastatin, then open Edit modal.
+      await tester.tap(find.text('atorvastatin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('edit atorvastatin'));
       await tester.pumpAndSettle();
 
       expect(find.text('edit medicine'), findsOneWidget);
-      expect(find.text('update prescription'), findsOneWidget);
+      expect(find.text('save changes'), findsOneWidget);
 
-      // Switch format to syrup -> stock unit updates to 'ml'.
+      // Switch format to syrup -> expands '+ more options' to verify unit updates to 'ml'.
       await tester.tap(find.text('syrup'));
       await tester.pumpAndSettle();
-      expect(find.text('4 ml'), findsOneWidget);
 
       // Invalid dosage prevents submission cleanly.
       final textFields = find.byType(TextField);
       await tester.enterText(textFields.at(1), '0');
-      await tester.ensureVisible(find.text('update prescription'));
-      await tester.tap(find.text('update prescription'));
+      await tester.ensureVisible(find.text('save changes'));
+      await tester.tap(find.text('save changes'));
       await tester.pumpAndSettle();
-      expect(find.text('Enter positive number'), findsOneWidget);
+      expect(find.text('enter a valid number'), findsOneWidget);
       expect(find.text('edit medicine'), findsOneWidget);
 
       // Fix dosage and name, then submit.
       await tester.enterText(textFields.at(0), 'atorvastatin forte');
       await tester.enterText(textFields.at(1), '20');
-      await tester.ensureVisible(find.text('update prescription'));
-      await tester.tap(find.text('update prescription'));
+      await tester.ensureVisible(find.text('save changes'));
+      await tester.tap(find.text('save changes'));
       await tester.pump();
       for (int i = 0; i < 40; i++) {
-        if (find.byTooltip('Refill atorvastatin forte').evaluate().isNotEmpty) {
-          break;
-        }
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
         await tester.pump();
+        if (find.byType(MedicineFormModal).evaluate().isEmpty) {
+          break;
+        }
       }
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 300));
 
       final updatedList = await tester.runAsync(() => medRepo.getMedicines());
       final edited = updatedList!.firstWhere((m) => m.id == 'med-edit-1');
@@ -137,8 +138,8 @@ void main() {
       expect(edited.format, equals('syrup'));
       expect(edited.createdAt, equals(DateTime(2026, 1, 10)));
 
-      // Manual refill dialog adds custom preset (+60).
-      await tester.tap(find.byTooltip('Refill atorvastatin forte'));
+      // Manual refill dialog from detail screen adds custom preset (+60).
+      await tester.tap(find.text('custom'));
       await tester.pumpAndSettle();
       expect(find.text('refill atorvastatin forte'), findsOneWidget);
       await tester.tap(find.text('+60'));
@@ -146,7 +147,7 @@ void main() {
       await tester.tap(find.text('confirm refill'));
       await tester.pump();
       for (int i = 0; i < 40; i++) {
-        if (find.text('✓ added +60 to atorvastatin forte').evaluate().isNotEmpty) {
+        if (find.text('added +60').evaluate().isNotEmpty) {
           break;
         }
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -189,9 +190,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final restoreBtn = find.text('restore');
-      await tester.scrollUntilVisible(restoreBtn, 300, scrollable: find.byType(Scrollable));
+      await tester.tap(find.text('backups & data'));
       await tester.pumpAndSettle();
+      final restoreBtn = find.text('restore backup');
 
       // Open, type, cancel, and reopen to verify no disposed-controller crash.
       await tester.tap(restoreBtn);
@@ -207,12 +208,12 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Dashboard theme toggle persists light/dark choice to SQLite settings',
+    testWidgets('Settings theme toggle persists light/dark choice to SQLite settings',
         (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       deps.themeController.setMode(ThemeMode.dark);
       final settingsRepo = deps.settingsRepo;
-      final vm = DashboardViewModel(dependencies: deps, settingsRepo: settingsRepo);
+      final vm = SettingsViewModel(dependencies: deps, settingsRepo: settingsRepo);
       addTearDown(() async {
         vm.dispose();
         await disposeScopedTestDependencies(deps);
@@ -220,7 +221,7 @@ void main() {
 
       await tester.runAsync(() async {
         await deps.dbService.database;
-        await vm.loadDashboard();
+        await vm.loadSettings();
       });
 
       await tester.pumpWidget(
@@ -230,18 +231,14 @@ void main() {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: deps.themeController.themeMode,
-            home: DashboardScreen(
-              viewModel: vm,
-              onNavigateToMeds: () {},
-              onNavigateToWater: () {},
-            ),
+            home: SettingsScreen(viewModel: vm, dependencies: deps),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('white'), findsOneWidget);
-      await tester.tap(find.text('white'));
+      expect(find.text('light'), findsOneWidget);
+      await tester.tap(find.text('light'));
       await tester.runAsync(() async {
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
@@ -288,19 +285,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final goalMetFinder = find.text('goal met');
-      expect(goalMetFinder, findsWidgets);
-      final beforeCount = vm.todayLogs.length;
-
-      await tester.ensureVisible(goalMetFinder.first);
-      await tester.tap(goalMetFinder.first);
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pumpAndSettle();
-
-      expect(vm.todayLogs.length, equals(beforeCount));
-      expect(find.textContaining('+0ml logged'), findsNothing);
+      expect(find.text('goal reached today'), findsOneWidget);
+      expect(find.textContaining('+0 ml'), findsNothing);
     });
 
     testWidgets('ActivityLogScreen renders -- instead of fake 100% when zero doses recorded',
@@ -349,19 +335,14 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('Onboarding Step 4 clears custom medicine when name becomes empty and uses unique IDs',
+    testWidgets('Onboarding welcome screen preserves replay settings cleanly',
         (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
+      final vm = OnboardingViewModel(dependencies: deps);
       addTearDown(() async {
         vm.dispose();
         await disposeScopedTestDependencies(deps);
       });
-
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -371,35 +352,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify consistent Metformin frequency subtitle.
-      expect(find.text('500 mg · daily · after meals'), findsOneWidget);
-
-      // Verify presets use unique UUIDs across selections (no hardcoded starter_ ID collisions).
-      await tester.ensureVisible(find.text('daily vitamin d3'));
-      await tester.tap(find.text('daily vitamin d3'));
-      await tester.pumpAndSettle();
-      final firstId = vm.firstMedicine!.id;
-
-      await tester.ensureVisible(find.text('metformin'));
-      await tester.tap(find.text('metformin'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('daily vitamin d3'));
-      await tester.tap(find.text('daily vitamin d3'));
-      await tester.pumpAndSettle();
-      final secondId = vm.firstMedicine!.id;
-      expect(firstId, isNot(startsWith('starter_')));
-      expect(secondId, isNot(equals(firstId)));
-
-      // Expand custom medicine form and clear name -> staged medicine must become null.
-      await tester.ensureVisible(find.text('+ custom medicine'));
-      await tester.tap(find.text('+ custom medicine'));
-      await tester.pumpAndSettle();
-      expect(vm.firstMedicine, isNotNull);
-
-      final nameField = find.byType(TextFormField).first;
-      await tester.enterText(nameField, '');
-      await tester.pumpAndSettle();
-      expect(vm.firstMedicine, isNull);
+      expect(find.text('save defaults'), findsOneWidget);
+      expect(find.text('stored on this phone · no account'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

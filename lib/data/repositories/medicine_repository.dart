@@ -49,11 +49,12 @@ class MedicineRepository {
   }
 
   /// Atomically toggles a dose action (`'taken'`, `'snooze'`, `'skip'`) using live DB stock.
-  Future<void> toggleDose(
+  Future<DoseLog?> toggleDose(
     Medicine med,
     String targetAction, {
-    int snoozeMinutes = 15,
+    int snoozeMinutes = 30,
     int? slotIndex,
+    String? skipReason,
   }) async {
     final now = DateTime.now();
     final result = await _dbService.mutateDoseToggleTransaction(
@@ -63,6 +64,7 @@ class MedicineRepository {
       newLogId: _uuid.v4(),
       now: now,
       slotIndex: slotIndex,
+      skipReason: skipReason,
     );
 
     if (result.effect == 'snooze') {
@@ -81,7 +83,56 @@ class MedicineRepository {
       await _notifications.cancelLowStockAlert(updated.id);
     }
     await _widgetSync.syncWidgets();
+    return result.activeLog;
   }
+
+  /// Logs `'taken'` doses for multiple medicines in a routine window, returning inserted log IDs for batch undo.
+  Future<List<String>> takeMultipleDoses(List<Medicine> meds) async {
+    final insertedIds = <String>[];
+    final lowStockAlerts = <Medicine>[];
+    final now = DateTime.now();
+    for (final med in meds) {
+      final logId = _uuid.v4();
+      final log = DoseLog(
+        id: logId,
+        medicineId: med.id,
+        medicineName: med.name,
+        dosage: med.dosage,
+        unit: med.unit,
+        action: 'taken',
+        timestamp: now,
+      );
+      final res = await _dbService.insertDoseWithStockTransaction(log);
+      insertedIds.add(logId);
+      await _notifications.cancelSnoozeAlert(med.id);
+      if (res.triggeredLowStock && res.updatedMed != null) {
+        lowStockAlerts.add(res.updatedMed!);
+      }
+    }
+    if (lowStockAlerts.isNotEmpty) {
+      await _notifications.checkAndNotifyLowStock(lowStockAlerts);
+    }
+    if (insertedIds.isNotEmpty) {
+      await _widgetSync.syncWidgets();
+    }
+    return insertedIds;
+  }
+
+  /// Updates an optional note (e.g., skip reason) on an existing dose log entry.
+  Future<DoseLog?> updateDoseNote(String logId, String? note) =>
+      _dbService.updateDoseLogNote(logId, note);
+
+  /// Returns how many times [medId] was snoozed over the trailing [days] calendar window.
+  Future<int> getRecentSnoozeCount(
+    String medId, {
+    int days = 7,
+    DateTime? referenceTime,
+  }) =>
+      _dbService.getRecentSnoozeCount(
+        medId,
+        days: days,
+        referenceTime: referenceTime,
+      );
 
   /// Logs a `'taken'` dose atomically, deriving any `'depleted_stock'` marker from live DB stock.
   Future<void> takeDose(Medicine med) async {
@@ -103,7 +154,7 @@ class MedicineRepository {
   }
 
   /// Logs a `'snooze'` dose action and schedules its reminder.
-  Future<void> snoozeDose(Medicine med, {int minutes = 15}) async {
+  Future<void> snoozeDose(Medicine med, {int minutes = 30}) async {
     final log = DoseLog(
       id: _uuid.v4(),
       medicineId: med.id,

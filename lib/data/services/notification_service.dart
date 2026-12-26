@@ -19,7 +19,11 @@ import 'vibration_service.dart';
 import 'widget_sync_service.dart';
 
 export 'notifications/alarm_response_handler.dart'
-    show DoseActionHandler, NotificationNavigationRoute, NotificationTargetTab;
+    show
+        DoseActionHandler,
+        NotificationNavigationRoute,
+        NotificationTargetTab,
+        RefillStockHandler;
 export 'notifications/notification_constants.dart';
 export 'notifications/notification_permission_coordinator.dart'
     show NotificationPermissionStatus;
@@ -104,6 +108,7 @@ class NotificationService {
     required WidgetSyncService widgetSyncService,
     required WaterRepository waterRepo,
     DoseActionHandler? onDoseAction,
+    RefillStockHandler? onRefillStock,
     bool? isTestOverride,
   }) {
     final isTestEnv = isTestOverride ?? RuntimePlatform.isTestEnvironment;
@@ -137,6 +142,7 @@ class NotificationService {
       scheduler: _scheduler,
       bootstrap: _bootstrap,
       onDoseAction: onDoseAction,
+      onRefillStock: onRefillStock,
     );
     _startupCoordinator = StartupAlarmCoordinator(
       scheduler: _scheduler,
@@ -191,9 +197,9 @@ class NotificationService {
     bool isMedicine = false,
     bool isWater = false,
     bool soundEnabled = true,
-    bool ongoing = true,
-    bool fullScreenIntent = true,
-    bool autoCancel = false,
+    bool ongoing = false,
+    bool fullScreenIntent = false,
+    bool autoCancel = true,
     int? waterMl,
     StyleInformation? styleInformation,
   }) =>
@@ -244,7 +250,7 @@ class NotificationService {
 
   Future<void> scheduleSnoozeAlert(
     Medicine med, {
-    int minutes = 15,
+    int minutes = 30,
     bool? soundEnabled,
   }) =>
       _scheduler.scheduleSnoozeAlert(

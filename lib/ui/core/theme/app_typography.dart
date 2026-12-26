@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Typography styles with strict lowercase aesthetic and monospace accents; inherits theme color when omitted.
+/// Typography pairing calm sans headings and body with tabular SpaceMono for numbers and times.
 class AppTypography {
   AppTypography._();
 
@@ -52,46 +52,49 @@ class AppTypography {
   }
 
   static TextStyle get displayStat => mono(
-        fontSize: 34,
+        fontSize: 32,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.8,
       );
 
-  static TextStyle get headlineLarge => mono(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+  static TextStyle get headlineLarge => sans(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        height: 1.2,
       );
 
-  static TextStyle get headlineMedium => mono(
-        fontSize: 20,
+  static TextStyle get headlineMedium => sans(
+        fontSize: 18,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.3,
+        height: 1.25,
       );
 
-  static TextStyle get headlineSmall => mono(
-        fontSize: 16,
+  static TextStyle get headlineSmall => sans(
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
+        height: 1.3,
       );
 
   static TextStyle get bodyMedium => sans(
-        fontSize: 14.5,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
       );
 
   static TextStyle get bodySmall => sans(
-        fontSize: 13,
+        fontSize: 12.5,
         fontWeight: FontWeight.w400,
       );
 
   static TextStyle get labelMono => mono(
-        fontSize: 13,
+        fontSize: 12.5,
         fontWeight: FontWeight.w500,
       );
 
   static TextStyle get microBadge => mono(
-        fontSize: 11.5,
+        fontSize: 11,
         fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
       );

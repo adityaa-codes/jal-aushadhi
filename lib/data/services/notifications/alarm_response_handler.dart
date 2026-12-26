@@ -15,6 +15,8 @@ typedef DoseActionHandler = Future<void> Function(
   int snoozeMinutes,
 });
 
+typedef RefillStockHandler = Future<void> Function(Medicine med);
+
 /// Target tab inside the app shell requested by tapping a notification body.
 enum NotificationTargetTab { today, meds, water }
 
@@ -41,6 +43,7 @@ class AlarmResponseHandler {
   final AlarmScheduler _scheduler;
   final NotificationBootstrap _bootstrap;
   final DoseActionHandler? _onDoseAction;
+  final RefillStockHandler? _onRefillStock;
 
   final StreamController<NotificationNavigationRoute> _routeController =
       StreamController<NotificationNavigationRoute>.broadcast();
@@ -55,6 +58,7 @@ class AlarmResponseHandler {
     required AlarmScheduler scheduler,
     required NotificationBootstrap bootstrap,
     DoseActionHandler? onDoseAction,
+    RefillStockHandler? onRefillStock,
   })  : _plugin = plugin,
         _db = dbService,
         _vibration = vibrationService,
@@ -62,7 +66,8 @@ class AlarmResponseHandler {
         _waterRepo = waterRepo,
         _scheduler = scheduler,
         _bootstrap = bootstrap,
-        _onDoseAction = onDoseAction;
+        _onDoseAction = onDoseAction,
+        _onRefillStock = onRefillStock;
 
   Stream<NotificationNavigationRoute> get navigationStream => _routeController.stream;
 
@@ -206,6 +211,25 @@ class AlarmResponseHandler {
           .cast<Medicine?>()
           .firstWhere((m) => m?.id == payload, orElse: () => null);
       if (med == null) return;
+
+      if (actionId == 'action_refill') {
+        final onRefillStock = _onRefillStock;
+        if (onRefillStock != null) {
+          await onRefillStock(med);
+        } else {
+          final updated = await _db.refillMedicineStockTransaction(
+            med.id,
+            med.effectiveRefillSize,
+          );
+          if (updated != null && (!updated.isLowStock || !updated.isActive)) {
+            await _scheduler.cancelLowStockAlert(updated.id);
+          }
+          await _widgetSync.syncWidgets();
+        }
+        unawaited(_vibration.tap());
+        return;
+      }
+
       final onDoseAction = _onDoseAction;
       if (onDoseAction == null) return;
 

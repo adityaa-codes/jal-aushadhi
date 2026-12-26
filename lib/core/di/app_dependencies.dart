@@ -97,8 +97,10 @@ class AppDependencies {
           vibrationService: vibrationService,
           widgetSyncService: this.widgetSyncService,
           waterRepo: this.waterRepo,
-          onDoseAction: (Medicine med, String targetAction, {int snoozeMinutes = 15}) =>
+          onDoseAction: (Medicine med, String targetAction, {int snoozeMinutes = 30}) =>
               wiredMedRepo.toggleDose(med, targetAction, snoozeMinutes: snoozeMinutes),
+          onRefillStock: (Medicine med) =>
+              wiredMedRepo.refillStock(med, med.effectiveRefillSize),
           isTestOverride: notificationTestOverride,
         );
     wiredMedRepo = medicineRepo ??

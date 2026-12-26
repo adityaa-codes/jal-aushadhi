@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/focusable_surface.dart';
 import '../../../core/widgets/vibration_scope.dart';
@@ -9,8 +10,6 @@ import '../../dashboard/views/dashboard_screen.dart';
 import '../../medicine/view_models/medicine_view_model.dart';
 import '../../medicine/views/medicine_locker_screen.dart';
 import '../../partner/view_models/partner_view_model.dart';
-import '../../partner/views/partner_detail_screen.dart';
-import '../../partner/views/widgets/partner_context_banner.dart';
 import '../../settings/view_models/settings_view_model.dart';
 import '../../settings/views/settings_screen.dart';
 import '../../water/view_models/water_view_model.dart';
@@ -78,12 +77,14 @@ class _MainShellScreenState extends State<MainShellScreen>
       DashboardScreen(
         key: const PageStorageKey('dashboard_screen_tab'),
         viewModel: _shellVm.dashboardVm,
+        partnerVm: _partnerVm,
         onNavigateToMeds: () => _shellVm.selectTab(1),
         onNavigateToWater: () => _shellVm.selectTab(2),
       ),
       MedicineLockerScreen(
         key: const PageStorageKey('medicine_screen_tab'),
         viewModel: _shellVm.medicineVm,
+        settingsVm: _shellVm.settingsVm,
       ),
       WaterHubScreen(
         key: const PageStorageKey('water_screen_tab'),
@@ -173,89 +174,82 @@ class _MainShellScreenState extends State<MainShellScreen>
   }
 
   Widget _buildShellScaffold(AppColorTokens colors) {
+    final tabDuration = AppMotion.durationOf(context, AppMotion.fast);
     return Scaffold(
-      body: Column(
-        children: [
-          if (_partnerVm.activeIncomingLinks.isNotEmpty && _shellVm.currentIndex < 3)
-            SafeArea(
-              bottom: false,
-              child: PartnerContextBanner(
-                controller: _partnerVm.contextController,
-                activeIncomingLinks: _partnerVm.activeIncomingLinks,
-                onOpenPartnerDetail: () {
-                  final active = _partnerVm.contextController.activePartner;
-                  if (active == null) return;
-                  _shellNavigatorKey.currentState?.push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => PartnerDetailScreen(
-                        viewModel: _partnerVm,
-                        link: active,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          Expanded(
-            child: FocusTraversalGroup(
-              child: IndexedStack(
-                index: _shellVm.currentIndex,
-                children: _screens,
-              ),
+      body: FocusTraversalGroup(
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey<int>(_shellVm.currentIndex),
+          tween: Tween<double>(begin: 0.0, end: 1.0),
+          duration: tabDuration,
+          curve: AppMotion.curve,
+          builder: (context, t, child) => Opacity(
+            opacity: 0.86 + (0.14 * t),
+            child: Transform.translate(
+              offset: Offset(0, (1.0 - t) * 6),
+              child: child,
             ),
           ),
-        ],
+          child: IndexedStack(
+            index: _shellVm.currentIndex,
+            children: _screens,
+          ),
+        ),
       ),
       bottomNavigationBar: FocusTraversalGroup(
         child: Container(
-        decoration: BoxDecoration(
-          color: colors.surface,
-          border: Border(top: BorderSide(color: colors.border, width: 1)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _ShellNavItem(
-                  index: 0,
-                  label: 'today',
-                  icon: Icons.calendar_today_outlined,
-                  activeColor: colors.slateBlue,
-                  isSelected: _shellVm.currentIndex == 0,
-                  onTap: () => _shellVm.selectTab(0),
-                ),
-                _ShellNavItem(
-                  index: 1,
-                  label: 'meds',
-                  icon: Icons.medication_outlined,
-                  activeColor: colors.sage,
-                  isSelected: _shellVm.currentIndex == 1,
-                  onTap: () => _shellVm.selectTab(1),
-                ),
-                _ShellNavItem(
-                  index: 2,
-                  label: 'water',
-                  icon: Icons.water_drop_outlined,
-                  activeColor: colors.slateBlue,
-                  isSelected: _shellVm.currentIndex == 2,
-                  onTap: () => _shellVm.selectTab(2),
-                ),
-                _ShellNavItem(
-                  index: 3,
-                  label: 'settings',
-                  icon: Icons.tune_outlined,
-                  activeColor: colors.sage,
-                  isSelected: _shellVm.currentIndex == 3,
-                  onTap: () => _shellVm.selectTab(3),
-                ),
-              ],
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(
+              top: BorderSide(
+                color: colors.textPrimary.withValues(alpha: 0.06),
+                width: 1,
+              ),
+            ),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _ShellNavItem(
+                    index: 0,
+                    label: 'today',
+                    icon: Icons.today_rounded,
+                    activeColor: colors.slateBlue,
+                    isSelected: _shellVm.currentIndex == 0,
+                    onTap: () => _shellVm.selectTab(0),
+                  ),
+                  _ShellNavItem(
+                    index: 1,
+                    label: 'meds',
+                    icon: Icons.medication_rounded,
+                    activeColor: colors.sage,
+                    isSelected: _shellVm.currentIndex == 1,
+                    onTap: () => _shellVm.selectTab(1),
+                  ),
+                  _ShellNavItem(
+                    index: 2,
+                    label: 'water',
+                    icon: Icons.water_drop_rounded,
+                    activeColor: colors.slateBlue,
+                    isSelected: _shellVm.currentIndex == 2,
+                    onTap: () => _shellVm.selectTab(2),
+                  ),
+                  _ShellNavItem(
+                    index: 3,
+                    label: 'settings',
+                    icon: Icons.tune_rounded,
+                    activeColor: colors.sage,
+                    isSelected: _shellVm.currentIndex == 3,
+                    onTap: () => _shellVm.selectTab(3),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
     );
   }
 }
@@ -289,6 +283,8 @@ class _ShellNavItem extends StatelessWidget {
     return Expanded(
       child: FocusableSurface(
         shrinkWrap: false,
+        haptic: SurfaceHaptic.selection,
+        scaleFactor: 0.94,
         semanticLabel: '$label tab, ${index + 1} of 4',
         semanticSelected: isSelected,
         borderRadius: BorderRadius.circular(6),

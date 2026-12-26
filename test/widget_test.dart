@@ -46,32 +46,31 @@ void main() {
       await tester.pump();
 
       // 3. Verify security gate is active
-      expect(find.text('vault locked'), findsOneWidget);
-      expect(find.text('unlock vault'), findsOneWidget);
-      expect(find.byIcon(Icons.fingerprint), findsOneWidget);
+      expect(find.text('app locked'), findsOneWidget);
+      expect(find.text('unlock app'), findsOneWidget);
+      expect(find.byIcon(Icons.fingerprint_rounded), findsOneWidget);
 
       // Verify dashboard content is completely hidden behind gate
       expect(find.text('water'), findsNothing);
-      expect(find.text('doses'), findsNothing);
+      expect(find.text('today'), findsNothing);
 
-      // 4. Tap unlock vault with authResult = false -> remains locked
-      await tester.tap(find.text('unlock vault'));
+      // 4. Tap unlock app with authResult = false -> remains locked
+      await tester.tap(find.text('unlock app'));
       await tester.pump();
-      expect(find.text('vault locked'), findsOneWidget);
+      expect(find.text('app locked'), findsOneWidget);
 
       // 5. User provides matching biometric authentication -> unlocks
       fakeAuth.authResult = true;
-      await tester.tap(find.text('unlock vault'));
+      await tester.tap(find.text('unlock app'));
       await tester.pump();
       await pumpUntilCondition(
         tester,
-        () => find.text('jal aushadhi').evaluate().isNotEmpty,
+        () => find.text('today').evaluate().isNotEmpty,
       );
       await drainScopedTestAsync(tester);
 
       // 6. Verify security gate dismissed and shell renders
-      expect(find.text('vault locked'), findsNothing);
-      expect(find.text('jal aushadhi'), findsOneWidget);
+      expect(find.text('app locked'), findsNothing);
       expect(find.text('today'), findsOneWidget);
       expect(find.text('meds'), findsOneWidget);
 
@@ -119,13 +118,13 @@ void main() {
       // Let postFrameCallback settings load and failed biometric scan finish
       await pumpUntilCondition(
         tester,
-        () => find.text('vault locked').evaluate().isNotEmpty,
+        () => find.text('app locked').evaluate().isNotEmpty,
       );
       await drainScopedTestAsync(tester);
 
-      expect(find.text('vault locked'), findsOneWidget);
-      expect(find.text('unlock vault'), findsOneWidget);
-      expect(find.text('jal aushadhi'), findsNothing);
+      expect(find.text('app locked'), findsOneWidget);
+      expect(find.text('unlock app'), findsOneWidget);
+      expect(find.text('today'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();

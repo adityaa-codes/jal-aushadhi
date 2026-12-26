@@ -49,7 +49,7 @@ void main() {
       await tester.pump();
       await pumpUntilCondition(
         tester,
-        () => find.text('jal aushadhi').evaluate().isNotEmpty,
+        () => find.byTooltip('activity history').evaluate().isNotEmpty,
       );
       await drainScopedTestAsync(tester);
       await tester.pumpAndSettle();
@@ -59,7 +59,7 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('completing onboarding through UI steps routes cleanly to MainShellScreen', (WidgetTester tester) async {
+    testWidgets('completing v2 1-screen welcome routes cleanly to MainShellScreen', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       addTearDown(() => disposeScopedTestDependencies(deps, tester: tester));
 
@@ -75,16 +75,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OnboardingScreen), findsOneWidget);
 
-      await tester.tap(find.text('next: hydration baseline →'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('next: daily routine →'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('next: system readiness →'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('next: first medicine →'));
-      await tester.pumpAndSettle();
-
-      final finishBtn = find.text('initialize vault & enter →');
+      final finishBtn = find.text('start tracking');
       expect(finishBtn, findsOneWidget);
       await tester.tap(finishBtn);
       await tester.pump();
@@ -92,7 +83,7 @@ void main() {
         tester,
         () =>
             find.byType(MainShellScreen).evaluate().isNotEmpty &&
-            find.text('jal aushadhi').evaluate().isNotEmpty,
+            find.byTooltip('activity history').evaluate().isNotEmpty,
       );
       await drainScopedTestAsync(tester);
       await tester.pumpAndSettle();
@@ -131,12 +122,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('replay onboarding walkthrough'), findsOneWidget);
-      expect(find.text('about & legal compliance'), findsOneWidget);
+      expect(find.text('setup guide'), findsOneWidget);
+      expect(find.text('about & safety'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('tapping replay onboarding walkthrough navigates to OnboardingScreen in replay mode', (WidgetTester tester) async {
+    testWidgets('tapping setup guide navigates to OnboardingScreen in replay mode', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final settingsVm = SettingsViewModel(dependencies: deps);
       addTearDown(() async {
@@ -163,7 +154,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final replayTileFinder = find.text('replay onboarding walkthrough');
+      final replayTileFinder = find.text('setup guide');
       expect(replayTileFinder, findsOneWidget);
       await tester.tap(replayTileFinder);
       await tester.pumpAndSettle();
@@ -202,12 +193,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('[+] add your first medicine to locker'), findsOneWidget);
-      expect(find.text('locker is empty'), findsOneWidget);
+      expect(find.text('add medicine'), findsOneWidget);
+      expect(find.text('no medicines yet'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('tapping [+] add your first medicine to locker opens AddMedicineModal', (WidgetTester tester) async {
+    testWidgets('tapping add medicine on empty dashboard opens AddMedicineModal', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final dashboardVm = DashboardViewModel(dependencies: deps);
       addTearDown(() async {
@@ -233,7 +224,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final addBtnFinder = find.text('[+] add your first medicine to locker');
+      final addBtnFinder = find.text('add medicine');
       expect(addBtnFinder, findsOneWidget);
       await tester.tap(addBtnFinder);
       await tester.pumpAndSettle();
@@ -266,15 +257,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('medicine vault is empty'), findsOneWidget);
-      expect(find.text('food-synchronized reminders'), findsOneWidget);
-      expect(find.text('critical wake alarms'), findsOneWidget);
-      expect(find.text('auto inventory tracking'), findsOneWidget);
-      expect(find.text('+ add medicine'), findsOneWidget);
+      expect(find.text('no medicines yet'), findsOneWidget);
+      expect(find.text('tap + add to track doses, stock, and refills'), findsOneWidget);
+      expect(find.text('add'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('tapping + add medicine opens AddMedicineModal', (WidgetTester tester) async {
+    testWidgets('tapping add opens AddMedicineModal', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final medicineVm = MedicineViewModel(dependencies: deps);
       addTearDown(() async {
@@ -296,7 +285,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final addBtnFinder = find.text('+ add medicine');
+      final addBtnFinder = find.text('add');
       expect(addBtnFinder, findsOneWidget);
       await tester.tap(addBtnFinder);
       await tester.pumpAndSettle();

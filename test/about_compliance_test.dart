@@ -46,14 +46,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 2. Verify About & Compliance section is visible
-    final aboutHeaderFinder = find.text('about & legal compliance');
+    // 2. Verify About & Safety section is visible
+    final aboutHeaderFinder = find.text('about & safety');
     expect(aboutHeaderFinder, findsOneWidget);
-    expect(find.text('v1.2.0 (build 3)'), findsOneWidget);
-    expect(find.text('privacy-first · zero telemetry · open-source attribution'), findsOneWidget);
+    expect(find.text('load sample data'), findsOneWidget);
+    expect(find.text('setup guide'), findsOneWidget);
 
     // 3. Test Medical Disclaimer Dialog
-    final disclaimerFinder = find.text('medical & regulatory disclaimer');
+    final disclaimerFinder = find.text('medical notice');
     expect(disclaimerFinder, findsOneWidget);
     await tester.tap(disclaimerFinder);
     await tester.pumpAndSettle();
@@ -69,7 +69,7 @@ void main() {
     expect(find.text('medical disclaimer'), findsNothing);
 
     // 4. Test Offline & Partner Mode Privacy Policy Dialog
-    final privacyFinder = find.text('privacy policy (offline & partner mode)');
+    final privacyFinder = find.text('privacy');
     expect(privacyFinder, findsOneWidget);
     await tester.tap(privacyFinder);
     await tester.pumpAndSettle();
@@ -85,7 +85,7 @@ void main() {
     expect(find.text('privacy policy'), findsNothing);
 
     // 5. Test Developer Contact & Diagnostics Dialog
-    final contactFinder = find.text('contact developer & bug report');
+    final contactFinder = find.text('contact');
     expect(contactFinder, findsOneWidget);
     await tester.tap(contactFinder);
     await tester.pumpAndSettle();

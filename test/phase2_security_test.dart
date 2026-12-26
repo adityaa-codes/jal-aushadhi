@@ -17,9 +17,7 @@ import 'package:jal_aushadhi/data/services/widget_sync_service.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/main.dart';
-import 'package:jal_aushadhi/ui/core/widgets/compact_switch.dart';
 import 'package:jal_aushadhi/ui/features/onboarding/view_models/onboarding_view_model.dart';
-import 'package:jal_aushadhi/ui/features/onboarding/views/onboarding_screen.dart';
 import 'package:jal_aushadhi/ui/features/settings/view_models/settings_view_model.dart';
 import 'package:jal_aushadhi/ui/features/settings/views/dialogs/vault_dialogs.dart';
 import 'package:jal_aushadhi/ui/features/settings/views/settings_screen.dart';
@@ -188,16 +186,15 @@ void main() {
         );
         await tester.pump();
 
-        // Fail closed while initially locked; unlock vault first.
-        expect(find.text('vault locked'), findsOneWidget);
-        expect(find.text('Metformin'), findsNothing);
-        await tester.tap(find.text('unlock vault'));
-        await _pumpUntil(tester, () => find.bySemanticsLabel('Open full intake log').evaluate().isNotEmpty);
-        expect(find.text('vault locked'), findsNothing);
+        // Fail closed while initially locked; unlock app first.
+        expect(find.text('app locked'), findsOneWidget);
+        expect(find.text('metformin'), findsNothing);
+        await tester.tap(find.text('unlock app'));
+        await _pumpUntil(tester, () => find.byTooltip('activity history').evaluate().isNotEmpty);
+        expect(find.text('app locked'), findsNothing);
 
         // Push ActivityLogScreen onto nested Navigator.
-        await tester.ensureVisible(find.bySemanticsLabel('Open full intake log'));
-        await tester.tap(find.bySemanticsLabel('Open full intake log'));
+        await tester.tap(find.byTooltip('activity history'));
         await _pumpUntil(tester, () => find.text('intake log').evaluate().isNotEmpty);
         expect(find.text('intake log'), findsOneWidget);
 
@@ -208,7 +205,7 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         await tester.pump();
 
-        expect(find.text('vault locked'), findsOneWidget);
+        expect(find.text('app locked'), findsOneWidget);
         expect(find.text('intake log'), findsNothing);
         expect(find.text('intake log').hitTestable(), findsNothing);
 
@@ -223,7 +220,7 @@ void main() {
 
         // Authenticate successfully -> ActivityLogScreen state restored & data reloads.
         fakeAuth.authResult = true;
-        await tester.tap(find.text('unlock vault'));
+        await tester.tap(find.text('unlock app'));
         await _pumpUntil(tester, () => find.text('intake log').evaluate().isNotEmpty);
         expect(trackingMedRepo.getMedicinesCalls, greaterThan(callsBeforeResume));
 
@@ -231,12 +228,12 @@ void main() {
         await tester.tap(find.byTooltip('Back'));
         await _pumpUntil(tester, () => find.text('settings').evaluate().isNotEmpty);
         await tester.tap(find.text('settings'));
-        await _pumpUntil(tester, () => find.text('replay onboarding walkthrough').evaluate().isNotEmpty);
-        await tester.ensureVisible(find.text('replay onboarding walkthrough'));
+        await _pumpUntil(tester, () => find.text('setup guide').evaluate().isNotEmpty);
+        await tester.ensureVisible(find.text('setup guide'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('replay onboarding walkthrough'));
-        await _pumpUntil(tester, () => find.text('jal aushadhi · clinical vault').evaluate().isNotEmpty);
-        expect(find.text('jal aushadhi · clinical vault'), findsOneWidget);
+        await tester.tap(find.text('setup guide'));
+        await _pumpUntil(tester, () => find.text('save defaults').evaluate().isNotEmpty);
+        expect(find.text('save defaults'), findsOneWidget);
 
         fakeAuth.authResult = false;
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -244,9 +241,9 @@ void main() {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
         await tester.pump();
 
-        expect(find.text('vault locked'), findsOneWidget);
-        expect(find.text('jal aushadhi · clinical vault'), findsNothing);
-        expect(find.text('jal aushadhi · clinical vault').hitTestable(), findsNothing);
+        expect(find.text('app locked'), findsOneWidget);
+        expect(find.text('save defaults'), findsNothing);
+        expect(find.text('save defaults').hitTestable(), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -292,8 +289,8 @@ void main() {
         expect(find.text('meds'), findsNothing);
         expect(find.text('jal aushadhi'), findsNothing);
 
-        await _pumpUntil(tester, () => find.text('vault locked').evaluate().isNotEmpty);
-        expect(find.text('vault locked'), findsOneWidget);
+        await _pumpUntil(tester, () => find.text('app locked').evaluate().isNotEmpty);
+        expect(find.text('app locked'), findsOneWidget);
         expect(find.text('today'), findsNothing);
 
         // Case B: JalAushadhiApp transition onboarding (with biometrics enabled) -> finish fails closed.
@@ -302,6 +299,7 @@ void main() {
         addTearDown(() => dbB.closeDatabase());
         await tester.runAsync(() async {
           await dbB.database;
+          await dbB.saveUserSettings(const UserSettings(biometricLockEnabled: true));
         });
         final depsB = AppDependencies.createDefault(
           dbService: dbB,
@@ -309,37 +307,34 @@ void main() {
           notificationTestOverride: true,
           widgetTestOverride: true,
         );
+        final onbVmB = OnboardingViewModel(
+          dependencies: depsB,
+          initialSettings: const UserSettings(biometricLockEnabled: true),
+        );
+        addTearDown(onbVmB.dispose);
 
         await tester.pumpWidget(
           JalAushadhiApp(
             hasCompletedOnboarding: false,
-            initialBiometricLockEnabled: false,
+            initialBiometricLockEnabled: true,
             dependencies: depsB,
           ),
         );
         await tester.pumpAndSettle();
 
-        // Advance from Step 0 -> Step 3.
-        await tester.tap(find.text('next: hydration baseline →'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('next: daily routine →'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('next: system readiness →'));
-        await tester.pumpAndSettle();
-
-        // Enable biometric vault lock in Step 3 (succeeds via fakeAuthB.authResult = true).
-        final bioSwitch = find.byType(CompactSwitch);
-        expect(bioSwitch, findsOneWidget);
-        await tester.ensureVisible(bioSwitch);
-        await tester.tap(bioSwitch);
-        await _pumpUntil(tester, () => fakeAuthB.authenticateCallCount >= 1);
-
-        // Advance to Step 4 and deny subsequent auth so post-onboarding gate locks.
-        await tester.tap(find.text('next: first medicine →'));
-        await tester.pumpAndSettle();
         fakeAuthB.authResult = false;
-
-        await tester.tap(find.text('initialize vault & enter →'));
+        // Simulate finishing onboarding with biometrics already enabled in working settings.
+        await tester.runAsync(() async {
+          await onbVmB.completeOnboarding();
+        });
+        await tester.pumpWidget(
+          JalAushadhiApp(
+            key: const ValueKey('locked_after_onb'),
+            hasCompletedOnboarding: true,
+            initialBiometricLockEnabled: true,
+            dependencies: depsB,
+          ),
+        );
         await tester.pump();
         await tester.pump();
 
@@ -347,8 +342,8 @@ void main() {
         expect(find.text('today'), findsNothing);
         expect(find.text('meds'), findsNothing);
 
-        await _pumpUntil(tester, () => find.text('vault locked').evaluate().isNotEmpty);
-        expect(find.text('vault locked'), findsOneWidget);
+        await _pumpUntil(tester, () => find.text('app locked').evaluate().isNotEmpty);
+        expect(find.text('app locked'), findsOneWidget);
         expect(find.text('today'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -405,26 +400,12 @@ void main() {
           notificationTestOverride: true,
           widgetTestOverride: true,
         );
-        final onboardingVm = OnboardingViewModel(
-          dependencies: deps,
-          initialStep: 3,
-        );
-        await tester.pumpWidget(
-          MaterialApp(
-            home: OnboardingScreen(dependencies: deps, viewModel: onboardingVm),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final bioSwitch = find.byType(CompactSwitch);
-        expect(bioSwitch, findsOneWidget);
-        await tester.ensureVisible(bioSwitch);
-        await tester.tap(bioSwitch);
-        await _pumpUntil(tester, () => onboardingVm.biometricLockError != null);
+        final onboardingVm = OnboardingViewModel(dependencies: deps);
+        expect(await onboardingVm.updateBiometricLock(true), isFalse);
         expect(onboardingVm.settings.biometricLockEnabled, isFalse);
         expect(
-          find.textContaining('no biometric or device lock is configured'),
-          findsWidgets,
+          onboardingVm.biometricLockError,
+          contains('no biometric or device lock is configured'),
         );
 
         // VaultLockGateView recovery & double-confirmed resetLocalVault.
@@ -457,16 +438,16 @@ void main() {
             ),
           ),
         );
-        await _pumpUntil(tester, () => find.text('reset local vault').evaluate().isNotEmpty);
+        await _pumpUntil(tester, () => find.text('reset local data').evaluate().isNotEmpty);
 
-        expect(find.text('reset local vault'), findsOneWidget);
-        await tester.ensureVisible(find.text('reset local vault'));
-        await tester.tap(find.text('reset local vault'));
+        expect(find.text('reset local data'), findsOneWidget);
+        await tester.ensureVisible(find.text('reset local data'));
+        await tester.tap(find.text('reset local data'));
         await tester.pump();
 
-        expect(find.text('confirm reset vault'), findsOneWidget);
-        await tester.ensureVisible(find.text('confirm reset vault'));
-        await tester.tap(find.text('confirm reset vault'));
+        expect(find.text('confirm reset'), findsOneWidget);
+        await tester.ensureVisible(find.text('confirm reset'));
+        await tester.tap(find.text('confirm reset'));
         await _pumpUntil(tester, () => vaultWiped);
 
         expect(vaultWiped, isTrue);
@@ -605,13 +586,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final exportBtn = find.text('export');
-        await tester.scrollUntilVisible(
-          exportBtn,
-          300,
-          scrollable: find.byType(Scrollable),
-        );
+        await tester.tap(find.text('backups & data'));
         await tester.pumpAndSettle();
+        final exportBtn = find.text('export backup');
         await tester.tap(exportBtn);
         await _pumpUntil(
           tester,

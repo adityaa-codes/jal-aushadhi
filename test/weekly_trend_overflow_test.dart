@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_theme.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
-import 'package:jal_aushadhi/ui/features/water/views/water_hub_screen.dart';
+import 'package:jal_aushadhi/ui/features/water/views/water_goal_schedule_screen.dart';
 import 'package:jal_aushadhi/ui/features/water/view_models/water_view_model.dart';
 import 'helpers/test_dependencies.dart';
 
@@ -78,26 +78,20 @@ void main() {
                 textScaler: TextScaler.linear(textScale),
               ),
               child: Scaffold(
-                body: WaterHubScreen(viewModel: vm),
+                body: WaterGoalScheduleScreen(viewModel: vm),
               ),
             ),
           ),
         );
 
-        // Scroll to 7-day trend chart
-        await tester.scrollUntilVisible(
-          find.text('7-day trend'),
-          300.0,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         // Verify no RenderFlex or any other layout exceptions occurred
         expect(tester.takeException(), isNull,
             reason: 'RenderFlex overflow occurred on ${tc['name']}!');
 
-        // Verify the 7-day trend section and bars rendered
-        expect(find.text('7-day trend'), findsOneWidget);
+        // Verify the last 7 days section and bars rendered
+        expect(find.text('last 7 days'), findsOneWidget);
         expect(find.byType(FractionallySizedBox), findsWidgets);
       }
 

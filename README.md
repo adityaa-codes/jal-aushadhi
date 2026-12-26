@@ -2,7 +2,7 @@
 
 A calm, local-first medicine adherence and hydration tracker built with Flutter.
 
-No accounts, no telemetry, and no backend servers. Medication schedules, dose logs, hydration records, and user preferences live on your device inside a SQLite database (`jal_aushadhi.db`).
+By default, there are no accounts, no telemetry, and no cloud sync: medicine schedules, dose logs, hydration records, and preferences stay on your phone inside a local SQLite database (`jal_aushadhi.db`). An optional, opt-in Partner Mode is available when you want to share routines and alerts with a trusted person.
 
 - Landing page: <https://jal-aushadhi.pages.dev>
 - Privacy policy: <https://jal-aushadhi.pages.dev/privacy>

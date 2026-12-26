@@ -228,18 +228,20 @@ void main() {
       await tester.tap(find.text('open form'));
       await tester.pumpAndSettle();
 
-      // Custom weekday picker should be open with mon/wed/fri preserved.
+      // Expand '+ more options' to inspect preserved custom weekdays.
+      await tester.tap(find.text('+ more options'));
+      await tester.pumpAndSettle();
       expect(find.text('mon'), findsOneWidget);
       expect(find.text('fri'), findsOneWidget);
 
-      final submitBtn = find.text('update prescription');
+      final submitBtn = find.text('save changes');
       await tester.ensureVisible(submitBtn);
       await tester.tap(submitBtn);
       await tester.pumpAndSettle();
 
       // Failure must keep modal open and display inline error.
       expect(find.byType(MedicineFormModal), findsOneWidget);
-      expect(find.textContaining('failed to save prescription:'), findsOneWidget);
+      expect(find.textContaining('could not save medicine:'), findsOneWidget);
       expect(savedMedicine, isNull);
 
       failFirstSave = false;

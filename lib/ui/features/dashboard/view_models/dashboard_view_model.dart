@@ -10,11 +10,13 @@ import '../../../../domain/models/dose_log.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../../domain/models/user_settings.dart';
 import '../../../../domain/models/water_log.dart';
+import '../../../../domain/models/clock_time.dart';
 import '../../../../domain/use_cases/log_dose_use_case.dart';
 import '../../../../domain/use_cases/log_water_use_case.dart';
 import '../../../../domain/use_cases/manage_medicine_use_case.dart';
 import '../../../../domain/use_cases/undo_dose_use_case.dart';
 import '../../../../domain/use_cases/update_settings_use_case.dart';
+import '../../../../domain/utils/meal_anchor.dart';
 import '../../../core/theme/theme_controller.dart';
 import 'activity_log_view_model.dart';
 
@@ -202,19 +204,102 @@ class DashboardViewModel extends ChangeNotifier {
   List<DoseLog> getTodayDoseLogsFor(String medicineId) =>
       _todayDoseLogs.where((l) => l.medicineId == medicineId).toList();
 
-  Future<void> toggleDose(
+  Future<DoseLog?> toggleDose(
     Medicine med,
     String action, {
-    int snoozeMinutes = 15,
+    int snoozeMinutes = 30,
     int? slotIndex,
+    String? skipReason,
   }) async {
-    await _logDoseUseCase.toggleDose(
+    final log = await _logDoseUseCase.toggleDose(
       med,
       action,
       snoozeMinutes: snoozeMinutes,
       slotIndex: slotIndex,
+      skipReason: skipReason,
     );
     await loadDashboard();
+    return log;
+  }
+
+  /// Logs every pending dose inside a routine window in one tap, returning inserted log IDs for batch undo.
+  Future<List<String>> takeAllInWindow(List<Medicine> meds) async {
+    final ids = await _logDoseUseCase.takeAllInWindow(meds);
+    await loadDashboard();
+    return ids;
+  }
+
+  /// Deletes multiple dose log rows (batch undo after `take all`).
+  Future<void> undoDoseLogs(List<String> logIds) async {
+    for (final id in logIds) {
+      await _undoDoseUseCase.execute(id);
+    }
+    await loadDashboard();
+  }
+
+  /// Updates the optional skip reason note on an already-recorded dose log.
+  Future<void> updateDoseNote(String logId, String? note) async {
+    await _logDoseUseCase.updateDoseNote(logId, note);
+    await loadDashboard();
+  }
+
+  /// Returns how many times [medId] was snoozed in the trailing 7-day window.
+  Future<int> getRecentSnoozeCount(String medId) =>
+      _logDoseUseCase.getRecentSnoozeCount(medId, days: 7);
+
+  /// Shifts a medicine's reminder later by [deltaMinutes] (used by the 3x snooze-loop helper).
+  Future<Medicine> shiftMedicineTime(Medicine med, {int deltaMinutes = 30}) async {
+    final clock = ClockTime.parse(med.scheduledTime);
+    final total = (clock.hour * 60 + clock.minute + deltaMinutes) % (24 * 60);
+    final normalized = total < 0 ? total + 24 * 60 : total;
+    final nextTime = ClockTime(normalized ~/ 60, normalized % 60).format24h();
+    final updated = med.copyWith(scheduledTime: nextTime, clearMealAnchor: true);
+    await _manageMedicineUseCase.updateMedicine(updated);
+    await loadDashboard();
+    return updated;
+  }
+
+  /// Refills a medicine inline from the `today` low-stock strip using its remembered pack size.
+  Future<Medicine?> refillMedicine(Medicine med, [int? count]) async {
+    final amount = count ?? med.effectiveRefillSize;
+    final updated = await _manageMedicineUseCase.refillStock(med, amount);
+    await loadDashboard();
+    return updated;
+  }
+
+  /// Groups today's scheduled medicines into `morning`, `afternoon`, and `evening` windows.
+  Map<DoseWindow, List<Medicine>> get groupedTodayMeds {
+    final grouped = <DoseWindow, List<Medicine>>{
+      DoseWindow.morning: [],
+      DoseWindow.afternoon: [],
+      DoseWindow.evening: [],
+    };
+    final sorted = [...upcomingMeds]
+      ..sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
+    for (final med in sorted) {
+      grouped[DoseWindow.forMedicine(med)]!.add(med);
+    }
+    return grouped;
+  }
+
+  /// Count of scheduled doses completed (`taken`) today across active scheduled meds.
+  int get takenScheduledCount => upcomingMeds.where((med) {
+        final logs = getTodayDoseLogsFor(med.id);
+        return logs.any((l) => l.action.toLowerCase() == 'taken');
+      }).length;
+
+  /// Calm zero-guilt pacing hint derived from remaining water and waking hours left.
+  String get waterPacingHint {
+    final left = remainingWaterMl;
+    if (left <= 0) return 'goal reached today';
+    final now = DateTime.now();
+    final sleep = ClockTime.parse(_settings.sleepTime);
+    final sleepDt = DateTime(now.year, now.month, now.day, sleep.hour, sleep.minute);
+    final hoursLeft = sleepDt.difference(now).inMinutes / 60.0;
+    if (hoursLeft <= 1.0) return 'small sip before bed';
+    final perTwoHours = ((left / hoursLeft) * 2).round();
+    final rounded = ((perTwoHours / 50).round() * 50).clamp(100, 500);
+    return '~$rounded ml every 2h';
   }
 
   Future<bool> deleteDoseLogById(String logId) async {

@@ -218,8 +218,8 @@ void main() {
     });
   });
 
-  group('OnboardingScreen Widget Tests', () {
-    testWidgets('renders top progress segments and Step 0 Privacy Pledge', (WidgetTester tester) async {
+  group('OnboardingScreen Widget Tests (v2 1-screen welcome)', () {
+    testWidgets('renders calm 1-screen welcome hero, privacy badge, and tappable defaults', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final vm = OnboardingViewModel(dependencies: deps);
       addTearDown(() async {
@@ -234,296 +234,75 @@ void main() {
       );
       await tester.pump();
 
-      // Progress bar segments
-      expect(find.text('01 privacy'), findsOneWidget);
-      expect(find.text('02 hydration'), findsOneWidget);
-      expect(find.text('03 routine'), findsOneWidget);
-      expect(find.text('04 system'), findsOneWidget);
-      expect(find.text('05 medicine'), findsOneWidget);
-      expect(find.text('step 1 of 5'), findsOneWidget);
+      expect(find.text('jal aushadhi'), findsOneWidget);
+      expect(find.text('calm medicines & water around your meals'), findsOneWidget);
+      expect(find.text('stored on this phone · no account'), findsOneWidget);
+      expect(find.textContaining('meals '), findsOneWidget);
+      expect(find.bySemanticsLabel('edit default daily water goal'), findsOneWidget);
+      expect(find.text('start tracking'), findsOneWidget);
+      expect(find.text('restore backup'), findsOneWidget);
 
-      // Step 0 content
-      expect(find.text('jal aushadhi · clinical vault'), findsWidgets);
-      expect(find.text('100% on-device sqlite storage'), findsOneWidget);
-      expect(find.text('zero telemetry & analytics'), findsOneWidget);
-      expect(find.text('dual health rhythm'), findsOneWidget);
-      expect(find.text('next: hydration baseline →'), findsOneWidget);
-
-      // Tap next button to advance to Step 1
-      await tester.tap(find.text('next: hydration baseline →'));
+      // Tapping meals pill opens compact meal-times sheet.
+      await tester.tap(find.textContaining('meals '));
       await tester.pumpAndSettle();
-
-      expect(vm.currentStep, equals(1));
-      expect(find.text('biometric hydration baseline'), findsOneWidget);
-      expect(find.text('dynamic formula target'), findsOneWidget);
-    });
-
-    testWidgets('Step 1 allows weight and activity adjustments and custom target override',
-        (WidgetTester tester) async {
-      final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 1);
-      addTearDown(() async {
-        vm.dispose();
-        await disposeScopedTestDependencies(deps);
-      });
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OnboardingScreen(viewModel: vm, dependencies: deps),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('biometric hydration baseline'), findsOneWidget);
-      expect(find.text('68.0 kg'), findsOneWidget);
-
-      // Increment weight
-      await tester.tap(find.text('+').first);
-      await tester.pump();
-      expect(vm.settings.bodyWeightKg, equals(69.0));
-
-      // Select intense activity chip
-      await tester.tap(find.text('intense (+450ml)'));
-      await tester.pump();
-      expect(vm.settings.activityLevel, equals('intense'));
-
-      // Toggle custom target override
-      expect(find.text('custom target override'), findsOneWidget);
-      final switchFinder = find.byType(Switch);
-      expect(switchFinder, findsOneWidget);
-      await tester.ensureVisible(switchFinder);
-      await tester.tap(switchFinder);
-      await tester.pump();
-
-      expect(find.text('manual target:'), findsOneWidget);
-    });
-
-    testWidgets('Step 2 displays routine time pickers, meal pauses, and gastric enzyme rationale',
-        (WidgetTester tester) async {
-      final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 2);
-      addTearDown(() async {
-        vm.dispose();
-        await disposeScopedTestDependencies(deps);
-      });
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OnboardingScreen(viewModel: vm, dependencies: deps),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('daily routine & meal rhythm'), findsOneWidget);
-      expect(find.text('circadian sleep-wake cycle'), findsOneWidget);
-      expect(find.text('wake-up'), findsOneWidget);
-      expect(find.text('sleep time'), findsOneWidget);
+      expect(find.text('meal times'), findsOneWidget);
       expect(find.text('breakfast'), findsOneWidget);
       expect(find.text('lunch'), findsOneWidget);
       expect(find.text('dinner'), findsOneWidget);
+      await tester.tap(find.text('done'));
+      await tester.pumpAndSettle();
 
-      // Digestion pause buffers
-      expect(find.text('digestion pause buffers'), findsOneWidget);
-      expect(find.text('pre-meal fluid pause:'), findsOneWidget);
-      expect(find.text('post-meal fluid pause:'), findsOneWidget);
-      expect(find.text('clinical rationale · gastric enzyme dilution'), findsOneWidget);
-
-      // Select 15m pre-meal pause
-      final pause15m = find.text('15m').first;
-      await tester.ensureVisible(pause15m);
-      await tester.tap(pause15m);
+      // Tapping water pill opens compact daily-goal sheet and updates target.
+      await tester.tap(find.bySemanticsLabel('edit default daily water goal'));
+      await tester.pumpAndSettle();
+      expect(find.text('daily water goal'), findsOneWidget);
+      await tester.tap(find.text('3,000 ml'));
       await tester.pump();
-      expect(vm.settings.pauseBeforeMealMinutes, equals(15));
+      expect(vm.settings.effectiveDailyTargetMl, equals(3000));
+      await tester.tap(find.text('done'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('3,000 ml'), findsOneWidget);
     });
 
-    testWidgets('Step 3 displays system permissions, exact alarm explanation, and vault mode',
-        (WidgetTester tester) async {
-      final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 3);
-      addTearDown(() async {
-        vm.dispose();
-        await disposeScopedTestDependencies(deps);
-      });
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OnboardingScreen(viewModel: vm, dependencies: deps),
-        ),
-      );
-      await tester.pump();
-
-      expect(find.text('system readiness & permissions'), findsOneWidget);
-      expect(find.text('scheduled alarm notifications'), findsOneWidget);
-      expect(find.text('exact alarms (android 14+)'), findsOneWidget);
-      expect(find.text('biometric vault lock'), findsOneWidget);
-      expect(find.text('vault initialization mode'), findsOneWidget);
-      expect(find.text('clean vault (start fresh)'), findsOneWidget);
-      expect(find.text('explore demo data'), findsOneWidget);
-
-      // Tap Explore Demo Data
-      await tester.ensureVisible(find.text('explore demo data'));
-      await tester.tap(find.text('explore demo data'));
-      await tester.pump();
-      expect(vm.isCleanSlate, isFalse);
-
-      // Tap Clean Vault
-      await tester.ensureVisible(find.text('clean vault (start fresh)'));
-      await tester.tap(find.text('clean vault (start fresh)'));
-      await tester.pump();
-      expect(vm.isCleanSlate, isTrue);
-    });
-
-    testWidgets('Step 4 showcases capabilities, starter presets, skip option, and vault entry',
-        (WidgetTester tester) async {
-      final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
-      addTearDown(() async {
-        vm.dispose();
-        await disposeScopedTestDependencies(deps);
-      });
-      await tester.runAsync(() async {
-        await deps.dbService.database;
-      });
-
-      bool completed = false;
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Builder(
-              builder: (ctx) => ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    ctx,
-                    MaterialPageRoute<void>(
-                      builder: (_) => OnboardingScreen(
-                        viewModel: vm,
-                        dependencies: deps,
-                        onComplete: () {
-                          completed = true;
-                        },
-                      ),
-                    ),
-                  );
-                },
-                child: const Text('launch onboarding'),
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('launch onboarding'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('guided first medicine & showcase'), findsOneWidget);
-      expect(find.text('locker capabilities showcase'), findsOneWidget);
-      expect(find.text('1. meal-correlated timing'), findsOneWidget);
-      expect(find.text('2. critical alarm bypass'), findsOneWidget);
-      expect(find.text('3. auto inventory & refill warnings'), findsOneWidget);
-
-      // Starters
-      expect(find.text('daily vitamin d3'), findsOneWidget);
-      expect(find.text('metformin'), findsOneWidget);
-      expect(find.text('thyroxine'), findsOneWidget);
-      expect(find.text('+ custom medicine'), findsOneWidget);
-
-      // Stage Vitamin D3
-      await tester.ensureVisible(find.text('daily vitamin d3'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('daily vitamin d3'));
-      await tester.pumpAndSettle();
-
-      expect(vm.firstMedicine, isNotNull);
-      expect(vm.firstMedicine!.name, equals('vitamin d3'));
-      expect(find.text('staged: vitamin d3 (1000iu)'), findsOneWidget);
-
-      // Tap skip to clear
-      await tester.ensureVisible(find.text('skip for now (continue with clean empty locker)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('skip for now (continue with clean empty locker)'));
-      await tester.pumpAndSettle();
-      expect(vm.firstMedicine, isNull);
-
-      // Finish onboarding
-      final enterBtn = find.text('initialize vault & enter →');
-      expect(enterBtn, findsOneWidget);
-      await tester.ensureVisible(enterBtn);
-      await tester.pumpAndSettle();
-
-      // Execute tap and await asynchronous DB initialization
-      await tester.tap(enterBtn);
-      await tester.pump();
-      await tester.runAsync(() async {
-        for (int i = 0; i < 40; i++) {
-          if (completed) break;
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
-      });
-      await tester.pumpAndSettle();
-
-      expect(completed, isTrue);
-    });
-
-    testWidgets('Step segments allow jumping directly between steps', (WidgetTester tester) async {
+    testWidgets('start tracking saves clean vault and triggers onComplete', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final vm = OnboardingViewModel(dependencies: deps);
       addTearDown(() async {
         vm.dispose();
         await disposeScopedTestDependencies(deps);
       });
+      await tester.runAsync(() => deps.dbService.database);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: OnboardingScreen(viewModel: vm, dependencies: deps),
-        ),
-      );
-      await tester.pump();
-
-      expect(vm.currentStep, equals(0));
-
-      // Jump directly to 04 system
-      await tester.tap(find.text('04 system'));
-      await tester.pumpAndSettle();
-      expect(vm.currentStep, equals(3));
-      expect(find.text('system readiness & permissions'), findsOneWidget);
-
-      // Jump directly to 02 hydration
-      await tester.tap(find.text('02 hydration'));
-      await tester.pumpAndSettle();
-      expect(vm.currentStep, equals(1));
-      expect(find.text('biometric hydration baseline'), findsOneWidget);
-    });
-
-    testWidgets('Replay mode displays replay title and save changes label',
-        (WidgetTester tester) async {
-      final deps = createScopedTestDependencies();
-      final vm = OnboardingViewModel(dependencies: deps, initialStep: 4);
-      addTearDown(() async {
-        vm.dispose();
-        await disposeScopedTestDependencies(deps);
-      });
-
+      bool completed = false;
       await tester.pumpWidget(
         MaterialApp(
           home: OnboardingScreen(
             viewModel: vm,
             dependencies: deps,
-            isReplay: true,
+            onComplete: () => completed = true,
           ),
         ),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(find.text('clinical vault · replay'), findsOneWidget);
-      expect(find.text('save changes & return →'), findsOneWidget);
+      await tester.tap(find.text('start tracking'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        for (int i = 0; i < 40; i++) {
+          if (completed) break;
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+      });
+      expect(completed, isTrue);
+      expect(vm.isCleanSlate, isTrue);
     });
 
-    testWidgets('Replay mode preserves initialSettings instead of overwriting with defaults',
-        (WidgetTester tester) async {
+    testWidgets('Replay mode preserves initialSettings and shows save defaults', (WidgetTester tester) async {
       const existingSettings = UserSettings(
         bodyWeightKg: 84.0,
         calorieTarget: 2600,
         activityLevel: 'intense',
+        customTargetWaterMl: 3500,
         biometricLockEnabled: true,
         hasCompletedOnboarding: true,
       );
@@ -531,7 +310,6 @@ void main() {
       final vm = OnboardingViewModel(
         dependencies: deps,
         initialSettings: existingSettings,
-        initialStep: 1,
       );
       addTearDown(() async {
         vm.dispose();
@@ -549,7 +327,8 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('84.0 kg'), findsOneWidget);
+      expect(find.text('save defaults'), findsOneWidget);
+      expect(find.textContaining('3,500 ml'), findsOneWidget);
       expect(vm.settings.biometricLockEnabled, isTrue);
       expect(vm.settings.activityLevel, equals('intense'));
     });

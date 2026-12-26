@@ -3,7 +3,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'focusable_surface.dart';
 
-/// Accessible compact choice chip maintaining WCAG contrast and minimum 48dp hit size.
+/// Compact tonal choice chip (28-32px visual height) wrapped in a 48dp native touch target.
 class CompactChip extends StatelessWidget {
   final String label;
   final bool isSelected;
@@ -26,7 +26,7 @@ class CompactChip extends StatelessWidget {
     final activeColor = selectedColor ?? colors.sage;
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final animDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 180);
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 160);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final selectedBg = Color.alphaBlend(
@@ -38,45 +38,45 @@ class CompactChip extends StatelessWidget {
       onTap: onTap,
       semanticLabel: label,
       semanticSelected: isSelected,
-      borderRadius: BorderRadius.circular(5),
+      haptic: SurfaceHaptic.selection,
+      borderRadius: BorderRadius.circular(999),
       decoration: BoxDecoration(
         color: isSelected ? selectedBg : colors.surfaceElevated,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: isSelected ? activeColor : colors.border,
-          width: isSelected ? 1.5 : 1,
+          color: isSelected
+              ? activeColor.withValues(alpha: 0.55)
+              : colors.textPrimary.withValues(alpha: 0.08),
+          width: 1,
         ),
       ),
       child: AnimatedContainer(
         duration: animDuration,
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        constraints: const BoxConstraints(minHeight: 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              AnimatedScale(
-                scale: isSelected && !disableAnimations ? 1.05 : 1.0,
-                duration: animDuration,
-                curve: Curves.easeOutCubic,
-                child: Icon(
-                  icon,
-                  size: 13,
-                  color: isSelected ? activeColor : colors.textSecondary,
-                ),
+              Icon(
+                icon,
+                size: 13,
+                color: isSelected ? activeColor : colors.textSecondary,
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 5),
             ],
             Flexible(
               child: Text(
                 label.toLowerCase(),
                 overflow: TextOverflow.ellipsis,
                 maxLines: textScale > 1.35 ? 2 : 1,
-                style: AppTypography.mono(
+                style: AppTypography.sans(
                   fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected ? activeColor : colors.textSecondary,
+                  height: 1.15,
                 ),
               ),
             ),

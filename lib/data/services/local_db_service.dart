@@ -115,6 +115,7 @@ class LocalDbService {
     required String newLogId,
     required DateTime now,
     int? slotIndex,
+    String? skipReason,
   }) =>
           doseLogs.mutateDoseToggleTransaction(
             med: med,
@@ -123,6 +124,7 @@ class LocalDbService {
             newLogId: newLogId,
             now: now,
             slotIndex: slotIndex,
+            skipReason: skipReason,
           );
 
   Future<({Medicine? updatedMed, bool triggeredLowStock})>
@@ -138,6 +140,20 @@ class LocalDbService {
     int addedPills,
   ) =>
       doseLogs.refillMedicineStockTransaction(medId, addedPills);
+
+  Future<DoseLog?> updateDoseLogNote(String logId, String? note) =>
+      doseLogs.updateDoseLogNote(logId, note);
+
+  Future<int> getRecentSnoozeCount(
+    String medicineId, {
+    int days = 7,
+    DateTime? referenceTime,
+  }) =>
+      doseLogs.getRecentSnoozeCount(
+        medicineId,
+        days: days,
+        referenceTime: referenceTime,
+      );
 
   Future<List<DoseLog>> getDoseLogs({DateTime? date}) =>
       doseLogs.getDoseLogs(date: date);

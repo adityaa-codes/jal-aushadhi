@@ -1,13 +1,26 @@
+import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
+import '../../../../domain/utils/meal_anchor.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../view_models/partner_view_model.dart';
 
-/// Displays open `409 Conflict` offline drafts for explicit review (Q20).
+/// Displays conflicting offline edits using readable field diffs instead of raw JSON or revision numbers.
 class PartnerConflictsScreen extends StatelessWidget {
   final PartnerViewModel viewModel;
 
   const PartnerConflictsScreen({super.key, required this.viewModel});
+
+  List<String> _readableLines(String rawJson) {
+    try {
+      final decoded = json.decode(rawJson);
+      if (decoded is Map<String, dynamic>) {
+        final lines = formatReadableDiffLines(decoded);
+        if (lines.isNotEmpty) return lines;
+      }
+    } catch (_) {}
+    return const ['saved details'];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -21,7 +34,7 @@ class PartnerConflictsScreen extends StatelessWidget {
             backgroundColor: colors.background,
             elevation: 0,
             title: Text(
-              'sync conflicts (${conflicts.length})',
+              'edits to review (${conflicts.length})',
               style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
             ),
           ),
@@ -29,8 +42,8 @@ class PartnerConflictsScreen extends StatelessWidget {
             child: conflicts.isEmpty
                 ? Center(
                     child: Text(
-                      'no open conflicts.',
-                      style: AppTypography.mono(color: colors.textSecondary),
+                      'everything is in sync',
+                      style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
                     ),
                   )
                 : ListView.separated(
@@ -39,40 +52,89 @@ class PartnerConflictsScreen extends StatelessWidget {
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final c = conflicts[index];
+                      final draftLines = _readableLines(c.localDraftJson);
+                      final latestLines = _readableLines(c.serverSnapshotJson);
+                      final label = c.entityType.replaceAll('_', ' ').toLowerCase();
+
                       return Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: colors.surface,
-                          border: Border.all(color: colors.alertAmber),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${c.entityType} updated elsewhere (rev ${c.serverRev})',
-                              style: AppTypography.mono(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                              '$label changed on another phone',
+                              style: AppTypography.headlineSmall.copyWith(
+                                fontSize: 14,
                                 color: colors.alertAmber,
                               ),
                             ),
+                            const SizedBox(height: 10),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'your edit',
+                                    style: AppTypography.sans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textTertiary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ...draftLines.map(
+                                    (line) => Text(
+                                      line,
+                                      style: AppTypography.mono(
+                                        fontSize: 12,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                             const SizedBox(height: 8),
-                            Text(
-                              'your offline draft:',
-                              style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
-                            ),
-                            Text(
-                              c.localDraftJson,
-                              style: AppTypography.mono(fontSize: 11.5, color: colors.textPrimary),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'server snapshot:',
-                              style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
-                            ),
-                            Text(
-                              c.serverSnapshotJson,
-                              style: AppTypography.mono(fontSize: 11.5, color: colors.textPrimary),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'latest saved copy',
+                                    style: AppTypography.sans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textTertiary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  ...latestLines.map(
+                                    (line) => Text(
+                                      line,
+                                      style: AppTypography.mono(
+                                        fontSize: 12,
+                                        color: colors.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 12),
                             Row(
@@ -80,17 +142,25 @@ class PartnerConflictsScreen extends StatelessWidget {
                                 Expanded(
                                   child: OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                      side: BorderSide(color: colors.border),
-                                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                                      minimumSize: const Size(48, 40),
+                                      side: BorderSide(
+                                        color: colors.textPrimary.withValues(alpha: 0.14),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                     onPressed: () => viewModel.resolveConflict(
                                       conflict: c,
                                       reapplyLocalDraft: false,
                                     ),
                                     child: Text(
-                                      'keep server',
-                                      style: AppTypography.mono(color: colors.textPrimary),
+                                      'keep latest',
+                                      style: AppTypography.sans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textPrimary,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -100,17 +170,21 @@ class PartnerConflictsScreen extends StatelessWidget {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: colors.slateBlue,
                                       foregroundColor: colors.onPrimary,
-                                      minimumSize: const Size(48, 48),
-                                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                                      elevation: 0,
+                                      minimumSize: const Size(48, 40),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                     onPressed: () => viewModel.resolveConflict(
                                       conflict: c,
                                       reapplyLocalDraft: true,
                                     ),
                                     child: Text(
-                                      're-apply edit',
-                                      style: AppTypography.mono(
-                                        fontWeight: FontWeight.w700,
+                                      'use my edit',
+                                      style: AppTypography.sans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
                                         color: colors.onPrimary,
                                       ),
                                     ),

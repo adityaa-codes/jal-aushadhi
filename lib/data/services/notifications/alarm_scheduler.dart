@@ -38,7 +38,7 @@ class AlarmScheduler {
         _bootstrap = bootstrap,
         _permissions = permissions;
 
-  /// Builds cross-platform notification details configured with ongoing actions and channel sound settings.
+  /// Builds cross-platform notification details configured with calm actions and channel sound settings.
   NotificationDetails createAlarmNotificationDetails({
     required String title,
     required String body,
@@ -46,9 +46,9 @@ class AlarmScheduler {
     bool isMedicine = false,
     bool isWater = false,
     bool soundEnabled = true,
-    bool ongoing = true,
-    bool fullScreenIntent = true,
-    bool autoCancel = false,
+    bool ongoing = false,
+    bool fullScreenIntent = false,
+    bool autoCancel = true,
     int? waterMl,
     StyleInformation? styleInformation,
   }) {
@@ -105,7 +105,7 @@ class AlarmScheduler {
                 ),
                 const AndroidNotificationAction(
                   'action_snooze_water',
-                  'snooze +15m',
+                  'later',
                   showsUserInterface: false,
                   cancelNotification: true,
                 ),
@@ -144,8 +144,8 @@ class AlarmScheduler {
             body,
             contentTitle: title,
             summaryText: isCritical
-                ? 'CRITICAL MEDICATION ALARM'
-                : (isMedicine ? 'MEDICATION DOSE' : 'WATER REMINDER'),
+                ? 'jal aushadhi · urgent'
+                : (isMedicine ? 'jal aushadhi · now' : 'jal aushadhi · water'),
             htmlFormatBigText: false,
             htmlFormatContentTitle: false,
           ),
@@ -255,10 +255,13 @@ class AlarmScheduler {
           body: body,
           isCritical: isCritical,
           soundEnabled: effectiveSound,
+          ongoing: isCritical,
+          fullScreenIntent: isCritical,
+          autoCancel: !isCritical,
           styleInformation: BigTextStyleInformation(
-            body,
-            contentTitle: title,
-            summaryText: isCritical ? 'CRITICAL ALERT' : 'IMMEDIATE REMINDER',
+            body.toLowerCase(),
+            contentTitle: title.toLowerCase(),
+            summaryText: isCritical ? 'jal aushadhi · urgent' : 'jal aushadhi · now',
             htmlFormatBigText: false,
             htmlFormatContentTitle: false,
           ),
@@ -284,10 +287,10 @@ class AlarmScheduler {
         NotificationConstants.vaultChannelId,
         NotificationConstants.vaultChannelName,
         channelDescription: NotificationConstants.vaultChannelDesc,
-        importance: Importance.high,
-        priority: Priority.high,
-        ongoing: true,
-        autoCancel: false,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        ongoing: false,
+        autoCancel: true,
         icon: '@mipmap/ic_launcher',
         actions: const <AndroidNotificationAction>[
           AndroidNotificationAction(
@@ -298,9 +301,9 @@ class AlarmScheduler {
           ),
         ],
         styleInformation: BigTextStyleInformation(
-          body,
-          contentTitle: title,
-          summaryText: 'CRYPTOGRAPHIC VAULT INTEGRITY',
+          body.toLowerCase(),
+          contentTitle: title.toLowerCase(),
+          summaryText: 'jal aushadhi · backup',
         ),
       );
       const darwinDetails = DarwinNotificationDetails(
@@ -346,16 +349,19 @@ class AlarmScheduler {
           soundEnabled ?? (await _db.getUserSettings()).soundEnabled;
       final clock = ClockTime.parse(med.scheduledTime);
       final weekdays = med.scheduledWeekdays;
-      final criticalTag = med.isCritical ? '[critical] ' : '';
-      final title = '${criticalTag}time for ${med.name}';
+      final urgentTag = med.isCritical ? 'urgent · ' : '';
+      final title = '$urgentTag${med.name.toLowerCase()}';
       final body =
-          '${med.dosage}${med.unit} · ${med.foodTiming}${med.instructions.isNotEmpty ? ' · ${med.instructions}' : ''}';
+          '${med.dosage}${med.unit} · ${med.foodTiming.toLowerCase()}${med.instructions.isNotEmpty ? ' · ${med.instructions.toLowerCase()}' : ''}';
       final details = createAlarmNotificationDetails(
         title: title,
         body: body,
         isCritical: med.isCritical,
         isMedicine: true,
         soundEnabled: effectiveSound,
+        ongoing: med.isCritical,
+        fullScreenIntent: med.isCritical,
+        autoCancel: !med.isCritical,
       );
 
       final now = tz.TZDateTime.now(tz.local);
@@ -465,7 +471,7 @@ class AlarmScheduler {
   /// Schedules a snooze notification for [med] after [minutes].
   Future<void> scheduleSnoozeAlert(
     Medicine med, {
-    int minutes = 15,
+    int minutes = 30,
     bool? soundEnabled,
   }) async {
     try {
@@ -475,9 +481,9 @@ class AlarmScheduler {
       final now = tz.TZDateTime.now(tz.local);
       final scheduledDate = now.add(Duration(minutes: minutes));
       final id = NotificationConstants.medicineSnoozeId(med.id);
-      final title = 'snooze: ${med.name}';
+      final title = 'snooze · ${med.name.toLowerCase()}';
       final body =
-          'time to take ${med.dosage}${med.unit} (${med.foodTiming})${med.instructions.isNotEmpty ? ' · ${med.instructions}' : ''}';
+          '${med.dosage}${med.unit} · ${med.foodTiming.toLowerCase()}${med.instructions.isNotEmpty ? ' · ${med.instructions.toLowerCase()}' : ''}';
 
       await _zonedScheduleWithFallback(
         id: id,
@@ -490,6 +496,9 @@ class AlarmScheduler {
           isCritical: med.isCritical,
           isMedicine: true,
           soundEnabled: effectiveSound,
+          ongoing: med.isCritical,
+          fullScreenIntent: med.isCritical,
+          autoCancel: !med.isCritical,
         ),
         payload: med.id,
       );
@@ -531,11 +540,12 @@ class AlarmScheduler {
           continue;
         }
 
-        final title = 'refill alert: ${med.name}';
+        final refillSize = med.effectiveRefillSize;
+        final title = '${med.name.toLowerCase()} running low';
         final supplyNote = med.estimatedDaysLeft != null
-            ? '${med.estimatedDaysLeft}d remaining'
-            : 'as-needed inventory low';
-        final body = 'only ${med.currentStock} left ($supplyNote)';
+            ? '${med.estimatedDaysLeft}d left'
+            : 'as needed';
+        final body = '${med.currentStock} left · $supplyNote';
         await _plugin.show(
           id: alertId,
           title: title,
@@ -545,13 +555,19 @@ class AlarmScheduler {
               NotificationConstants.refillChannelId,
               NotificationConstants.refillChannelName,
               channelDescription: NotificationConstants.refillChannelDesc,
-              importance: Importance.high,
-              priority: Priority.high,
+              importance: Importance.defaultImportance,
+              priority: Priority.defaultPriority,
               playSound: settings.soundEnabled,
-              ongoing: true,
-              autoCancel: false,
-              actions: const <AndroidNotificationAction>[
+              ongoing: false,
+              autoCancel: true,
+              actions: <AndroidNotificationAction>[
                 AndroidNotificationAction(
+                  'action_refill',
+                  'refilled +$refillSize',
+                  showsUserInterface: false,
+                  cancelNotification: true,
+                ),
+                const AndroidNotificationAction(
                   'action_dismiss',
                   'dismiss',
                   showsUserInterface: false,
@@ -561,7 +577,7 @@ class AlarmScheduler {
               styleInformation: BigTextStyleInformation(
                 body,
                 contentTitle: title,
-                summaryText: 'MEDICATION INVENTORY WARNING',
+                summaryText: 'jal aushadhi · refill',
                 htmlFormatBigText: false,
                 htmlFormatContentTitle: false,
               ),
@@ -629,15 +645,8 @@ class AlarmScheduler {
         );
       }
 
-      final bufferNote = mealBufferNote ??
-          (pauseAfterMealMinutes != null
-              ? '${pauseAfterMealMinutes}m meal buffer pause'
-              : 'optimal digestion separation');
-      final targetNote = (dailyTargetMl != null && dailyTargetMl > 0)
-          ? ' · target: ${dailyTargetMl}ml'
-          : '';
-      final body = '$ml ml · $label · buffer: $bufferNote$targetNote';
-      const title = 'water reminder';
+      final body = '$ml ml · ${label.toLowerCase()}';
+      const title = 'water time';
 
       await _zonedScheduleWithFallback(
         id: id,
@@ -651,6 +660,9 @@ class AlarmScheduler {
           isMedicine: false,
           isWater: true,
           soundEnabled: soundEnabled,
+          ongoing: false,
+          fullScreenIntent: false,
+          autoCancel: true,
           waterMl: ml,
         ),
         payload: 'water_${ml}_$label',
@@ -810,8 +822,8 @@ class AlarmScheduler {
           soundEnabled ?? (await _db.getUserSettings()).soundEnabled;
       final now = tz.TZDateTime.now(tz.local);
       final scheduledDate = now.add(Duration(minutes: minutes));
-      const title = 'snooze: water reminder';
-      final body = '$ml ml · $label (snoozed ${minutes}m)';
+      const title = 'water time';
+      final body = '$ml ml · ${label.toLowerCase()}';
 
       await _zonedScheduleWithFallback(
         id: NotificationConstants.waterSnoozeId,
@@ -825,6 +837,9 @@ class AlarmScheduler {
           isMedicine: false,
           isWater: true,
           soundEnabled: effectiveSound,
+          ongoing: false,
+          fullScreenIntent: false,
+          autoCancel: true,
           waterMl: ml,
         ),
         payload: 'water_${ml}_$label',

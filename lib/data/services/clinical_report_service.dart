@@ -237,7 +237,7 @@ class ClinicalReportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
                   pw.Text(
-                    'JAL-AUSHADHI · CLINICAL ADHERENCE SUMMARY',
+                    'jal aushadhi · health summary',
                     style: _textStyle(
                       font: boldFont,
                       fallback: fallbackFonts,
@@ -247,7 +247,7 @@ class ClinicalReportService {
                   ),
                   pw.SizedBox(height: 4),
                   pw.Text(
-                    'Confidential Patient Medication & Hydration Report',
+                    'personal medicine and water log for your doctor',
                     style: _textStyle(
                       font: regularFont,
                       fallback: fallbackFonts,
@@ -261,7 +261,7 @@ class ClinicalReportService {
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
                   pw.Text(
-                    'Generated: $dateStr',
+                    'created $dateStr',
                     style: _textStyle(
                       font: regularFont,
                       fallback: fallbackFonts,
@@ -270,7 +270,7 @@ class ClinicalReportService {
                     ),
                   ),
                   pw.Text(
-                    'Offline Vault · Pure Local Records',
+                    'stored on this phone · local records',
                     style: _textStyle(
                       font: regularFont,
                       fallback: fallbackFonts,
@@ -289,9 +289,9 @@ class ClinicalReportService {
           pw.Row(
             children: [
               _buildMetricBox(
-                'ADHERENCE RATE',
+                'adherence',
                 scoreDisplay,
-                'Weekly Compliance',
+                '${adherence['days'] ?? 7}d taken rate',
                 PdfColors.green800,
                 regularFont,
                 boldFont,
@@ -299,9 +299,9 @@ class ClinicalReportService {
               ),
               pw.SizedBox(width: 8),
               _buildMetricBox(
-                'INTAKE RECORD',
+                'doses',
                 '$taken taken',
-                '$snoozed snooze · $skipped skip',
+                '$snoozed snoozed · $skipped skipped',
                 PdfColors.blueGrey800,
                 regularFont,
                 boldFont,
@@ -309,14 +309,14 @@ class ClinicalReportService {
               ),
               pw.SizedBox(width: 8),
               _buildMetricBox(
-                '7-DAY HYDRATION AVG',
+                'water avg',
                 hydrationSummary.totalDays > 0
                     ? '${hydrationSummary.averageMl} ml/d'
                     : '$targetMl ml goal',
                 hydrationSummary.totalDays > 0
-                    ? '${hydrationSummary.targetsMet}/${hydrationSummary.totalDays} days ≥ $targetMl ml'
+                    ? '${hydrationSummary.targetsMet}/${hydrationSummary.totalDays} days met'
                     : (settings.customTargetWaterMl != null
-                        ? 'Custom Override'
+                        ? 'custom goal'
                         : '${settings.bodyWeightKg.round()}kg · ${settings.calorieTarget} kcal'),
                 PdfColors.teal800,
                 regularFont,
@@ -325,9 +325,9 @@ class ClinicalReportService {
               ),
               pw.SizedBox(width: 8),
               _buildMetricBox(
-                'ACTIVE DRUGS',
+                'active meds',
                 '${activeMedicines.length}',
-                '${activeMedicines.where((m) => m.isCritical).length} life-critical',
+                '${activeMedicines.where((m) => m.isCritical).length} urgent',
                 PdfColors.indigo800,
                 regularFont,
                 boldFont,
@@ -340,7 +340,7 @@ class ClinicalReportService {
           // 3. 7-Day Hydration Intake Summary (when recorded)
           if (weeklyHydration.isNotEmpty) ...[
             pw.Text(
-              '7-DAY HYDRATION LOG SUMMARY (TARGET: $targetMl ML/DAY)',
+              'water summary (goal $targetMl ml/day)',
               style: _textStyle(
                 font: boldFont,
                 fallback: fallbackFonts,
@@ -350,7 +350,7 @@ class ClinicalReportService {
             ),
             pw.SizedBox(height: 6),
             pw.TableHelper.fromTextArray(
-              headers: ['DAY', 'DATE', 'INTAKE', 'TARGET ATTAINMENT'],
+              headers: ['day', 'date', 'intake', 'goal'],
               headerStyle: _textStyle(
                 font: boldFont,
                 fallback: fallbackFonts,
@@ -369,10 +369,10 @@ class ClinicalReportService {
                     ? ((point.totalMl / targetMl) * 100).round()
                     : 0;
                 return [
-                  point.dayLabel.toUpperCase(),
+                  point.dayLabel.toLowerCase(),
                   DateFormat('yyyy-MM-dd').format(point.date),
                   '${point.totalMl} ml',
-                  '$pct% ($targetMl ml goal)',
+                  '$pct% ($targetMl ml)',
                 ];
               }).toList(),
             ),
@@ -381,7 +381,7 @@ class ClinicalReportService {
 
           // 4. Active Medication Prescriptions Table
           pw.Text(
-            'ACTIVE PRESCRIPTION SCHEDULE',
+            'active medicines',
             style: _textStyle(
               font: boldFont,
               fallback: fallbackFonts,
@@ -392,7 +392,7 @@ class ClinicalReportService {
           pw.SizedBox(height: 6),
           if (activeMedicines.isEmpty)
             pw.Text(
-              'No active prescriptions.',
+              'no active medicines.',
               style: _textStyle(
                 font: regularFont,
                 fallback: fallbackFonts,
@@ -402,7 +402,7 @@ class ClinicalReportService {
             )
           else
             pw.TableHelper.fromTextArray(
-              headers: ['MEDICINE', 'DOSAGE & UNIT', 'SCHEDULE', 'RELATION', 'STATUS', 'STOCK'],
+              headers: ['medicine', 'dose', 'schedule', 'meal', 'priority', 'stock'],
               headerStyle: _textStyle(
                 font: boldFont,
                 fallback: fallbackFonts,
@@ -417,21 +417,21 @@ class ClinicalReportService {
               ),
               cellAlignment: pw.Alignment.centerLeft,
               data: activeMedicines.map((m) {
-                final statusText = m.isCritical ? 'CRITICAL' : 'ACTIVE';
+                final statusText = m.isCritical ? 'urgent' : 'normal';
                 return [
-                  m.name.toUpperCase(),
-                  '${m.dosage} ${m.unit} (${m.format})',
-                  '${m.scheduledTime} · ${m.frequency}',
-                  m.foodTiming,
+                  m.name.toLowerCase(),
+                  '${m.dosage} ${m.unit} (${m.format.toLowerCase()})',
+                  '${m.scheduledTime} · ${m.frequency.toLowerCase()}',
+                  m.foodTiming.toLowerCase(),
                   statusText,
-                  '${m.currentStock} left (${m.estimatedSupplyLabel})',
+                  '${m.currentStock} left (${m.estimatedSupplyLabel.toLowerCase()})',
                 ];
               }).toList(),
             ),
           if (pausedMedicines.isNotEmpty) ...[
             pw.SizedBox(height: 6),
             pw.Text(
-              'Paused prescriptions (${pausedMedicines.length}): ${pausedMedicines.map((m) => m.name).join(', ')}',
+              'paused medicines (${pausedMedicines.length}): ${pausedMedicines.map((m) => m.name.toLowerCase()).join(', ')}',
               style: _textStyle(
                 font: regularFont,
                 fallback: fallbackFonts,
@@ -444,7 +444,7 @@ class ClinicalReportService {
 
           // 5. Recent Intake Logs Table (last 20 logs)
           pw.Text(
-            'RECENT DOSE VERIFICATION LOGS',
+            'recent doses',
             style: _textStyle(
               font: boldFont,
               fallback: fallbackFonts,
@@ -455,7 +455,7 @@ class ClinicalReportService {
           pw.SizedBox(height: 6),
           if (sortedLogs.isEmpty)
             pw.Text(
-              'No recent dose events logged.',
+              'no recent doses logged.',
               style: _textStyle(
                 font: regularFont,
                 fallback: fallbackFonts,
@@ -465,7 +465,7 @@ class ClinicalReportService {
             )
           else
             pw.TableHelper.fromTextArray(
-              headers: ['LOGGED TIME', 'MEDICATION', 'DOSE', 'ACTION', 'NOTES'],
+              headers: ['time', 'medicine', 'dose', 'status', 'notes'],
               headerStyle: _textStyle(
                 font: boldFont,
                 fallback: fallbackFonts,
@@ -482,10 +482,10 @@ class ClinicalReportService {
                 final time = DateFormat('yyyy-MM-dd HH:mm').format(l.timestamp);
                 return [
                   time,
-                  l.medicineName.toUpperCase(),
+                  l.medicineName.toLowerCase(),
                   '${l.dosage}${l.unit}',
-                  l.action.toUpperCase(),
-                  l.notes ?? '-',
+                  l.action.toLowerCase(),
+                  l.notes?.toLowerCase() ?? '-',
                 ];
               }).toList(),
             ),
@@ -500,9 +500,8 @@ class ClinicalReportService {
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(4)),
             ),
             child: pw.Text(
-              'CLINICAL NOTICE: This report is compiled from user-recorded offline inputs within Jal-Aushadhi. '
-              'It does not constitute formal hospital diagnosis or clinical laboratory analysis. '
-              'Patients and physicians should verify all prescriptions before adjusting dosage regimens.',
+              'note: this summary is compiled from your own entries in jal aushadhi. '
+              'it is not a medical diagnosis or lab report. please check with your doctor before changing any dose.',
               style: _textStyle(
                 font: regularFont,
                 fallback: fallbackFonts,
