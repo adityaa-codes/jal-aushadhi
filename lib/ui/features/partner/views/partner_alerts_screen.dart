@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
 import '../view_models/partner_view_model.dart';
 
-/// Alerts inbox showing missed-dose, hydration, low-stock, edit, and nudge alerts.
+/// Calm v2 alerts inbox showing missed-dose, hydration, low-stock, edit, and nudge alerts.
 class PartnerAlertsScreen extends StatelessWidget {
   final PartnerViewModel viewModel;
 
@@ -17,6 +19,7 @@ class PartnerAlertsScreen extends StatelessWidget {
         final colors = AppColors.of(context);
         final alerts = viewModel.alerts;
         return Scaffold(
+          backgroundColor: colors.background,
           appBar: AppBar(
             backgroundColor: colors.background,
             elevation: 0,
@@ -30,72 +33,107 @@ class PartnerAlertsScreen extends StatelessWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Text(
-                        'no partner alerts yet.',
-                        style: AppTypography.mono(color: colors.textSecondary),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconTileBadge(
+                            icon: Icons.notifications_none_rounded,
+                            color: colors.slateBlue,
+                            size: 44,
+                            iconSize: 22,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'no partner alerts yet',
+                            style: AppTypography.bodyMedium.copyWith(color: colors.textSecondary),
+                          ),
+                        ],
                       ),
                     ),
                   )
                 : ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: alerts.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final alert = alerts[index];
                       final isUrgent = alert.alertType.startsWith('missed_dose');
-                      return InkWell(
+                      final accent = isUrgent ? colors.alertRed : colors.alertAmber;
+                      return FocusableSurface(
+                        semanticLabel: '${alert.title}. ${alert.body}',
+                        shrinkWrap: false,
+                        haptic: SurfaceHaptic.selection,
+                        borderRadius: BorderRadius.circular(16),
+                        decoration: BoxDecoration(
+                          color: alert.isUnread
+                              ? (isUrgent ? colors.alertRedMuted : colors.surface)
+                              : colors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        padding: const EdgeInsets.all(14),
                         onTap: () => viewModel.markAlertRead(alert.id),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            border: Border.all(
-                              color: alert.isUnread
-                                  ? (isUrgent ? colors.alertRed : colors.alertAmber)
-                                  : colors.border,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            IconTileBadge(
+                              icon: isUrgent
+                                  ? Icons.schedule_rounded
+                                  : Icons.notifications_active_outlined,
+                              color: alert.isUnread ? accent : colors.textTertiary,
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      alert.title.toLowerCase(),
-                                      style: AppTypography.mono(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w700,
-                                        color: isUrgent ? colors.alertRed : colors.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  if (alert.isUnread)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      color: colors.alertAmber,
-                                      child: Text(
-                                        'new',
-                                        style: AppTypography.mono(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.onPrimary,
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          alert.title.toLowerCase(),
+                                          style: AppTypography.bodyMedium.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: isUrgent && alert.isUnread
+                                                ? colors.alertRed
+                                                : colors.textPrimary,
+                                          ),
                                         ),
                                       ),
+                                      if (alert.isUnread) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            'new',
+                                            style: AppTypography.sans(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: accent,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    alert.body.toLowerCase(),
+                                    style: AppTypography.bodySmall.copyWith(
+                                      color: colors.textSecondary,
+                                      height: 1.4,
                                     ),
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                alert.body,
-                                style: AppTypography.mono(
-                                  fontSize: 12,
-                                  color: colors.textSecondary,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       );
                     },

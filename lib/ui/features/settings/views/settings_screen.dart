@@ -373,6 +373,7 @@ class _ThemeOption extends StatelessWidget {
       child: FocusableSurface(
         semanticLabel: '$label theme',
         semanticSelected: selected,
+        shrinkWrap: false,
         haptic: SurfaceHaptic.selection,
         minHeight: 36,
         borderRadius: BorderRadius.circular(10),
@@ -452,6 +453,7 @@ class _HubRow extends StatelessWidget {
     final colors = AppColors.of(context);
     return FocusableSurface(
       semanticLabel: title,
+      shrinkWrap: false,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -504,6 +506,7 @@ class _CompactLinkRow extends StatelessWidget {
     final colors = AppColors.of(context);
     return FocusableSurface(
       semanticLabel: label,
+      shrinkWrap: false,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
       child: Row(

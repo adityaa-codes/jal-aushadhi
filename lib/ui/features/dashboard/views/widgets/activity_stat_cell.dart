@@ -73,25 +73,20 @@ class ActivityFilterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final isLargeText = MediaQuery.textScalerOf(context).scale(1.0) > 1.35;
     final labelText = Text(
       label,
-      style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
+      style: AppTypography.sans(
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: colors.textTertiary,
+      ),
     );
-    final scroller = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: chips,
-    );
-    if (isLargeText) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [labelText, const SizedBox(height: 4), scroller],
-      );
-    }
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(width: 50, child: labelText),
-        Expanded(child: scroller),
+        labelText,
+        const SizedBox(height: 2),
+        chips,
       ],
     );
   }

@@ -3,13 +3,15 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../domain/models/partner/partner_scopes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
 import '../view_models/partner_view_model.dart';
 import 'partner_alerts_screen.dart';
 import 'partner_auth_screen.dart';
 import 'partner_conflicts_screen.dart';
 import 'partner_detail_screen.dart';
 
-/// Main Partner / Online Mode Hub screen designed from Stitch (`Partner Mode Hub`).
+/// Calm v2 Partner / Online Mode Hub screen matching the tonal borderless design system.
 class PartnerHubScreen extends StatefulWidget {
   final PartnerViewModel viewModel;
 
@@ -46,10 +48,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
         final colors = AppColors.of(ctx);
         return AlertDialog(
           backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.zero,
-            side: BorderSide(color: colors.border),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Text(
             'enter partner code',
             style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
@@ -58,30 +57,24 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
             controller: ctrl,
             textCapitalization: TextCapitalization.characters,
             style: AppTypography.mono(fontSize: 16, color: colors.textPrimary),
-            decoration: InputDecoration(
-              hintText: 'ABCD-1234',
-              hintStyle: AppTypography.mono(color: colors.textTertiary),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.zero,
-                borderSide: BorderSide(color: colors.border),
-              ),
-            ),
+            decoration: const InputDecoration(hintText: 'ABCD-1234'),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel', style: AppTypography.mono(color: colors.textSecondary)),
+              child: Text('cancel', style: AppTypography.sans(color: colors.textSecondary)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.slateBlue,
                 foregroundColor: colors.onPrimary,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => Navigator.pop(ctx, ctrl.text),
               child: Text(
                 'claim code',
-                style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                style: AppTypography.sans(fontWeight: FontWeight.w600, color: colors.onPrimary),
               ),
             ),
           ],
@@ -107,10 +100,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
           final colors = AppColors.of(ctx);
           return AlertDialog(
             backgroundColor: colors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.zero,
-              side: BorderSide(color: colors.border),
-            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             title: Text(
               'change email',
               style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
@@ -122,51 +112,39 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                 children: [
                   Text(
                     'confirm your current password. other signed-in devices will be signed out.',
-                    style: AppTypography.mono(
-                      fontSize: 11.5,
+                    style: AppTypography.bodySmall.copyWith(
                       color: colors.textSecondary,
-                      height: 1.35,
+                      height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   if (dialogError != null) ...[
                     Text(
-                      dialogError!,
-                      style: AppTypography.mono(fontSize: 11.5, color: colors.alertRed),
+                      dialogError!.toLowerCase(),
+                      style: AppTypography.bodySmall.copyWith(color: colors.alertRed),
                     ),
                     const SizedBox(height: 8),
                   ],
                   TextField(
                     controller: emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    style: AppTypography.mono(color: colors.textPrimary),
-                    decoration: InputDecoration(
-                      labelText: 'new email address',
-                      labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.zero,
-                        borderSide: BorderSide(color: colors.border),
-                      ),
-                    ),
+                    style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+                    decoration: const InputDecoration(hintText: 'new email address'),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: passwordCtrl,
                     obscureText: obscure,
-                    style: AppTypography.mono(color: colors.textPrimary),
+                    style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
                     decoration: InputDecoration(
-                      labelText: 'current password',
-                      labelStyle: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
+                      hintText: 'current password',
                       suffixIcon: IconButton(
                         icon: Icon(
-                          obscure ? Icons.visibility : Icons.visibility_off,
+                          obscure ? Icons.visibility_rounded : Icons.visibility_off_rounded,
                           color: colors.textSecondary,
+                          size: 18,
                         ),
                         onPressed: () => setDialogState(() => obscure = !obscure),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.zero,
-                        borderSide: BorderSide(color: colors.border),
                       ),
                     ),
                   ),
@@ -176,13 +154,14 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
             actions: [
               TextButton(
                 onPressed: saving ? null : () => Navigator.pop(ctx),
-                child: Text('cancel', style: AppTypography.mono(color: colors.textSecondary)),
+                child: Text('cancel', style: AppTypography.sans(color: colors.textSecondary)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.slateBlue,
                   foregroundColor: colors.onPrimary,
-                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: saving
                     ? null
@@ -201,13 +180,14 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                         } else {
                           setDialogState(() {
                             saving = false;
-                            dialogError = widget.viewModel.errorMessage ?? 'could not update email';
+                            dialogError =
+                                widget.viewModel.errorMessage ?? 'could not update email';
                           });
                         }
                       },
                 child: Text(
                   saving ? 'updating...' : 'update email',
-                  style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                  style: AppTypography.sans(fontWeight: FontWeight.w600, color: colors.onPrimary),
                 ),
               ),
             ],
@@ -226,41 +206,48 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
         final colors = AppColors.of(ctx);
         return AlertDialog(
           backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.zero,
-            side: BorderSide(color: colors.alertRed),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           title: Text(
             'leave online mode',
             style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
           ),
           content: Text(
             'pause syncing while keeping your cloud copy, or delete your cloud account and revoke every partner link.',
-            style: AppTypography.mono(fontSize: 12.5, color: colors.textSecondary, height: 1.4),
+            style: AppTypography.bodySmall.copyWith(
+              color: colors.textSecondary,
+              height: 1.45,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel', style: AppTypography.mono(color: colors.textSecondary)),
+              child: Text('cancel', style: AppTypography.sans(color: colors.textSecondary)),
             ),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                side: BorderSide(color: colors.border),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                side: BorderSide(color: colors.textPrimary.withValues(alpha: 0.16)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => Navigator.pop(ctx, 'pause'),
-              child: Text('pause sync', style: AppTypography.mono(color: colors.textPrimary)),
+              child: Text(
+                'pause sync',
+                style: AppTypography.sans(
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.alertRed,
                 foregroundColor: colors.onPrimary,
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => Navigator.pop(ctx, 'delete'),
               child: Text(
                 'delete cloud data',
-                style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                style: AppTypography.sans(fontWeight: FontWeight.w600, color: colors.onPrimary),
               ),
             ),
           ],
@@ -284,6 +271,7 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
         final online = vm.syncState.isOnlineMode;
 
         return Scaffold(
+          backgroundColor: colors.background,
           appBar: AppBar(
             backgroundColor: colors.background,
             elevation: 0,
@@ -293,101 +281,143 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-          ),
-          body: SafeArea(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: online ? colors.slateBlueMuted : colors.surfaceElevated,
-                      border: Border.all(
-                        color: online ? colors.slateBlue : colors.border,
-                      ),
+                      color: online ? colors.sageMuted : colors.surface,
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(
-                      online ? (vm.isSyncing ? 'online · syncing' : 'online') : 'offline',
-                      style: AppTypography.mono(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: online ? colors.slateBlueLight : colors.textSecondary,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: online ? colors.sage : colors.textTertiary,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          online ? (vm.isSyncing ? 'syncing' : 'online') : 'offline',
+                          style: AppTypography.sans(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: online ? colors.sage : colors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+              children: [
                 if (vm.errorMessage != null) ...[
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: colors.alertRedMuted,
-                      border: Border.all(color: colors.alertRed),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(
-                      vm.errorMessage!,
-                      style: AppTypography.mono(fontSize: 12, color: colors.alertRed),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded, size: 17, color: colors.alertRed),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            vm.errorMessage!.toLowerCase(),
+                            style: AppTypography.bodySmall.copyWith(color: colors.alertRed),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
                 ],
                 if (vm.statusMessage != null) ...[
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: colors.sageMuted,
-                      border: Border.all(color: colors.sage),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(
-                      vm.statusMessage!,
-                      style: AppTypography.mono(fontSize: 12, color: colors.sageLight),
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded, size: 17, color: colors.sage),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            vm.statusMessage!.toLowerCase(),
+                            style: AppTypography.bodySmall.copyWith(color: colors.sage),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 12),
                 ],
                 if (!online) ...[
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      border: Border.all(color: colors.border),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        IconTileBadge(
+                          icon: Icons.group_outlined,
+                          color: colors.slateBlue,
+                          size: 40,
+                          iconSize: 20,
+                        ),
+                        const SizedBox(height: 12),
                         Text(
                           'offline by default',
-                          style: AppTypography.mono(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                          style: AppTypography.headlineSmall.copyWith(
                             color: colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'enable opt-in partner mode (requires internet) to share regimens, track water schedules, manage medicines, and receive missed-dose alerts.',
-                          style: AppTypography.mono(
-                            fontSize: 12,
+                          'turn on partner sharing only if you want to share schedules, track water, or get missed-dose alerts with family.',
+                          style: AppTypography.bodySmall.copyWith(
                             color: colors.textSecondary,
-                            height: 1.4,
+                            height: 1.45,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colors.slateBlue,
-                            foregroundColor: colors.onPrimary,
-                            minimumSize: const Size(double.infinity, 48),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-                          ),
-                          onPressed: _openSignIn,
-                          child: Text(
-                            'enable partner mode',
-                            style: AppTypography.mono(
-                              fontWeight: FontWeight.w700,
-                              color: colors.onPrimary,
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colors.slateBlue,
+                              foregroundColor: colors.onPrimary,
+                              elevation: 0,
+                              minimumSize: const Size(double.infinity, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _openSignIn,
+                            child: Text(
+                              'enable partner mode',
+                              style: AppTypography.sans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -395,62 +425,118 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                     ),
                   ),
                 ] else ...[
+                  // Account summary card.
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      border: Border.all(color: colors.border),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          vm.syncState.email ?? 'signed in',
-                          style: AppTypography.mono(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: colors.textPrimary,
-                          ),
+                        Row(
+                          children: [
+                            IconTileBadge(
+                              icon: Icons.person_outline_rounded,
+                              color: colors.slateBlue,
+                              size: 36,
+                              iconSize: 18,
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'signed in',
+                                    style: AppTypography.sans(
+                                      fontSize: 11.5,
+                                      color: colors.textTertiary,
+                                    ),
+                                  ),
+                                  Text(
+                                    vm.syncState.email ?? 'signed in',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.mono(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textPrimary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(48, 44),
-                                side: BorderSide(color: colors.slateBlue),
-                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            FocusableSurface(
+                              semanticLabel: 'sync now',
+                              haptic: SurfaceHaptic.selection,
+                              borderRadius: BorderRadius.circular(999),
+                              decoration: BoxDecoration(
+                                color: colors.slateBlueMuted,
+                                borderRadius: BorderRadius.circular(999),
                               ),
-                              onPressed: vm.isSyncing ? null : vm.syncNow,
-                              child: Text(
-                                'sync now',
-                                style: AppTypography.mono(color: colors.slateBlueLight),
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                              onTap: vm.isSyncing ? null : vm.syncNow,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.sync_rounded, size: 14, color: colors.slateBlue),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'sync now',
+                                    style: AppTypography.sans(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.slateBlue,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(48, 44),
-                                side: BorderSide(color: colors.border),
-                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            FocusableSurface(
+                              semanticLabel: 'change email',
+                              haptic: SurfaceHaptic.selection,
+                              borderRadius: BorderRadius.circular(999),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(999),
                               ),
-                              onPressed: vm.isSyncing ? null : _openChangeEmailDialog,
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                              onTap: vm.isSyncing ? null : _openChangeEmailDialog,
                               child: Text(
                                 'change email',
-                                style: AppTypography.mono(color: colors.textPrimary),
+                                style: AppTypography.sans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.textPrimary,
+                                ),
                               ),
                             ),
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(48, 44),
-                                side: BorderSide(color: colors.alertRed),
-                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            FocusableSurface(
+                              semanticLabel: 'leave online mode',
+                              haptic: SurfaceHaptic.selection,
+                              borderRadius: BorderRadius.circular(999),
+                              decoration: BoxDecoration(
+                                color: colors.alertRedMuted,
+                                borderRadius: BorderRadius.circular(999),
                               ),
-                              onPressed: vm.isSyncing ? null : _leaveOnlineMode,
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                              onTap: vm.isSyncing ? null : _leaveOnlineMode,
                               child: Text(
                                 'leave online mode',
-                                style: AppTypography.mono(color: colors.alertRed),
+                                style: AppTypography.sans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.alertRed,
+                                ),
                               ),
                             ),
                           ],
@@ -460,160 +546,279 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                   ),
                   const SizedBox(height: 12),
                   if (vm.openConflicts.isNotEmpty) ...[
-                    InkWell(
+                    FocusableSurface(
+                      semanticLabel: 'review sync conflicts',
+                      shrinkWrap: false,
+                      borderRadius: BorderRadius.circular(14),
+                      decoration: BoxDecoration(
+                        color: colors.alertAmberMuted,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       onTap: () => Navigator.push<void>(
                         context,
                         MaterialPageRoute<void>(
                           builder: (_) => PartnerConflictsScreen(viewModel: vm),
                         ),
                       ),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: colors.alertAmberMuted,
-                          border: Border.all(color: colors.alertAmber),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${vm.openConflicts.length} sync conflict awaiting review',
-                                style: AppTypography.mono(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.alertAmber,
-                                ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.compare_arrows_rounded, size: 18, color: colors.alertAmber),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${vm.openConflicts.length} edit awaiting review',
+                              style: AppTypography.sans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: colors.alertAmber,
                               ),
                             ),
-                            Text(
-                              'review',
-                              style: AppTypography.mono(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: colors.textPrimary,
-                              ),
+                          ),
+                          Text(
+                            'review',
+                            style: AppTypography.sans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.alertAmber,
                             ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(Icons.chevron_right_rounded, size: 17, color: colors.alertAmber),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 12),
                   ],
+                  // Pair actions.
                   Row(
                     children: [
                       Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            side: BorderSide(color: colors.sage),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors.sageMuted,
+                            foregroundColor: colors.sage,
+                            elevation: 0,
+                            minimumSize: const Size(48, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           onPressed: vm.isSyncing ? null : vm.createInviteCode,
-                          child: Text(
+                          icon: const Icon(Icons.qr_code_2_rounded, size: 17),
+                          label: Text(
                             'create invite code',
-                            style: AppTypography.mono(fontSize: 12, color: colors.sageLight),
-                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.sans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.sage,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                            side: BorderSide(color: colors.slateBlue),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors.slateBlueMuted,
+                            foregroundColor: colors.slateBlue,
+                            elevation: 0,
+                            minimumSize: const Size(48, 42),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                           onPressed: vm.isSyncing ? null : _openEnterCodeDialog,
-                          child: Text(
+                          icon: const Icon(Icons.pin_outlined, size: 17),
+                          label: Text(
                             'enter partner code',
-                            style: AppTypography.mono(fontSize: 12, color: colors.slateBlueLight),
-                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.sans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: colors.slateBlue,
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
                   if (vm.latestInviteCode != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Container(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: colors.surfaceElevated,
-                        border: Border.all(color: colors.sage),
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         children: [
                           Text(
-                            'invite code (10m): ${vm.latestInviteCode}',
-                            style: AppTypography.headlineSmall.copyWith(color: colors.sageLight),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            color: Colors.white,
-                            padding: const EdgeInsets.all(8),
-                            child: QrImageView(
-                              data: 'jal-aushadhi://invite/${vm.latestInviteCode}',
-                              version: QrVersions.auto,
-                              size: 160,
+                            'invite code · 10m',
+                            style: AppTypography.sans(
+                              fontSize: 12,
+                              color: colors.textSecondary,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 2),
                           Text(
-                            'scan with partner system camera or enter code (no camera permission needed).',
-                            style: AppTypography.mono(fontSize: 11, color: colors.textSecondary),
+                            vm.latestInviteCode!,
+                            style: AppTypography.mono(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: colors.sage,
+                              letterSpacing: 1.4,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(10),
+                              child: QrImageView(
+                                data: 'jal-aushadhi://invite/${vm.latestInviteCode}',
+                                version: QrVersions.auto,
+                                size: 160,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'scan with partner phone camera or type the code',
+                            style: AppTypography.bodySmall.copyWith(color: colors.textTertiary),
                             textAlign: TextAlign.center,
                           ),
                         ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  Text(
-                    'linked partners (${vm.activeLinkCount}/3)',
-                    style: AppTypography.labelMono.copyWith(color: colors.textSecondary),
+                  const SizedBox(height: 18),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Row(
+                      children: [
+                        Text(
+                          'linked partners',
+                          style: AppTypography.sans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${vm.activeLinkCount}/3',
+                          style: AppTypography.mono(
+                            fontSize: 11.5,
+                            color: colors.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
+                  if (vm.links.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          IconTileBadge(
+                            icon: Icons.person_add_alt_1_outlined,
+                            color: colors.textTertiary,
+                            size: 36,
+                            iconSize: 18,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'no linked partners yet. share an invite code to connect.',
+                              style: AppTypography.bodySmall.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   for (final link in vm.links) ...[
                     Container(
                       margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: colors.surface,
-                        border: Border.all(
-                          color: link.status == 'pending_owner_approval'
-                              ? colors.alertAmber
-                              : colors.border,
-                        ),
+                        color: link.status == 'pending_owner_approval'
+                            ? colors.alertAmberMuted
+                            : colors.surface,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${link.peerDisplayName.toLowerCase()} · ${link.status.replaceAll('_', ' ')}',
-                            style: AppTypography.mono(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                            ),
+                          Row(
+                            children: [
+                              IconTileBadge(
+                                icon: link.status == 'pending_owner_approval'
+                                    ? Icons.hourglass_top_rounded
+                                    : Icons.person_rounded,
+                                color: link.status == 'pending_owner_approval'
+                                    ? colors.alertAmber
+                                    : colors.sage,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      link.peerDisplayName.toLowerCase(),
+                                      style: AppTypography.bodyMedium.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      link.status.replaceAll('_', ' ').toLowerCase(),
+                                      style: AppTypography.sans(
+                                        fontSize: 11.5,
+                                        color: colors.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
                           if (link.status == 'pending_owner_approval' &&
-                              link.direction == 'outgoing_owner')
+                              link.direction == 'outgoing_owner') ...[
+                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(
                                   child: OutlinedButton(
                                     style: OutlinedButton.styleFrom(
-                                      minimumSize: const Size(48, 44),
-                                      side: BorderSide(color: colors.alertRed),
-                                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                                      minimumSize: const Size(48, 40),
+                                      side: BorderSide(color: colors.alertRed.withValues(alpha: 0.45)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                     onPressed: () => vm.revokeLink(link.id),
                                     child: Text(
                                       'decline',
-                                      style: AppTypography.mono(color: colors.alertRed),
+                                      style: AppTypography.sans(
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.alertRed,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -623,8 +828,11 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: colors.sage,
                                       foregroundColor: colors.onPrimary,
-                                      minimumSize: const Size(48, 44),
-                                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                                      elevation: 0,
+                                      minimumSize: const Size(48, 40),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
                                     ),
                                     onPressed: () => vm.approveLink(
                                       linkId: link.id,
@@ -633,23 +841,27 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                                     ),
                                     child: Text(
                                       'approve',
-                                      style: AppTypography.mono(
-                                        fontWeight: FontWeight.w700,
+                                      style: AppTypography.sans(
+                                        fontWeight: FontWeight.w600,
                                         color: colors.onPrimary,
                                       ),
                                     ),
                                   ),
                                 ),
                               ],
-                            )
-                          else if (link.isActive)
-                            OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                minimumSize: const Size(double.infinity, 44),
-                                side: BorderSide(color: colors.border),
-                                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            ),
+                          ] else if (link.isActive) ...[
+                            const SizedBox(height: 10),
+                            FocusableSurface(
+                              semanticLabel: 'open ${link.peerDisplayName} regimen and logs',
+                              shrinkWrap: false,
+                              borderRadius: BorderRadius.circular(10),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceElevated,
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              onPressed: () => Navigator.push<void>(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              onTap: () => Navigator.push<void>(
                                 context,
                                 MaterialPageRoute<void>(
                                   builder: (_) => PartnerDetailScreen(
@@ -658,44 +870,114 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                                   ),
                                 ),
                               ),
-                              child: Text(
-                                'open regimen, scopes & logs',
-                                style: AppTypography.mono(color: colors.textPrimary),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'open regimen, scopes & logs',
+                                      style: AppTypography.sans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: colors.textTertiary,
+                                  ),
+                                ],
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      side: BorderSide(color: colors.border),
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                  const SizedBox(height: 14),
+                  // Secondary navigation card.
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    onPressed: () => Navigator.push<void>(
-                      context,
-                      MaterialPageRoute<void>(
-                        builder: (_) => PartnerAlertsScreen(viewModel: vm),
-                      ),
-                    ),
-                    child: Text(
-                      'open alerts inbox (${vm.unreadAlertsCount} unread)',
-                      style: AppTypography.mono(color: colors.textPrimary),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 48),
-                      side: BorderSide(color: colors.border),
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-                    ),
-                    onPressed: vm.copyRedactedDiagnostics,
-                    child: Text(
-                      'copy sync diagnostics',
-                      style: AppTypography.mono(color: colors.textSecondary),
+                    child: Column(
+                      children: [
+                        FocusableSurface(
+                          semanticLabel: 'open alerts inbox',
+                          shrinkWrap: false,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          onTap: () => Navigator.push<void>(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => PartnerAlertsScreen(viewModel: vm),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              IconTileBadge(
+                                icon: Icons.notifications_none_rounded,
+                                color: vm.unreadAlertsCount > 0
+                                    ? colors.alertAmber
+                                    : colors.slateBlue,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'alerts inbox',
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${vm.unreadAlertsCount} unread',
+                                style: AppTypography.mono(
+                                  fontSize: 11.5,
+                                  color: vm.unreadAlertsCount > 0
+                                      ? colors.alertAmber
+                                      : colors.textTertiary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.chevron_right_rounded, size: 18, color: colors.textTertiary),
+                            ],
+                          ),
+                        ),
+                        Divider(
+                          height: 4,
+                          color: colors.textPrimary.withValues(alpha: 0.06),
+                        ),
+                        FocusableSurface(
+                          semanticLabel: 'copy sync diagnostics',
+                          shrinkWrap: false,
+                          haptic: SurfaceHaptic.selection,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          onTap: vm.copyRedactedDiagnostics,
+                          child: Row(
+                            children: [
+                              IconTileBadge(
+                                icon: Icons.content_copy_rounded,
+                                color: colors.textSecondary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'copy sync diagnostics',
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded, size: 18, color: colors.textTertiary),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],

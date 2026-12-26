@@ -60,6 +60,7 @@ class DashboardWaterCard extends StatelessWidget {
     return FocusableSurface(
       semanticLabel:
           'water progress ${viewModel.todayWaterMl} of ${viewModel.dailyTargetMl} ml. tap to open water.',
+      shrinkWrap: false,
       borderRadius: BorderRadius.circular(16),
       decoration: BoxDecoration(
         color: colors.surface,

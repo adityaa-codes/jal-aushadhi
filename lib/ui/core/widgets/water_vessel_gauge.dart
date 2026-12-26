@@ -296,9 +296,12 @@ class _WaterVesselPainter extends CustomPainter {
         ..color = tickColor
         ..strokeWidth = 1.1
         ..strokeCap = StrokeCap.round;
+      final topInset = size.width * 0.04;
+      final bottomInset = size.width * 0.14;
       for (final frac in const [0.25, 0.5, 0.75]) {
         final y = size.height * (1 - frac);
-        final rightEdge = size.width - (size.width * 0.14 * frac) - 4;
+        final wallInset = topInset + (bottomInset - topInset) * (1 - frac);
+        final rightEdge = size.width - wallInset - 6;
         canvas.drawLine(Offset(rightEdge - 8, y), Offset(rightEdge, y), tickPaint);
       }
     }

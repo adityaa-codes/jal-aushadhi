@@ -155,11 +155,17 @@ void main() {
     expect(find.text('create account'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('reset'), 200, scrollable: scrollable);
     expect(find.text('reset'), findsOneWidget);
+    await tester.ensureVisible(find.text('create account'));
+    await tester.pumpAndSettle();
+    await tester.drag(scrollable, const Offset(0, -120));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('create account'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('display name'), 200, scrollable: scrollable);
     expect(find.text('display name'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('reset'), -200, scrollable: scrollable);
+    await tester.ensureVisible(find.text('reset'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('reset'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -216,7 +222,8 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('mom@example.com'), findsOneWidget);
-    expect(find.text('linked partners (1/3)'), findsOneWidget);
+    expect(find.text('linked partners'), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
     expect(find.textContaining('rahul'), findsOneWidget);
   });
 }

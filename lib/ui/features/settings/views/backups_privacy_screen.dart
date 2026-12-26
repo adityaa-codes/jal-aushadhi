@@ -90,6 +90,7 @@ class _BackupsPrivacyScreenState extends State<BackupsPrivacyScreen> {
                     children: [
                       FocusableSurface(
                         semanticLabel: 'advanced backup details',
+                        shrinkWrap: false,
                         haptic: SurfaceHaptic.selection,
                         onTap: () => setState(() => _showAdvanced = !_showAdvanced),
                         child: Row(
@@ -195,6 +196,7 @@ class _ActionRow extends StatelessWidget {
     final colors = AppColors.of(context);
     return FocusableSurface(
       semanticLabel: title,
+      shrinkWrap: false,
       onTap: onTap,
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(

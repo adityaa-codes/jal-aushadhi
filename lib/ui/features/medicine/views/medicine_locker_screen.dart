@@ -424,6 +424,7 @@ class _MedicineListRow extends StatelessWidget {
     final muted = !medicine.isActive;
     return FocusableSurface(
       semanticLabel: 'open ${medicine.name} details',
+      shrinkWrap: false,
       borderRadius: BorderRadius.circular(14),
       decoration: BoxDecoration(
         color: colors.surface,

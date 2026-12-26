@@ -19,10 +19,7 @@ Future<bool> confirmPartnerAction(
     builder: (ctx) => AlertDialog(
       backgroundColor: colors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.zero,
-        side: BorderSide(
-          color: isDestructive ? colors.alertRed : colors.alertAmber,
-        ),
+        borderRadius: BorderRadius.circular(18),
       ),
       title: Text(
         title.toLowerCase(),
@@ -30,29 +27,30 @@ Future<bool> confirmPartnerAction(
       ),
       content: Text(
         detail ?? "this will update $ownerName's regimen.",
-        style: AppTypography.mono(fontSize: 13, color: colors.textSecondary, height: 1.4),
+        style: AppTypography.bodySmall.copyWith(color: colors.textSecondary, height: 1.45),
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 40)),
           onPressed: () => Navigator.pop(ctx, false),
           child: Text(
             'cancel',
-            style: AppTypography.mono(color: colors.textSecondary),
+            style: AppTypography.sans(color: colors.textSecondary),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: isDestructive ? colors.alertRed : colors.slateBlue,
             foregroundColor: colors.onPrimary,
-            minimumSize: const Size(48, 48),
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            elevation: 0,
+            minimumSize: const Size(48, 40),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(
             actionLabel.toLowerCase(),
-            style: AppTypography.mono(
-              fontWeight: FontWeight.w700,
+            style: AppTypography.sans(
+              fontWeight: FontWeight.w600,
               color: colors.onPrimary,
             ),
           ),
@@ -197,19 +195,17 @@ class _ContextPill extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 40, minWidth: 56),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: selected ? accentColor : colors.surfaceElevated,
-            border: Border.all(
-              color: selected ? accentColor : colors.border,
-            ),
+            borderRadius: BorderRadius.circular(999),
           ),
           alignment: Alignment.center,
           child: Text(
             label,
-            style: AppTypography.mono(
+            style: AppTypography.sans(
               fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               color: selected ? colors.onPrimary : colors.textPrimary,
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/user_settings.dart';
 import '../../../core/theme/app_colors.dart';
@@ -204,7 +205,7 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              '${s.effectiveDailyTargetMl} ml',
+                              '${NumberFormat('#,###').format(s.effectiveDailyTargetMl)} ml',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: AppTypography.mono(
@@ -293,8 +294,8 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                                   ),
                                   const SizedBox(height: 10),
                                   Wrap(
-                                    spacing: 6,
-                                    runSpacing: 6,
+                                    spacing: 4,
+                                    runSpacing: 0,
                                     children:
                                         const ['low', 'moderate', 'active'].map((level) {
                                       return CompactChip(
@@ -464,7 +465,8 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                       ),
                       const SizedBox(height: 6),
                       Wrap(
-                        spacing: 6,
+                        spacing: 4,
+                        runSpacing: 0,
                         children: const [0, 15, 30, 45].map((m) {
                           return CompactChip(
                             label: m == 0 ? 'off' : '${m}m',
@@ -489,7 +491,8 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                       ),
                       const SizedBox(height: 6),
                       Wrap(
-                        spacing: 6,
+                        spacing: 4,
+                        runSpacing: 0,
                         children: const [15, 30, 45, 60].map((m) {
                           return CompactChip(
                             label: '${m}m',
@@ -589,6 +592,7 @@ class _TimeRow extends StatelessWidget {
     final colors = AppColors.of(context);
     return FocusableSurface(
       semanticLabel: '$label $value',
+      shrinkWrap: false,
       onTap: () => showThemedTimePicker(context, currentHhMm: value, onSelected: onPick),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(

@@ -72,18 +72,18 @@ void main() {
 
     // 2. Summary stats bar shows water and doses
     expect(find.text('water (today)'), findsOneWidget);
-    expect(find.text('doses taken'), findsOneWidget);
+    expect(find.text('taken'), findsWidgets);
 
     // 3. Verify logged items appear
-    expect(find.text('+300ml water'), findsWidgets);
-    expect(find.text('+500ml water'), findsWidgets);
+    expect(find.text('+300 ml water'), findsWidgets);
+    expect(find.text('+500 ml water'), findsWidgets);
 
     // 4. Test Type Filter: 'water only'
     await tester.tap(find.text('water only'));
     await tester.pump();
 
-    expect(find.text('+300ml water'), findsWidgets);
-    expect(find.text('+500ml water'), findsWidgets);
+    expect(find.text('+300 ml water'), findsWidgets);
+    expect(find.text('+500 ml water'), findsWidgets);
     // Dose entries should not be visible when filtering water only
     expect(find.text('vitamin b-complex'), findsNothing);
 
@@ -91,8 +91,8 @@ void main() {
     await tester.tap(find.text('medicine only'));
     await tester.pump();
 
-    expect(find.text('+300ml water'), findsNothing);
-    expect(find.text('+500ml water'), findsNothing);
+    expect(find.text('+300 ml water'), findsNothing);
+    expect(find.text('+500 ml water'), findsNothing);
 
     // 6. Test Status Filter: 'snoozed'
     await tester.tap(find.text('snoozed'));
@@ -105,7 +105,7 @@ void main() {
     await tester.pump();
 
     // All items restored
-    expect(find.text('+300ml water'), findsWidgets);
+    expect(find.text('+300 ml water'), findsWidgets);
 
     // 8. Test Search Bar
     final searchField = find.byType(TextField);
@@ -114,13 +114,13 @@ void main() {
     await tester.enterText(searchField, '500ml');
     await tester.pump();
 
-    expect(find.text('+500ml water'), findsWidgets);
-    expect(find.text('+300ml water'), findsNothing);
+    expect(find.text('+500 ml water'), findsWidgets);
+    expect(find.text('+300 ml water'), findsNothing);
 
     // Clear search using close icon
-    await tester.tap(find.byIcon(Icons.close).first);
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
     await tester.pump();
-    expect(find.text('+300ml water'), findsWidgets);
+    expect(find.text('+300 ml water'), findsWidgets);
 
     // 9. Test Undo / Revert water log
     final undoButtons = find.text('undo');
@@ -195,7 +195,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
       await tester.pump();
       if (find.byType(CircularProgressIndicator).evaluate().isEmpty &&
-          find.text('+250ml water').evaluate().isNotEmpty) {
+          find.text('+250 ml water').evaluate().isNotEmpty) {
         break;
       }
     }
@@ -203,7 +203,7 @@ void main() {
     // Verify navigated to full ActivityLogScreen and initial loadData settled completely
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('intake log'), findsOneWidget);
-    expect(find.text('+250ml water'), findsWidgets);
+    expect(find.text('+250 ml water'), findsWidgets);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

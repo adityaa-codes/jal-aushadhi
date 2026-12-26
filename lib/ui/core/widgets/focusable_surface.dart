@@ -89,74 +89,54 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
     final enabled = widget.onTap != null || widget.onLongPress != null;
     final reduced = AppMotion.reduced(context);
 
-    final innerContent = Container(
-      constraints: BoxConstraints(
-        minWidth: widget.minWidth,
-        minHeight: widget.minHeight,
-      ),
-      padding: widget.padding,
-      alignment: widget.alignment,
-      child: widget.child,
-    );
-
-    Widget surface = Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onTap == null ? null : _handleTap,
-        onLongPress: widget.onLongPress == null ? null : _handleLongPress,
-        borderRadius: widget.borderRadius,
-        focusColor: colors.borderFocused.withValues(alpha: 0.25),
-        onHighlightChanged: (highlighted) {
-          if (_isPressed != highlighted) {
-            setState(() => _isPressed = highlighted);
-          }
-        },
-        onFocusChange: (focused) {
-          if (_isFocused != focused) {
-            setState(() => _isFocused = focused);
-          }
-        },
-        child: innerContent,
-      ),
+    Widget visual = Padding(
+      padding: widget.padding ?? EdgeInsets.zero,
+      child: widget.alignment != null
+          ? Align(alignment: widget.alignment!, child: widget.child)
+          : widget.child,
     );
 
     if (widget.decoration != null) {
-      surface = AnimatedContainer(
+      visual = AnimatedContainer(
         duration: AppMotion.durationOf(context, AppMotion.fast),
         curve: AppMotion.curve,
         decoration: widget.decoration,
         clipBehavior: Clip.antiAlias,
-        child: surface,
-      );
-    }
-
-    if (widget.shrinkWrap) {
-      surface = Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: surface,
-      );
-    }
-
-    if (widget.enableScaleFeedback && enabled && !reduced) {
-      surface = AnimatedScale(
-        scale: _isPressed ? widget.scaleFactor : 1.0,
-        duration: _isPressed ? AppMotion.tap : AppMotion.tapRelease,
-        curve: _isPressed ? Curves.easeOut : AppMotion.popCurve,
-        child: surface,
+        child: visual,
       );
     }
 
     if (_isFocused) {
-      surface = DecoratedBox(
+      visual = DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: widget.borderRadius,
           border: Border.all(color: colors.borderFocused, width: 2.0),
         ),
-        child: surface,
+        child: visual,
       );
     }
+
+    if (widget.enableScaleFeedback && enabled && !reduced) {
+      visual = AnimatedScale(
+        scale: _isPressed ? widget.scaleFactor : 1.0,
+        duration: _isPressed ? AppMotion.tap : AppMotion.tapRelease,
+        curve: _isPressed ? Curves.easeOut : AppMotion.popCurve,
+        child: visual,
+      );
+    }
+
+    // Keep the native 48x48 hit target invisible around compact visual pills so
+    // chips and buttons stay sleek without sacrificing touch accessibility.
+    final hitTarget = ConstrainedBox(
+      constraints: BoxConstraints(
+        minWidth: widget.minWidth,
+        minHeight: widget.minHeight,
+      ),
+      child: widget.shrinkWrap
+          ? Center(widthFactor: 1, heightFactor: 1, child: visual)
+          : SizedBox(width: double.infinity, child: visual),
+    );
 
     return Semantics(
       button: widget.semanticButton,
@@ -164,7 +144,32 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
       selected: widget.semanticSelected,
       label: widget.semanticLabel,
       excludeSemantics: widget.excludeSemantics && widget.semanticLabel != null,
-      child: surface,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap == null ? null : _handleTap,
+          onLongPress: widget.onLongPress == null ? null : _handleLongPress,
+          borderRadius: widget.borderRadius,
+          splashColor: widget.decoration != null
+              ? Colors.transparent
+              : null,
+          highlightColor: widget.decoration != null
+              ? Colors.transparent
+              : null,
+          focusColor: colors.borderFocused.withValues(alpha: 0.25),
+          onHighlightChanged: (highlighted) {
+            if (_isPressed != highlighted) {
+              setState(() => _isPressed = highlighted);
+            }
+          },
+          onFocusChange: (focused) {
+            if (_isFocused != focused) {
+              setState(() => _isFocused = focused);
+            }
+          },
+          child: hitTarget,
+        ),
+      ),
     );
   }
 }

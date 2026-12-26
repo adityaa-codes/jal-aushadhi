@@ -42,6 +42,7 @@ class MedicineFormModal extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -286,8 +287,8 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
               const SizedBox(height: 12),
               // Format icon chips.
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 4,
+                runSpacing: 0,
                 children: const ['pill', 'capsule', 'drops', 'syrup'].map((fmt) {
                   return fmt;
                 }).map((fmt) {
@@ -339,8 +340,8 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 4,
+                      runSpacing: 0,
                       children: allowedUnits
                           .map(
                             (u) => CompactChip(
@@ -417,8 +418,8 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
               ),
               const SizedBox(height: 8),
               Wrap(
-                spacing: 6,
-                runSpacing: 6,
+                spacing: 4,
+                runSpacing: 0,
                 children: MealAnchor.values.map((anchor) {
                   final icon = switch (anchor) {
                     MealAnchor.beforeBreakfast => Icons.wb_twilight_rounded,
@@ -444,13 +445,14 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
               // Collapsed `+ more options` with 4 icon glyphs.
               FocusableSurface(
                 semanticLabel: _showMoreOptions ? 'hide more options' : 'show more options',
+                shrinkWrap: false,
                 haptic: SurfaceHaptic.selection,
                 borderRadius: BorderRadius.circular(12),
                 decoration: BoxDecoration(
                   color: colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 onTap: () => setState(() => _showMoreOptions = !_showMoreOptions),
                 child: Row(
                   children: [
@@ -526,8 +528,8 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                               ),
                               const SizedBox(height: 10),
                               Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
+                                spacing: 4,
+                                runSpacing: 0,
                                 children: [
                                   ...MedicineFormScheduleSection.frequencyPresets.map(
                                     (preset) => CompactChip(
@@ -564,7 +566,7 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                                         padding: const EdgeInsets.only(top: 8),
                                         child: Wrap(
                                           spacing: 4,
-                                          runSpacing: 4,
+                                          runSpacing: 0,
                                           children: MedicineFormScheduleSection
                                               .weekdayChoices
                                               .map((c) {

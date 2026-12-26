@@ -6,13 +6,16 @@ import '../../../../domain/models/partner/partner_scopes.dart';
 import '../../../../domain/utils/meal_anchor.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/compact_switch.dart';
+import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
+import '../../../core/widgets/monochrome_fill_bar.dart';
 import '../view_models/partner_view_model.dart';
 import 'dialogs/partner_hydration_form_modal.dart';
 import 'dialogs/partner_medicine_form_modal.dart';
 import 'widgets/partner_context_banner.dart';
 
-/// Combined partner regimen, scopes/proposals, and logs/audit screen
-/// designed from Stitch (`Partner Context Regimen View` + `Partner Proposals Permissions Logs`).
+/// Calm v2 partner regimen, scopes/proposals, and logs/audit screen.
 class PartnerDetailScreen extends StatefulWidget {
   final PartnerViewModel viewModel;
   final PartnerLink link;
@@ -44,7 +47,11 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
     return widget.link;
   }
 
-  Future<void> _updateScope(PartnerLink link, PartnerScopes next, {String? applyMode}) async {
+  Future<void> _updateScope(
+    PartnerLink link,
+    PartnerScopes next, {
+    String? applyMode,
+  }) async {
     await widget.viewModel.updateLinkScopes(
       linkId: link.id,
       applyMode: applyMode ?? link.applyMode,
@@ -58,7 +65,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
       ownerName: link.peerDisplayName,
       title: 'revoke partner link',
       actionLabel: 'revoke link',
-      detail: 'disconnect ${link.peerDisplayName.toLowerCase()}? queued requests will stop with 410.',
+      detail:
+          'disconnect ${link.peerDisplayName.toLowerCase()}? queued requests will stop with 410.',
       isDestructive: true,
     );
     if (!ok || !mounted) return;
@@ -80,12 +88,22 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
         final proposals = vm.partnerProposals;
 
         return Scaffold(
+          backgroundColor: colors.background,
           appBar: AppBar(
             backgroundColor: colors.background,
             elevation: 0,
-            title: Text(
-              '${link.peerDisplayName.toLowerCase()} · ${link.peerTimezoneId.toLowerCase()}',
-              style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  link.peerDisplayName.toLowerCase(),
+                  style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
+                ),
+                Text(
+                  link.peerTimezoneId.toLowerCase(),
+                  style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
+                ),
+              ],
             ),
           ),
           body: SafeArea(
@@ -94,41 +112,51 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                 if (!isOwner)
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    color: colors.alertAmberMuted,
+                    margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: colors.alertAmberMuted,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Text(
                       link.scopes.canManageMeds || link.scopes.canLogOnBehalf
-                          ? "managing ${link.peerDisplayName.toLowerCase()}'s regimen · ${link.peerTimezoneId.toLowerCase()}"
-                          : "viewing ${link.peerDisplayName.toLowerCase()}'s regimen · ${link.peerTimezoneId.toLowerCase()}",
-                      style: AppTypography.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                          ? "managing ${link.peerDisplayName.toLowerCase()}'s regimen"
+                          : "viewing ${link.peerDisplayName.toLowerCase()}'s regimen",
+                      style: AppTypography.sans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                         color: colors.alertAmber,
                       ),
                     ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      _TabChip(
-                        label: 'regimen',
-                        active: _tab == 0,
-                        onTap: () => setState(() => _tab = 0),
-                      ),
-                      const SizedBox(width: 6),
-                      _TabChip(
-                        label: 'proposals (${proposals.where((p) => p.status == 'pending').length})',
-                        active: _tab == 1,
-                        onTap: () => setState(() => _tab = 1),
-                      ),
-                      const SizedBox(width: 6),
-                      _TabChip(
-                        label: 'logs & audit',
-                        active: _tab == 2,
-                        onTap: () => setState(() => _tab = 2),
-                      ),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        _TabChip(
+                          label: 'regimen',
+                          active: _tab == 0,
+                          onTap: () => setState(() => _tab = 0),
+                        ),
+                        _TabChip(
+                          label:
+                              'proposals (${proposals.where((p) => p.status == 'pending').length})',
+                          active: _tab == 1,
+                          onTap: () => setState(() => _tab = 1),
+                        ),
+                        _TabChip(
+                          label: 'logs & audit',
+                          active: _tab == 2,
+                          onTap: () => setState(() => _tab = 2),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Expanded(
@@ -158,19 +186,22 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
     final progress = targetMl > 0 ? (totalWaterMl / targetMl).clamp(0.0, 1.0) : 0.0;
 
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       children: [
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 4,
           children: [
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 44),
-                side: BorderSide(color: colors.slateBlue),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            FocusableSurface(
+              semanticLabel: 'nudge water',
+              haptic: SurfaceHaptic.selection,
+              borderRadius: BorderRadius.circular(999),
+              decoration: BoxDecoration(
+                color: colors.slateBlueMuted,
+                borderRadius: BorderRadius.circular(999),
               ),
-              onPressed: () async {
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              onTap: () async {
                 final ok = await confirmPartnerAction(
                   context,
                   ownerName: link.peerDisplayName,
@@ -181,16 +212,23 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
               },
               child: Text(
                 'nudge water',
-                style: AppTypography.mono(fontSize: 12, color: colors.slateBlueLight),
+                style: AppTypography.sans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.slateBlue,
+                ),
               ),
             ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 44),
-                side: BorderSide(color: colors.sage),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            FocusableSurface(
+              semanticLabel: 'check in on dose',
+              haptic: SurfaceHaptic.selection,
+              borderRadius: BorderRadius.circular(999),
+              decoration: BoxDecoration(
+                color: colors.sageMuted,
+                borderRadius: BorderRadius.circular(999),
               ),
-              onPressed: () async {
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              onTap: () async {
                 final ok = await confirmPartnerAction(
                   context,
                   ownerName: link.peerDisplayName,
@@ -201,61 +239,93 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
               },
               child: Text(
                 'check in on dose',
-                style: AppTypography.mono(fontSize: 12, color: colors.sageLight),
+                style: AppTypography.sans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.sage,
+                ),
               ),
             ),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 44),
-                side: BorderSide(color: colors.border),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+            FocusableSurface(
+              semanticLabel: 'export partner pdf',
+              haptic: SurfaceHaptic.selection,
+              borderRadius: BorderRadius.circular(999),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                borderRadius: BorderRadius.circular(999),
               ),
-              onPressed: () => vm.exportPartnerPdf(link),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              onTap: () => vm.exportPartnerPdf(link),
               child: Text(
                 'export partner pdf',
-                style: AppTypography.mono(fontSize: 12, color: colors.textPrimary),
+                style: AppTypography.sans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: colors.surface,
-            border: Border.all(color: colors.border),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'hydration schedule · $totalWaterMl / $targetMl ml',
-                style: AppTypography.mono(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: colors.textPrimary,
-                ),
+              Row(
+                children: [
+                  IconTileBadge(
+                    icon: Icons.water_drop_rounded,
+                    color: colors.slateBlue,
+                    size: 30,
+                    iconSize: 15,
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'hydration schedule',
+                      style: AppTypography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$totalWaterMl / $targetMl ml',
+                    style: AppTypography.mono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.slateBlue,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                backgroundColor: colors.surfaceElevated,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.slateBlue),
+              const SizedBox(height: 10),
+              MonochromeFillBar(
+                progress: progress,
+                fillColor: colors.slateBlue,
+                height: 6,
+                semanticLabel: '${link.peerDisplayName} hydration progress',
               ),
-              const SizedBox(height: 8),
-              if (profile != null)
+              if (profile != null) ...[
+                const SizedBox(height: 8),
                 Text(
                   _hydrationSubtitle(profile),
-                  style: AppTypography.mono(fontSize: 11.5, color: colors.textSecondary),
+                  style: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
                 ),
+              ],
               if (!isOwner && link.scopes.canManageWaterSettings) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 44),
-                    side: BorderSide(color: colors.slateBlue),
-                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                    minimumSize: const Size(double.infinity, 40),
+                    side: BorderSide(color: colors.slateBlue.withValues(alpha: 0.45)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () async {
                     final payload = await showPartnerHydrationFormDialog(
@@ -275,18 +345,23 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                     link.applyMode == 'direct'
                         ? 'edit water schedule'
                         : 'propose water schedule change',
-                    style: AppTypography.mono(fontSize: 12, color: colors.slateBlueLight),
+                    style: AppTypography.sans(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.slateBlue,
+                    ),
                   ),
                 ),
               ],
               if (!isOwner && link.scopes.canLogOnBehalf) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.slateBlue,
                     foregroundColor: colors.onPrimary,
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                    elevation: 0,
+                    minimumSize: const Size(double.infinity, 42),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
                   onPressed: () async {
                     final ok = await confirmPartnerAction(
@@ -294,7 +369,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                       ownerName: link.peerDisplayName,
                       title: 'log 250 ml water',
                       actionLabel: 'log for ${link.peerDisplayName}',
-                      detail: "add 250 ml to ${link.peerDisplayName.toLowerCase()}'s water log?",
+                      detail:
+                          "add 250 ml to ${link.peerDisplayName.toLowerCase()}'s water log?",
                     );
                     if (ok) {
                       await vm.logWaterForPartner(
@@ -305,7 +381,10 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                   },
                   child: Text(
                     'log 250 ml for ${link.peerDisplayName.toLowerCase()}',
-                    style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                    style: AppTypography.sans(
+                      fontWeight: FontWeight.w600,
+                      color: colors.onPrimary,
+                    ),
                   ),
                 ),
               ],
@@ -318,7 +397,11 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
           children: [
             Text(
               'medicines (${vm.partnerMedicines.length})',
-              style: AppTypography.labelMono.copyWith(color: colors.textSecondary),
+              style: AppTypography.sans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+              ),
             ),
             if (!isOwner && link.scopes.canManageMeds)
               TextButton(
@@ -336,60 +419,57 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                 },
                 child: Text(
                   link.applyMode == 'direct' ? '+ add med' : '+ propose med',
-                  style: AppTypography.mono(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.sageLight,
+                  style: AppTypography.sans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.sage,
                   ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         if (vm.partnerMedicines.isEmpty)
           Text(
             'no synced medicines available.',
-            style: AppTypography.mono(fontSize: 12.5, color: colors.textTertiary),
+            style: AppTypography.bodySmall.copyWith(color: colors.textTertiary),
           ),
         for (final med in vm.partnerMedicines) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border.all(
-                color: med.isCritical ? colors.alertRed : colors.border,
-              ),
+              color: med.isCritical ? colors.alertRedMuted : colors.surface,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${med.name.toLowerCase()} ${med.dosage} ${med.unit.toLowerCase()}',
-                  style: AppTypography.mono(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                  '${med.name.toLowerCase()} · ${med.dosage} ${med.unit.toLowerCase()}',
+                  style: AppTypography.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   '${med.scheduledTime} · ${med.frequency.toLowerCase()} · stock: ${med.currentStock}${med.isLowStock ? " (low)" : ""}',
                   style: AppTypography.mono(
                     fontSize: 11.5,
-                    color: med.isLowStock ? colors.alertAmber : colors.textSecondary,
+                    color: med.isLowStock ? colors.alertAmber : colors.textTertiary,
                   ),
                 ),
                 if (!isOwner && link.scopes.canManageMeds) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 40),
-                            side: BorderSide(color: colors.border),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            minimumSize: const Size(48, 38),
+                            side: BorderSide(color: colors.textPrimary.withValues(alpha: 0.14)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           onPressed: () async {
                             final rev = await vm.getPartnerMedicineServerRev(
@@ -413,16 +493,20 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                           },
                           child: Text(
                             link.applyMode == 'direct' ? 'edit' : 'propose edit',
-                            style: AppTypography.mono(fontSize: 11.5, color: colors.textPrimary),
+                            style: AppTypography.sans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(48, 40),
-                          side: BorderSide(color: colors.alertRed),
-                          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                          minimumSize: const Size(48, 38),
+                          side: BorderSide(color: colors.alertRed.withValues(alpha: 0.45)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         onPressed: () async {
                           final ok = await confirmPartnerAction(
@@ -430,7 +514,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                             ownerName: link.peerDisplayName,
                             title: 'remove medicine',
                             actionLabel: link.applyMode == 'direct' ? 'remove' : 'propose remove',
-                            detail: "remove ${med.name} from ${link.peerDisplayName.toLowerCase()}'s schedule?",
+                            detail:
+                                "remove ${med.name} from ${link.peerDisplayName.toLowerCase()}'s schedule?",
                             isDestructive: true,
                           );
                           if (!ok) return;
@@ -447,7 +532,11 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                         },
                         child: Text(
                           'remove',
-                          style: AppTypography.mono(fontSize: 11.5, color: colors.alertRed),
+                          style: AppTypography.sans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: colors.alertRed,
+                          ),
                         ),
                       ),
                     ],
@@ -459,8 +548,9 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.sage,
                       foregroundColor: colors.onPrimary,
-                      minimumSize: const Size(double.infinity, 44),
-                      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                      elevation: 0,
+                      minimumSize: const Size(double.infinity, 40),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: () async {
                       final ok = await confirmPartnerAction(
@@ -468,7 +558,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                         ownerName: link.peerDisplayName,
                         title: 'mark dose taken',
                         actionLabel: 'mark taken',
-                        detail: "mark ${med.name} ${med.dosage} ${med.unit} taken for ${link.peerDisplayName.toLowerCase()}?",
+                        detail:
+                            "mark ${med.name} ${med.dosage} ${med.unit} taken for ${link.peerDisplayName.toLowerCase()}?",
                       );
                       if (ok) {
                         await vm.logDoseForPartner(
@@ -480,9 +571,9 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                     },
                     child: Text(
                       'mark taken for ${link.peerDisplayName.toLowerCase()}',
-                      style: AppTypography.mono(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      style: AppTypography.sans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                         color: colors.onPrimary,
                       ),
                     ),
@@ -497,7 +588,7 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
   }
 
   String _hydrationSubtitle(HydrationProfile profile) {
-    return 'wake ${profile.wakeTime} · sleep ${profile.sleepTime} · meal pause ${profile.pauseBeforeMealMinutes}m/${profile.pauseAfterMealMinutes}m · ${profile.timezoneId.toLowerCase()}';
+    return 'wake ${profile.wakeTime} · sleep ${profile.sleepTime} · pause ${profile.pauseBeforeMealMinutes}m/${profile.pauseAfterMealMinutes}m';
   }
 
   List<String> _formatProposalLines(String rawJson) {
@@ -519,35 +610,32 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
   ) {
     final s = link.scopes;
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       children: [
         for (final p in vm.partnerProposals) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border.all(
-                color: p.status == 'pending' ? colors.alertAmber : colors.border,
-              ),
+              color: p.status == 'pending' ? colors.alertAmberMuted : colors.surface,
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   '${p.proposerDisplayName.toLowerCase()} · ${p.action} ${p.entityType.replaceAll('_', ' ')}',
-                  style: AppTypography.mono(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                  style: AppTypography.bodyMedium.copyWith(
+                    fontWeight: FontWeight.w600,
                     color: p.status == 'pending' ? colors.alertAmber : colors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   'status: ${p.status.toLowerCase()}',
                   style: AppTypography.sans(fontSize: 11.5, color: colors.textTertiary),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 ..._formatProposalLines(p.payloadJson).map(
                   (line) => Text(
                     line,
@@ -555,22 +643,28 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                   ),
                 ),
                 if (isOwner && p.status == 'pending') ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(48, 44),
-                            side: BorderSide(color: colors.alertRed),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            minimumSize: const Size(48, 40),
+                            side: BorderSide(color: colors.alertRed.withValues(alpha: 0.45)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           onPressed: () => vm.decideProposal(
                             ownerUserId: link.ownerUserId,
                             proposalId: p.id,
                             decision: 'reject',
                           ),
-                          child: Text('reject', style: AppTypography.mono(color: colors.alertRed)),
+                          child: Text(
+                            'reject',
+                            style: AppTypography.sans(
+                              fontWeight: FontWeight.w600,
+                              color: colors.alertRed,
+                            ),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -579,8 +673,9 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: colors.sage,
                             foregroundColor: colors.onPrimary,
-                            minimumSize: const Size(48, 44),
-                            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                            elevation: 0,
+                            minimumSize: const Size(48, 40),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           ),
                           onPressed: () => vm.decideProposal(
                             ownerUserId: link.ownerUserId,
@@ -589,8 +684,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                           ),
                           child: Text(
                             'approve',
-                            style: AppTypography.mono(
-                              fontWeight: FontWeight.w700,
+                            style: AppTypography.sans(
+                              fontWeight: FontWeight.w600,
                               color: colors.onPrimary,
                             ),
                           ),
@@ -604,30 +699,28 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
           ),
         ],
         if (isOwner) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
               color: colors.surface,
-              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               children: [
-                SwitchListTile(
+                _ScopeSwitchRow(
+                  label: 'direct apply mode',
+                  subtitle: 'off asks for approval first',
                   value: link.applyMode == 'direct',
-                  activeThumbColor: colors.alertAmber,
-                  title: Text(
-                    'direct apply mode (off = propose & approve)',
-                    style: AppTypography.mono(fontSize: 12.5, color: colors.textPrimary),
-                  ),
-                  onChanged: (v) => _updateScope(link, s, applyMode: v ? 'direct' : 'propose'),
+                  activeColor: colors.alertAmber,
+                  onChanged: (v) =>
+                      _updateScope(link, s, applyMode: v ? 'direct' : 'propose'),
                 ),
-                SwitchListTile(
+                Divider(height: 4, color: colors.textPrimary.withValues(alpha: 0.06)),
+                _ScopeSwitchRow(
+                  label: 'can manage medicines',
                   value: s.canManageMeds,
-                  activeThumbColor: colors.sage,
-                  title: Text(
-                    'can manage medicines',
-                    style: AppTypography.mono(fontSize: 12.5, color: colors.textPrimary),
-                  ),
+                  activeColor: colors.sage,
                   onChanged: (v) => _updateScope(
                     link,
                     PartnerScopes(
@@ -641,13 +734,11 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                     ),
                   ),
                 ),
-                SwitchListTile(
+                Divider(height: 4, color: colors.textPrimary.withValues(alpha: 0.06)),
+                _ScopeSwitchRow(
+                  label: 'can manage water target & meals',
                   value: s.canManageWaterSettings,
-                  activeThumbColor: colors.slateBlue,
-                  title: Text(
-                    'can manage water target & meals',
-                    style: AppTypography.mono(fontSize: 12.5, color: colors.textPrimary),
-                  ),
+                  activeColor: colors.slateBlue,
                   onChanged: (v) => _updateScope(
                     link,
                     PartnerScopes(
@@ -661,13 +752,11 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                     ),
                   ),
                 ),
-                SwitchListTile(
+                Divider(height: 4, color: colors.textPrimary.withValues(alpha: 0.06)),
+                _ScopeSwitchRow(
+                  label: 'can log doses & water on behalf',
                   value: s.canLogOnBehalf,
-                  activeThumbColor: colors.sage,
-                  title: Text(
-                    'can log doses & water on behalf',
-                    style: AppTypography.mono(fontSize: 12.5, color: colors.textPrimary),
-                  ),
+                  activeColor: colors.sage,
                   onChanged: (v) => _updateScope(
                     link,
                     PartnerScopes(
@@ -685,19 +774,21 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
             ),
           ),
         ],
-        const SizedBox(height: 20),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(double.infinity, 48),
-            side: BorderSide(color: colors.alertRed),
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-          ),
-          onPressed: () => _confirmAndRevoke(link),
-          child: Text(
-            'revoke partner link',
-            style: AppTypography.mono(
-              fontWeight: FontWeight.w700,
-              color: colors.alertRed,
+        const SizedBox(height: 18),
+        Center(
+          child: TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: colors.alertRed,
+              minimumSize: const Size(48, 40),
+            ),
+            onPressed: () => _confirmAndRevoke(link),
+            icon: const Icon(Icons.link_off_rounded, size: 17),
+            label: Text(
+              'revoke partner link',
+              style: AppTypography.sans(
+                fontWeight: FontWeight.w600,
+                color: colors.alertRed,
+              ),
             ),
           ),
         ),
@@ -707,43 +798,127 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
 
   Widget _buildLogsAndAuditTab(AppColorTokens colors, PartnerViewModel vm) {
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       children: [
         Text(
           'audit trail (${vm.auditLogs.length})',
-          style: AppTypography.labelMono.copyWith(color: colors.textSecondary),
+          style: AppTypography.sans(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: colors.textSecondary,
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         for (final entry in vm.auditLogs.take(30)) ...[
           Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: colors.surface,
-              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
               '${(entry['actor_display_name'] ?? 'user').toString().toLowerCase()} · ${entry['action']} ${entry['entity_type']}',
-              style: AppTypography.mono(fontSize: 12, color: colors.textPrimary),
+              style: AppTypography.bodySmall.copyWith(color: colors.textPrimary),
             ),
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Text(
           'dose logs (${vm.partnerDoseLogs.length})',
-          style: AppTypography.labelMono.copyWith(color: colors.textSecondary),
+          style: AppTypography.sans(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: colors.textSecondary,
+          ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         for (final dl in vm.partnerDoseLogs.take(40)) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              '${dl.medicineName.toLowerCase()} ${dl.dosage} ${dl.unit} · ${dl.action}',
-              style: AppTypography.mono(fontSize: 12, color: colors.textSecondary),
+          Container(
+            margin: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${dl.medicineName.toLowerCase()} · ${dl.dosage} ${dl.unit}',
+                    style: AppTypography.bodySmall.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+                Text(
+                  dl.action.toLowerCase(),
+                  style: AppTypography.mono(
+                    fontSize: 11,
+                    color: dl.action.toLowerCase() == 'taken'
+                        ? colors.sage
+                        : colors.textTertiary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ScopeSwitchRow extends StatelessWidget {
+  final String label;
+  final String? subtitle;
+  final bool value;
+  final Color activeColor;
+  final ValueChanged<bool> onChanged;
+
+  const _ScopeSwitchRow({
+    required this.label,
+    this.subtitle,
+    required this.value,
+    required this.activeColor,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: AppTypography.sans(
+                      fontSize: 11,
+                      color: colors.textTertiary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          CompactSwitch(
+            semanticLabel: label,
+            value: value,
+            activeTrackColor: activeColor,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -759,26 +934,29 @@ class _TabChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Expanded(
-      child: InkWell(
+      child: FocusableSurface(
+        semanticLabel: label,
+        semanticSelected: active,
+        shrinkWrap: false,
+        haptic: SurfaceHaptic.selection,
+        minHeight: 36,
+        borderRadius: BorderRadius.circular(10),
+        decoration: BoxDecoration(
+          color: active ? colors.surfaceElevated : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 42),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          decoration: BoxDecoration(
-            color: active ? colors.textPrimary : colors.surface,
-            border: Border.all(color: active ? colors.textPrimary : colors.border),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: AppTypography.sans(
+            fontSize: 11.5,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active ? colors.textPrimary : colors.textSecondary,
           ),
-          child: Text(
-            label,
-            style: AppTypography.mono(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: active ? colors.onPrimary : colors.textPrimary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ),
     );

@@ -53,8 +53,8 @@ class CompactChip extends StatelessWidget {
       child: AnimatedContainer(
         duration: animDuration,
         curve: Curves.easeOutCubic,
-        constraints: const BoxConstraints(minHeight: 30),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        constraints: const BoxConstraints(minHeight: 28),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -76,7 +76,7 @@ class CompactChip extends StatelessWidget {
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected ? activeColor : colors.textSecondary,
-                  height: 1.15,
+                  height: 1.1,
                 ),
               ),
             ),

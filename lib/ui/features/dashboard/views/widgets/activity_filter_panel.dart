@@ -26,44 +26,30 @@ class ActivityFilterPanel extends StatelessWidget {
 
     return Column(
       children: [
-        Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: colors.border),
-          ),
-          child: TextField(
-            controller: searchController,
-            onChanged: viewModel.setSearchQuery,
-            style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
-            decoration: InputDecoration(
-              labelText: 'search logs',
-              labelStyle: AppTypography.mono(fontSize: 11, color: colors.textTertiary),
-              floatingLabelBehavior: FloatingLabelBehavior.auto,
-              hintText: 'medicine, note, or amount...',
-              hintStyle: AppTypography.mono(fontSize: 12, color: colors.textTertiary),
-              prefixIcon: Icon(Icons.search, size: 17, color: colors.textTertiary),
-              suffixIcon: viewModel.searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: Icon(Icons.close, size: 16, color: colors.textTertiary),
-                      tooltip: 'Clear search filter',
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      onPressed: onClearSearch,
-                    )
-                  : null,
-              border: InputBorder.none,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            ),
+        TextField(
+          controller: searchController,
+          onChanged: viewModel.setSearchQuery,
+          style: AppTypography.bodyMedium.copyWith(color: colors.textPrimary),
+          decoration: InputDecoration(
+            hintText: 'search medicine, note, or ml',
+            hintStyle: AppTypography.sans(fontSize: 13, color: colors.textTertiary),
+            prefixIcon: Icon(Icons.search_rounded, size: 18, color: colors.textTertiary),
+            suffixIcon: viewModel.searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: Icon(Icons.close_rounded, size: 17, color: colors.textTertiary),
+                    tooltip: 'Clear search filter',
+                    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                    onPressed: onClearSearch,
+                  )
+                : null,
           ),
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
           decoration: BoxDecoration(
             color: colors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.border),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             children: [
@@ -75,21 +61,29 @@ class ActivityFilterPanel extends StatelessWidget {
                   accentColor: colors.slateBlue,
                 ),
               ),
-              Container(width: 1, height: 32, color: colors.border.withValues(alpha: 0.6)),
+              Container(
+                width: 1,
+                height: 30,
+                color: colors.textPrimary.withValues(alpha: 0.08),
+              ),
               Expanded(
                 child: ActivityStatCell(
-                  label: 'doses taken',
+                  label: 'taken',
                   value: '${viewModel.takenDoses}',
-                  icon: Icons.check,
+                  icon: Icons.check_rounded,
                   accentColor: colors.sage,
                 ),
               ),
-              Container(width: 1, height: 32, color: colors.border.withValues(alpha: 0.6)),
+              Container(
+                width: 1,
+                height: 30,
+                color: colors.textPrimary.withValues(alpha: 0.08),
+              ),
               Expanded(
                 child: ActivityStatCell(
-                  label: 'compliance',
+                  label: 'adherence',
                   value: compliance != null ? '$compliance%' : '--',
-                  icon: Icons.insights,
+                  icon: Icons.insights_rounded,
                   accentColor: compliance == null
                       ? colors.textTertiary
                       : (compliance >= 80 ? colors.sage : colors.alertAmber),
@@ -100,35 +94,36 @@ class ActivityFilterPanel extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(12),
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: colors.surface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: colors.border),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ActivityFilterRow(
                 label: 'range',
-                chips: Row(
+                chips: Wrap(
+                  spacing: 4,
+                  runSpacing: 0,
                   children: ['today', 'yesterday', 'this week', 'all time'].map((range) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ActivityFilterChipItem(
-                        label: range,
-                        isSelected: viewModel.selectedRange == range,
-                        selectedColor: colors.slateBlue,
-                        onTap: () => viewModel.setRange(range),
-                      ),
+                    return ActivityFilterChipItem(
+                      label: range,
+                      isSelected: viewModel.selectedRange == range,
+                      selectedColor: colors.slateBlue,
+                      onTap: () => viewModel.setRange(range),
                     );
                   }).toList(),
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               ActivityFilterRow(
                 label: 'type',
-                chips: Row(
+                chips: Wrap(
+                  spacing: 4,
+                  runSpacing: 0,
                   children: [
                     ActivityFilterChipItem(
                       label: 'all',
@@ -136,7 +131,6 @@ class ActivityFilterPanel extends StatelessWidget {
                       selectedColor: colors.sage,
                       onTap: () => viewModel.setType('all'),
                     ),
-                    const SizedBox(width: 6),
                     ActivityFilterChipItem(
                       label: 'water only',
                       isSelected: viewModel.selectedType == 'water only',
@@ -144,7 +138,6 @@ class ActivityFilterPanel extends StatelessWidget {
                       icon: Icons.water_drop_outlined,
                       onTap: () => viewModel.setType('water only'),
                     ),
-                    const SizedBox(width: 6),
                     ActivityFilterChipItem(
                       label: 'medicine only',
                       isSelected: viewModel.selectedType == 'medicine only',
@@ -155,10 +148,12 @@ class ActivityFilterPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               ActivityFilterRow(
                 label: 'status',
-                chips: Row(
+                chips: Wrap(
+                  spacing: 4,
+                  runSpacing: 0,
                   children: [
                     ActivityFilterChipItem(
                       label: 'all status',
@@ -166,28 +161,25 @@ class ActivityFilterPanel extends StatelessWidget {
                       selectedColor: colors.sage,
                       onTap: () => viewModel.setStatus('all status'),
                     ),
-                    const SizedBox(width: 6),
                     ActivityFilterChipItem(
                       label: 'taken',
                       isSelected: viewModel.selectedStatus == 'taken',
                       selectedColor: colors.sage,
-                      icon: Icons.check,
+                      icon: Icons.check_rounded,
                       onTap: () => viewModel.setStatus('taken'),
                     ),
-                    const SizedBox(width: 6),
                     ActivityFilterChipItem(
                       label: 'skipped',
                       isSelected: viewModel.selectedStatus == 'skipped',
                       selectedColor: colors.alertRed,
-                      icon: Icons.close,
+                      icon: Icons.close_rounded,
                       onTap: () => viewModel.setStatus('skipped'),
                     ),
-                    const SizedBox(width: 6),
                     ActivityFilterChipItem(
                       label: 'snoozed',
                       isSelected: viewModel.selectedStatus == 'snoozed',
                       selectedColor: colors.alertAmber,
-                      icon: Icons.snooze,
+                      icon: Icons.snooze_rounded,
                       onTap: () => viewModel.setStatus('snoozed'),
                     ),
                   ],

@@ -155,6 +155,7 @@ class _RemindersSoundScreenState extends State<RemindersSoundScreen> {
                     children: [
                       FocusableSurface(
                         semanticLabel: 'reminders not ringing help',
+                        shrinkWrap: false,
                         haptic: SurfaceHaptic.selection,
                         onTap: () => setState(() => _showHelp = !_showHelp),
                         child: Row(

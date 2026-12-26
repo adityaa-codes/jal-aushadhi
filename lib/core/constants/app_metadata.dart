@@ -18,10 +18,10 @@ class AppMetadata {
   static const String privacyPolicyUrl = 'https://jal-aushadhi.pages.dev/privacy';
 
   /// Semantic version matching the `version:` prefix in `pubspec.yaml`.
-  static const String version = '2.0.0';
+  static const String version = '2.0.1';
 
   /// Build number matching the `+` suffix in `pubspec.yaml`.
-  static const String buildNumber = '4';
+  static const String buildNumber = '5';
 
   /// Full version string with build number for About & diagnostics views.
   static const String versionWithBuild = '$version (build $buildNumber)';

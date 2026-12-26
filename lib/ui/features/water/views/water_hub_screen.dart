@@ -311,6 +311,7 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                             Expanded(
                               child: FocusableSurface(
                                 semanticLabel: 'log custom water amount',
+                                shrinkWrap: false,
                                 borderRadius: BorderRadius.circular(12),
                                 decoration: BoxDecoration(
                                   color: colors.surfaceElevated,
@@ -422,7 +423,9 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                           const SizedBox(width: 4),
                                           Flexible(
                                             child: Text(
-                                              '${slot.label.toLowerCase()} pause · ${slot.scheduledTime}',
+                                              (slot.bufferLabel ?? slot.label)
+                                                  .toLowerCase()
+                                                  .replaceAll(' digestion pause', ' pause'),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: AppTypography.mono(
@@ -447,15 +450,25 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
 
                             final logged = slot.isLogged;
                             final matchedLog = slot.matchedLog;
+                            final actionMl = slot.recommendedMl > 0
+                                ? slot.recommendedMl
+                                : (slot.baselineMl > 0
+                                    ? slot.baselineMl
+                                    : s.waterContainerMediumMl);
+                            final isMissed = slot.isMissed && !logged;
                             return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
+                              padding: const EdgeInsets.only(bottom: 4),
                               child: Row(
                                 children: [
                                   IconTileBadge(
                                     icon: logged
                                         ? Icons.check_rounded
                                         : Icons.water_drop_outlined,
-                                    color: logged ? colors.sage : colors.slateBlue,
+                                    color: logged
+                                        ? colors.sage
+                                        : (isMissed
+                                            ? colors.textTertiary
+                                            : colors.slateBlue),
                                     size: 30,
                                     iconSize: 15,
                                   ),
@@ -470,13 +483,15 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                           overflow: TextOverflow.ellipsis,
                                           style: AppTypography.bodySmall.copyWith(
                                             fontWeight: FontWeight.w600,
-                                            color: logged
+                                            color: logged || isMissed
                                                 ? colors.textSecondary
                                                 : colors.textPrimary,
                                           ),
                                         ),
                                         Text(
-                                          '${slot.scheduledTime} · ${slot.recommendedMl} ml',
+                                          isMissed
+                                              ? '${slot.scheduledTime} · earlier'
+                                              : '${slot.scheduledTime} · $actionMl ml',
                                           style: AppTypography.mono(
                                             fontSize: 11,
                                             color: colors.textTertiary,
@@ -506,19 +521,20 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                       key: ValueKey<bool>(logged),
                                       semanticLabel: logged
                                           ? 'undo ${slot.label}'
-                                          : 'log ${slot.recommendedMl} ml for ${slot.label}',
-                                      minHeight: 30,
+                                          : 'log $actionMl ml for ${slot.label}',
                                       scaleFactor: 0.94,
                                       borderRadius: BorderRadius.circular(999),
                                       decoration: BoxDecoration(
                                         color: logged
                                             ? colors.sageMuted
-                                            : colors.slateBlueMuted,
+                                            : (isMissed
+                                                ? colors.surfaceElevated
+                                                : colors.slateBlueMuted),
                                         borderRadius: BorderRadius.circular(999),
                                       ),
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
+                                        horizontal: 11,
+                                        vertical: 6,
                                       ),
                                       onTap: () {
                                         if (logged && matchedLog != null) {
@@ -526,20 +542,22 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                         } else {
                                           _logWater(
                                             vm,
-                                            slot.recommendedMl,
+                                            actionMl,
                                             mealContext: slot.label,
                                             timestamp: slot.scheduledAt,
                                           );
                                         }
                                       },
                                       child: Text(
-                                        logged ? 'done' : '+${slot.recommendedMl}',
+                                        logged ? 'done' : '+$actionMl',
                                         style: AppTypography.mono(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
                                           color: logged
                                               ? colors.sage
-                                              : colors.slateBlue,
+                                              : (isMissed
+                                                  ? colors.textSecondary
+                                                  : colors.slateBlue),
                                         ),
                                       ),
                                     ),
@@ -585,6 +603,7 @@ class _ContainerPill extends StatelessWidget {
     return Expanded(
       child: FocusableSurface(
         semanticLabel: 'log $label $ml ml. long press to edit size.',
+        shrinkWrap: false,
         scaleFactor: 0.94,
         haptic: SurfaceHaptic.tap,
         borderRadius: BorderRadius.circular(12),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../data/services/partner/sync_engine.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
+import '../../../core/widgets/focusable_surface.dart';
 import '../view_models/partner_view_model.dart';
 
 enum _AuthMode { signIn, createAccount, resetPassword }
@@ -48,8 +49,7 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
         return AlertDialog(
           backgroundColor: colors.surface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.zero,
-            side: BorderSide(color: colors.alertAmber),
+            borderRadius: BorderRadius.circular(18),
           ),
           title: Text(
             'existing cloud account',
@@ -57,28 +57,29 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
           ),
           content: Text(
             'this device has custom local rows. merge them into your cloud account or use cloud data only?',
-            style: AppTypography.mono(fontSize: 12.5, color: colors.textSecondary, height: 1.4),
+            style: AppTypography.bodySmall.copyWith(color: colors.textSecondary, height: 1.45),
           ),
           actions: [
             TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 42)),
               onPressed: () => Navigator.pop(ctx, false),
               child: Text(
                 'use cloud only',
-                style: AppTypography.mono(color: colors.textPrimary),
+                style: AppTypography.sans(color: colors.textPrimary),
               ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.slateBlue,
                 foregroundColor: colors.onPrimary,
-                minimumSize: const Size(48, 48),
-                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                elevation: 0,
+                minimumSize: const Size(48, 42),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(
                 'merge local rows',
-                style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                style: AppTypography.sans(fontWeight: FontWeight.w600, color: colors.onPrimary),
               ),
             ),
           ],
@@ -98,8 +99,7 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
           return AlertDialog(
             backgroundColor: colors.surface,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.zero,
-              side: BorderSide(color: colors.alertAmber),
+              borderRadius: BorderRadius.circular(18),
             ),
             title: Text(
               heading,
@@ -112,19 +112,18 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                 children: [
                   Text(
                     'we do not send reset emails. save this one-time code somewhere safe; losing both your password and this code locks your cloud account.',
-                    style: AppTypography.mono(
-                      fontSize: 12,
+                    style: AppTypography.bodySmall.copyWith(
                       color: colors.textSecondary,
-                      height: 1.4,
+                      height: 1.45,
                     ),
                   ),
                   const SizedBox(height: 12),
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: colors.surfaceElevated,
-                      border: Border.all(color: colors.alertAmber),
+                      color: colors.alertAmberMuted,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: SelectableText(
                       recoveryCode,
@@ -143,9 +142,9 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
             actions: [
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  side: BorderSide(color: colors.slateBlue),
-                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                  minimumSize: const Size(48, 42),
+                  side: BorderSide(color: colors.slateBlue.withValues(alpha: 0.45)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: recoveryCode));
@@ -153,20 +152,24 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                 },
                 child: Text(
                   copied ? 'copied' : 'copy code',
-                  style: AppTypography.mono(color: colors.slateBlueLight),
+                  style: AppTypography.sans(
+                    fontWeight: FontWeight.w600,
+                    color: colors.slateBlue,
+                  ),
                 ),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.sage,
                   foregroundColor: colors.onPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                  elevation: 0,
+                  minimumSize: const Size(48, 42),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'i saved it',
-                  style: AppTypography.mono(fontWeight: FontWeight.w700, color: colors.onPrimary),
+                  style: AppTypography.sans(fontWeight: FontWeight.w600, color: colors.onPrimary),
                 ),
               ),
             ],
@@ -265,32 +268,33 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
     final colors = AppColors.of(context);
     return InputDecoration(
       hintText: hint,
-      hintStyle: AppTypography.mono(color: colors.textTertiary),
+      hintStyle: AppTypography.sans(fontSize: 13, color: colors.textTertiary),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: colors.surface,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: colors.border),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: colors.border),
-      ),
     );
   }
 
   Widget _modeButton(BuildContext context, _AuthMode mode, String label) {
+    return Expanded(child: _modeButtonWide(context, mode, label));
+  }
+
+  Widget _modeButtonWide(BuildContext context, _AuthMode mode, String label) {
     final colors = AppColors.of(context);
     final selected = _mode == mode;
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        backgroundColor: selected ? colors.slateBlueMuted : colors.surface,
-        minimumSize: const Size(48, 48),
-        side: BorderSide(color: selected ? colors.slateBlue : colors.border),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+    return FocusableSurface(
+      semanticLabel: label,
+      semanticSelected: selected,
+      shrinkWrap: false,
+      haptic: SurfaceHaptic.selection,
+      minHeight: 36,
+      borderRadius: BorderRadius.circular(10),
+      decoration: BoxDecoration(
+        color: selected ? colors.surfaceElevated : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
       ),
-      onPressed: () {
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      onTap: () {
         setState(() {
           _mode = mode;
           _localValidationError = null;
@@ -298,10 +302,13 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
       },
       child: Text(
         label,
-        style: AppTypography.mono(
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTypography.sans(
           fontSize: 12,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          color: selected ? colors.slateBlueLight : colors.textSecondary,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? colors.textPrimary : colors.textSecondary,
         ),
       ),
     );
@@ -340,16 +347,16 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: colors.alertAmberMuted,
-                      border: Border.all(color: colors.alertAmber),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       'requires internet',
-                      style: AppTypography.mono(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                      style: AppTypography.sans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                         color: colors.alertAmber,
                       ),
                     ),
@@ -360,38 +367,51 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: colors.alertAmberMuted,
-                    border: Border.all(color: colors.alertAmber),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
                     'partner mode stores schedules and logs on cloudflare d1 (tls + at-rest, not end-to-end encrypted). emails are unverified and fcm sends opaque wakeup ids only. offline mode stays 100% local.',
-                    style: AppTypography.mono(
-                      fontSize: 12,
+                    style: AppTypography.bodySmall.copyWith(
                       color: colors.textPrimary,
-                      height: 1.4,
+                      height: 1.45,
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _modeButton(context, _AuthMode.signIn, 'sign in'),
-                    _modeButton(context, _AuthMode.createAccount, 'create account'),
-                    _modeButton(context, _AuthMode.resetPassword, 'reset'),
-                  ],
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: MediaQuery.textScalerOf(context).scale(1.0) > 1.35
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _modeButtonWide(context, _AuthMode.signIn, 'sign in'),
+                            _modeButtonWide(context, _AuthMode.createAccount, 'create account'),
+                            _modeButtonWide(context, _AuthMode.resetPassword, 'reset'),
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            _modeButton(context, _AuthMode.signIn, 'sign in'),
+                            _modeButton(context, _AuthMode.createAccount, 'create account'),
+                            _modeButton(context, _AuthMode.resetPassword, 'reset'),
+                          ],
+                        ),
                 ),
                 const SizedBox(height: 14),
                 if (error != null) ...[
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: colors.alertRedMuted,
-                      border: Border.all(color: colors.alertRed),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      error,
-                      style: AppTypography.mono(fontSize: 12, color: colors.alertRed),
+                      error.toLowerCase(),
+                      style: AppTypography.bodySmall.copyWith(color: colors.alertRed),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -462,8 +482,7 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                   Material(
                     color: colors.surface,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.zero,
-                      side: BorderSide(color: colors.border),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(10),
@@ -512,15 +531,17 @@ class _PartnerAuthScreenState extends State<PartnerAuthScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.slateBlue,
                     foregroundColor: colors.onPrimary,
-                    minimumSize: const Size(double.infinity, 48),
-                    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+                    elevation: 0,
+                    minimumSize: const Size(double.infinity, 44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: vm.isSyncing ? null : () => _submit(),
                   child: Text(
                     primaryLabel,
                     textAlign: TextAlign.center,
-                    style: AppTypography.mono(
-                      fontWeight: FontWeight.w700,
+                    style: AppTypography.sans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
                       color: colors.onPrimary,
                     ),
                   ),

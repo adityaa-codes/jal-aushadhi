@@ -63,6 +63,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
       context,
       message: 'log removed (-${item.amountMl ?? 0}ml)',
       accentColor: colors.slateBlue,
+      haptic: FeedbackHaptic.selection,
     );
   }
 
@@ -74,8 +75,9 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     final colors = AppColors.of(context);
     AppFeedback.show(
       context,
-      message: '↺ ${item.medicineName ?? "dose"} cleared',
+      message: 'cleared ${item.medicineName ?? "dose"}',
       accentColor: colors.sage,
+      haptic: FeedbackHaptic.selection,
     );
   }
 
@@ -175,12 +177,12 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
   PreferredSizeWidget _buildAppBar(AppColorTokens colors, int totalCount) {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     return AppBar(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.background,
       elevation: 0,
       scrolledUnderElevation: 0,
       toolbarHeight: textScale > 1.3 ? 52 * textScale : kToolbarHeight,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back, color: colors.textPrimary, size: 20),
+        icon: Icon(Icons.arrow_back_rounded, color: colors.textPrimary, size: 20),
         tooltip: 'Back',
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         onPressed: () => Navigator.of(context).pop(),
@@ -194,7 +196,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
               'intake log',
               maxLines: textScale > 1.3 ? 2 : 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.headlineMedium.copyWith(
+              style: AppTypography.headlineSmall.copyWith(
                 color: colors.textPrimary,
               ),
             ),
@@ -205,7 +207,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
             overflow: TextOverflow.ellipsis,
             style: AppTypography.mono(
               fontSize: 11.5,
-              color: colors.textSecondary,
+              color: colors.textTertiary,
             ),
           ),
         ],
@@ -213,7 +215,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
       actions: [
         IconButton(
           tooltip: 'doctor pdf',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: () {
             Navigator.push<void>(
               context,
@@ -222,48 +224,49 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
               ),
             );
           },
-          icon: Icon(
-            Icons.picture_as_pdf_outlined,
-            size: 19,
-            color: colors.textSecondary,
+          icon: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.picture_as_pdf_outlined,
+              size: 17,
+              color: colors.textSecondary,
+            ),
           ),
         ),
         if (_viewModel.hasActiveFilters)
           Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Tooltip(
-              message: 'Clear all active filters',
-              excludeFromSemantics: true,
+            padding: const EdgeInsets.only(right: 10),
+            child: Center(
               child: TactilePressable(
                 semanticLabel: 'Clear all active filters',
                 onTap: _resetFilters,
                 child: Container(
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
                   ),
-                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: colors.surfaceElevated,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: colors.border),
+                    color: colors.alertAmberMuted,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.filter_alt_off,
+                        Icons.filter_alt_off_rounded,
                         size: 12,
                         color: colors.alertAmber,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         'clear',
-                        style: AppTypography.mono(
+                        style: AppTypography.sans(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: colors.alertAmber,
@@ -276,10 +279,6 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
             ),
           ),
       ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: Container(height: 1, color: colors.border),
-      ),
     );
   }
 }
