@@ -15,6 +15,9 @@ class AppTypography {
 
   static bool useGoogleFonts = true;
 
+  /// Optional sans font family override (e.g. `'Roboto'` in headless screenshot tools).
+  static String? sansFontFamily;
+
   /// Monospace text style for numbers, metrics, chips, timestamps, and badges.
   static TextStyle mono({
     double fontSize = 13.5,
@@ -43,6 +46,7 @@ class AppTypography {
     double? height = 1.4,
   }) {
     return TextStyle(
+      fontFamily: sansFontFamily,
       fontSize: fontSize,
       fontWeight: fontWeight,
       color: color,

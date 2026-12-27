@@ -36,8 +36,10 @@ Future<void> _loadFont(String family, List<String> paths) async {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    // Keep true so AppTypography uses the bundled SpaceMono font family instead of 'monospace'.
+    // Keep true so AppTypography uses SpaceMono and bind sans text to Roboto
+    // instead of the flutter_test Ahem fallback when fontFamily is null.
     AppTypography.useGoogleFonts = true;
+    AppTypography.sansFontFamily = 'Roboto';
 
     final flutterRoot =
         Platform.environment['FLUTTER_ROOT'] ?? '/opt/homebrew/share/flutter';
