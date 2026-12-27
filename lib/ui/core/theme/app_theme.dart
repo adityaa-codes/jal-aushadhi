@@ -48,8 +48,16 @@ class AppTheme {
         headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.darkTextPrimary),
         bodyMedium: AppTypography.bodyMedium.copyWith(color: AppColors.darkTextPrimary),
         bodySmall: AppTypography.bodySmall.copyWith(color: AppColors.darkTextSecondary),
-        labelLarge: AppTypography.labelMono.copyWith(color: AppColors.darkTextPrimary),
-        labelMedium: AppTypography.labelMono.copyWith(color: AppColors.darkTextSecondary),
+        labelLarge: AppTypography.sans(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.darkTextPrimary,
+        ),
+        labelMedium: AppTypography.sans(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: AppColors.darkTextSecondary,
+        ),
         labelSmall: AppTypography.microBadge.copyWith(color: AppColors.darkTextSecondary),
       ),
       cardTheme: CardThemeData(
@@ -140,15 +148,6 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.iOS: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.linux: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.macOS: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.windows: ClinicalPageTransitionsBuilder(),
-        },
-      ),
     );
   }
 
@@ -195,8 +194,16 @@ class AppTheme {
         headlineSmall: AppTypography.headlineSmall.copyWith(color: AppColors.lightTextPrimary),
         bodyMedium: AppTypography.bodyMedium.copyWith(color: AppColors.lightTextPrimary),
         bodySmall: AppTypography.bodySmall.copyWith(color: AppColors.lightTextSecondary),
-        labelLarge: AppTypography.labelMono.copyWith(color: AppColors.lightTextPrimary),
-        labelMedium: AppTypography.labelMono.copyWith(color: AppColors.lightTextSecondary),
+        labelLarge: AppTypography.sans(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.lightTextPrimary,
+        ),
+        labelMedium: AppTypography.sans(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+          color: AppColors.lightTextSecondary,
+        ),
         labelSmall: AppTypography.microBadge.copyWith(color: AppColors.lightTextSecondary),
       ),
       cardTheme: CardThemeData(
@@ -287,15 +294,6 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.iOS: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.linux: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.macOS: ClinicalPageTransitionsBuilder(),
-          TargetPlatform.windows: ClinicalPageTransitionsBuilder(),
-        },
-      ),
     );
   }
 
@@ -304,14 +302,15 @@ class AppTheme {
     required Color focusBorderColor,
   }) {
     return ButtonStyle(
+      elevation: const WidgetStatePropertyAll<double>(0),
       minimumSize: const WidgetStatePropertyAll<Size>(Size(48, 40)),
       padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-        EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
       visualDensity: VisualDensity.standard,
       tapTargetSize: MaterialTapTargetSize.padded,
       shape: WidgetStatePropertyAll<OutlinedBorder>(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.focused) ||
@@ -348,49 +347,6 @@ class AppTheme {
       ),
       trackOutlineWidth: WidgetStateProperty.resolveWith<double>(
         (states) => states.contains(WidgetState.focused) ? 2.0 : 1.0,
-      ),
-    );
-  }
-}
-
-/// Tactile, brutalist clinical page transitions builder featuring a subtle elevation
-/// vertical slide combined with an organic fade-in/fade-out for pushed routes.
-class ClinicalPageTransitionsBuilder extends PageTransitionsBuilder {
-  const ClinicalPageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return child;
-    }
-    final curvedAnimation = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final secondaryCurved = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-
-    return SlideTransition(
-      position: Tween<Offset>(
-        begin: const Offset(0.0, 0.035),
-        end: Offset.zero,
-      ).animate(curvedAnimation),
-      child: FadeTransition(
-        opacity: Tween<double>(begin: 0.0, end: 1.0).animate(curvedAnimation),
-        child: FadeTransition(
-          opacity: Tween<double>(begin: 1.0, end: 0.90).animate(secondaryCurved),
-          child: child,
-        ),
       ),
     );
   }

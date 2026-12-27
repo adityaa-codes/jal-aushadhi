@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import '../../../core/widgets/focusable_surface.dart';
+import '../../../core/widgets/icon_tile_badge.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_typography.dart';
 
@@ -24,10 +25,10 @@ class WebUnsupportedApp extends StatelessWidget {
       title: 'jal aushadhi',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      themeMode: ThemeMode.system,
       themeAnimationDuration: disableAnimations
           ? Duration.zero
-          : const Duration(milliseconds: 280),
+          : AppMotion.guardFade,
       home: const _WebUnsupportedScreen(),
     );
   }
@@ -51,8 +52,7 @@ class _WebUnsupportedScreen extends StatelessWidget {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: colors.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colors.border),
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -60,12 +60,13 @@ class _WebUnsupportedScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.shield_outlined,
-                          size: 24,
+                        IconTileBadge(
+                          icon: Icons.shield_outlined,
                           color: colors.slateBlue,
+                          size: 40,
+                          iconSize: 20,
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Semantics(
                             header: true,
@@ -89,9 +90,9 @@ class _WebUnsupportedScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Text(
                       'browser sandboxes do not provide native sqlite persistence or encrypted keychain unlock. install on android, ios, macos, linux, or windows.',
-                      style: AppTypography.mono(
-                        fontSize: 12,
+                      style: AppTypography.bodySmall.copyWith(
                         color: colors.textTertiary,
+                        height: 1.45,
                       ),
                     ),
                   ],
@@ -169,10 +170,10 @@ class _DatabaseRecoveryAppState extends State<DatabaseRecoveryApp> {
       title: 'jal aushadhi',
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.dark,
+      themeMode: ThemeMode.system,
       themeAnimationDuration: disableAnimations
           ? Duration.zero
-          : const Duration(milliseconds: 280),
+          : AppMotion.guardFade,
       home: Builder(
         builder: (ctx) {
           final colors = AppColors.of(ctx);
@@ -188,8 +189,7 @@ class _DatabaseRecoveryAppState extends State<DatabaseRecoveryApp> {
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: colors.alertRed.withValues(alpha: 0.6)),
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -197,8 +197,14 @@ class _DatabaseRecoveryAppState extends State<DatabaseRecoveryApp> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.storage_rounded, size: 24, color: colors.alertRed),
-                              const SizedBox(width: 10),
+                              IconTileBadge(
+                                icon: Icons.storage_rounded,
+                                color: colors.alertRed,
+                                backgroundColor: colors.alertRedMuted,
+                                size: 40,
+                                iconSize: 20,
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Semantics(
                                   header: true,
@@ -224,9 +230,8 @@ class _DatabaseRecoveryAppState extends State<DatabaseRecoveryApp> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: colors.surfaceElevated,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: colors.border),
+                              color: colors.alertRedMuted,
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               _errorMessage,
@@ -240,24 +245,31 @@ class _DatabaseRecoveryAppState extends State<DatabaseRecoveryApp> {
                             const SizedBox(height: 16),
                             SizedBox(
                               width: double.infinity,
-                              child: OutlinedButton(
-                                style: outlinedFocusStyle(
-                                  colors: colors,
-                                  restBorderColor: colors.border,
-                                  foregroundColor: colors.textPrimary,
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: colors.slateBlue,
+                                  foregroundColor: colors.onPrimary,
                                 ),
                                 onPressed: _isRetrying ? null : _handleRetry,
                                 child: _isRetrying
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 18,
                                         height: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
+                                          color: colors.onPrimary,
                                           semanticsLabel:
                                               'Retrying database open',
                                         ),
                                       )
-                                    : const Text('retry opening vault'),
+                                    : Text(
+                                        'retry opening vault',
+                                        style: AppTypography.sans(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.onPrimary,
+                                        ),
+                                      ),
                               ),
                             ),
                           ],

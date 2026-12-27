@@ -18,7 +18,7 @@ import 'dialogs/vault_dialogs.dart';
 import 'reminders_sound_screen.dart';
 
 /// Lean v2 `settings` hub: 4 icon rows, inline `app lock` switch, inline theme pill,
-/// `about & safety` with `load sample data`, and quiet local-storage footer.
+/// `about & safety`, and quiet local-storage footer.
 class SettingsScreen extends StatefulWidget {
   final SettingsViewModel viewModel;
   final AppDependencies? dependencies;
@@ -112,9 +112,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context, _) {
         final vm = widget.viewModel;
         final colors = AppColors.of(context);
-        final partnerActive =
-            (widget.partnerVm?.syncState.isOnlineMode ?? false) ||
-                (widget.partnerVm?.activeLinkCount ?? 0) > 0;
+        final linkedCount = widget.partnerVm?.activeLinkCount ?? 0;
+        final isOnline = widget.partnerVm?.syncState.isOnlineMode ?? false;
+        final partnerStatus = linkedCount > 0
+            ? '$linkedCount linked'
+            : (isOnline ? 'online' : 'off');
 
         return Scaffold(
           body: SafeArea(
@@ -235,6 +237,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   widget.onVaultWiped?.call();
                                 },
                               ),
+                              onCopyDiagnostics: widget.partnerVm != null && isOnline
+                                  ? widget.partnerVm!.copyRedactedDiagnostics
+                                  : null,
                             ),
                           ),
                         ),
@@ -244,7 +249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         icon: Icons.group_outlined,
                         color: colors.slateBlue,
                         title: 'partner sharing',
-                        trailingText: partnerActive ? 'on' : 'off',
+                        trailingText: partnerStatus,
                         onTap: () async {
                           final pVm = widget.partnerVm ??
                               PartnerViewModel(dependencies: _deps);
@@ -283,21 +288,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             color: colors.textTertiary,
                           ),
                         ),
-                      ),
-                      _CompactLinkRow(
-                        icon: Icons.science_outlined,
-                        label: 'load sample data',
-                        onTap: () async {
-                          await vm.loadSampleData();
-                          if (!context.mounted) return;
-                          widget.onVaultRestored?.call();
-                          AppFeedback.show(
-                            context,
-                            message: 'sample data loaded',
-                            icon: Icons.check_rounded,
-                            accentColor: colors.sage,
-                          );
-                        },
                       ),
                       _CompactLinkRow(
                         icon: Icons.auto_awesome_outlined,

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 import '../theme/app_typography.dart';
 import 'tactile_pressable.dart';
 
@@ -95,7 +96,6 @@ class DoseToggleGroup extends StatelessWidget {
     required Color inactiveFg,
     required VoidCallback onTap,
   }) {
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final actionVerb = label == 'taken'
         ? 'Mark'
@@ -111,9 +111,7 @@ class DoseToggleGroup extends StatelessWidget {
         scaleFactor: 0.94,
         semanticLabel: semanticLabel,
         child: AnimatedContainer(
-          duration: disableAnimations
-              ? Duration.zero
-              : const Duration(milliseconds: 140),
+          duration: AppMotion.durationOf(context, AppMotion.fast),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
           decoration: BoxDecoration(

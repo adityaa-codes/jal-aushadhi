@@ -36,18 +36,29 @@ void showConfirmClearDialog(
                     style: AppTypography.bodySmall.copyWith(
                       fontSize: 13.5,
                       height: 1.45,
-                      color: colors.textPrimary,
+                      color: colors.textSecondary,
                     ),
                   ),
                   if (inlineError != null) ...[
                     const SizedBox(height: 10),
                     Semantics(
                       liveRegion: true,
-                      child: Text(
-                        inlineError!,
-                        style: AppTypography.mono(
-                          fontSize: 12,
-                          color: colors.alertRed,
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.alertRedMuted,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          inlineError!.toLowerCase(),
+                          style: AppTypography.sans(
+                            fontSize: 12,
+                            color: colors.alertRed,
+                          ),
                         ),
                       ),
                     ),
@@ -56,12 +67,12 @@ void showConfirmClearDialog(
               ),
               actions: [
                 TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: isWiping ? null : () => Navigator.pop(ctx),
                   child: Text(
                     'cancel',
-                    style: AppTypography.mono(
-                      fontSize: 13,
+                    style: AppTypography.sans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
                       color: colors.textSecondary,
                     ),
                   ),
@@ -70,14 +81,6 @@ void showConfirmClearDialog(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.alertRed,
                     foregroundColor: colors.onPrimary,
-                    minimumSize: const Size(48, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
                   ),
                   onPressed: isWiping
                       ? null
@@ -113,9 +116,9 @@ void showConfirmClearDialog(
                         )
                       : Text(
                           'clear everything',
-                          style: AppTypography.mono(
+                          style: AppTypography.sans(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: colors.onPrimary,
                           ),
                         ),

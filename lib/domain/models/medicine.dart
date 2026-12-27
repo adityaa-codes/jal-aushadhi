@@ -2,6 +2,15 @@ import 'clock_time.dart';
 import 'domain_bounds.dart';
 
 class Medicine {
+  static const List<String> formats = ['pill', 'capsule', 'drops', 'syrup'];
+  static const String freqDaily = 'daily';
+  static const String freqWeekdays = 'weekdays';
+  static const String freqWeekends = 'weekends';
+  static const String freqTwice = 'twice';
+  static const String freqAsNeeded = 'as needed';
+  static const String defaultOmittedDosage = '1';
+  static const String defaultOmittedUnit = 'dose';
+
   final String id;
   final String name;
   final String dosage;
@@ -148,6 +157,17 @@ class Medicine {
     final days = estimatedDaysLeft;
     return days != null ? '${days}d' : 'prn';
   }
+
+  /// True when an explicit dose/strength was provided instead of the omitted-dose placeholder.
+  bool get hasExplicitDose =>
+      !(dosage.trim() == defaultOmittedDosage &&
+          unit.trim().toLowerCase() == defaultOmittedUnit);
+
+  /// Short lowercase dose label, or empty string when dose was left optional.
+  String get displayDose => hasExplicitDose ? '$dosage $unit' : '';
+
+  /// Compact meal timing label with trailing `food` stripped for tight list rows.
+  String get shortFoodTiming => foodTiming.toLowerCase().replaceAll(' food', '');
 
   double get stockProgress => totalQuantity > 0 ? (currentStock / totalQuantity).clamp(0.0, 1.0) : 0.0;
 

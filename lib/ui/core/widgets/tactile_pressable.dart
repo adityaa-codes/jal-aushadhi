@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../data/services/vibration_service.dart';
 import '../theme/app_colors.dart';
 import 'vibration_scope.dart';
 
-/// Tactile, keyboard- and switch-accessible interactive container with visible focus ring.
+/// Accessible interactive container with crisp press highlight, press-down haptics,
+/// keyboard Enter/Space support, and a 2px focus ring (no rubbery scale/opacity lag).
 class TactilePressable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -20,7 +21,7 @@ class TactilePressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.onLongPress,
-    this.scaleFactor = 0.96,
+    this.scaleFactor = 1.0,
     this.enableHaptics = true,
     this.vibrationService,
     this.onHaptic,
@@ -31,38 +32,10 @@ class TactilePressable extends StatefulWidget {
   State<TactilePressable> createState() => _TactilePressableState();
 }
 
-class _TactilePressableState extends State<TactilePressable>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<double> _opacityAnimation;
+class _TactilePressableState extends State<TactilePressable> {
   bool _isFocused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 60),
-      reverseDuration: const Duration(milliseconds: 140),
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: widget.scaleFactor).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeIn,
-        reverseCurve: Curves.easeOutBack,
-      ),
-    );
-    _opacityAnimation = Tween<double>(begin: 1.0, end: 0.88).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.linear),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  bool _isPressed = false;
+  bool _hapticFiredForPress = false;
 
   void _playTapHaptic() {
     if (!widget.enableHaptics) return;
@@ -86,38 +59,38 @@ class _TactilePressableState extends State<TactilePressable>
 
   void _triggerTap({bool fromKeyboard = false}) {
     if (widget.onTap == null) return;
-    if (fromKeyboard) {
+    if (fromKeyboard || !_hapticFiredForPress) {
       _playTapHaptic();
     }
+    _hapticFiredForPress = false;
     widget.onTap!();
   }
 
   void _onTapDown(TapDownDetails details) {
     if (widget.onTap == null) return;
+    _hapticFiredForPress = true;
     _playTapHaptic();
-    if (!MediaQuery.disableAnimationsOf(context)) {
-      _controller.forward();
+    if (!_isPressed) {
+      setState(() => _isPressed = true);
     }
   }
 
   void _onTapUp(TapUpDetails details) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.value = 0.0;
-    } else {
-      _controller.reverse();
+    if (_isPressed) {
+      setState(() => _isPressed = false);
     }
   }
 
   void _onTapCancel() {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.value = 0.0;
-    } else {
-      _controller.reverse();
+    _hapticFiredForPress = false;
+    if (_isPressed) {
+      setState(() => _isPressed = false);
     }
   }
 
   void _handleLongPress() {
     if (widget.onLongPress == null) return;
+    _hapticFiredForPress = false;
     _playSelectionHaptic();
     widget.onLongPress!();
   }
@@ -139,7 +112,7 @@ class _TactilePressableState extends State<TactilePressable>
     }
 
     final colors = AppColors.of(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Widget content = GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -147,23 +120,18 @@ class _TactilePressableState extends State<TactilePressable>
       onTapDown: _onTapDown,
       onTapUp: _onTapUp,
       onTapCancel: _onTapCancel,
-      onTap: widget.onTap,
+      onTap: widget.onTap == null ? null : _triggerTap,
       onLongPress: widget.onLongPress == null ? null : _handleLongPress,
-      child: disableAnimations
-          ? widget.child
-          : AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _scaleAnimation.value,
-                  child: Opacity(
-                    opacity: _opacityAnimation.value,
-                    child: child,
-                  ),
-                );
-              },
+      child: _isPressed
+          ? DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                color: colors.textPrimary.withValues(alpha: isDark ? 0.10 : 0.07),
+                borderRadius: BorderRadius.circular(8),
+              ),
               child: widget.child,
-            ),
+            )
+          : widget.child,
     );
 
     if (_isFocused) {
@@ -178,7 +146,7 @@ class _TactilePressableState extends State<TactilePressable>
     }
 
     return FocusableActionDetector(
-      enabled: widget.onTap != null || widget.onLongPress != null,
+      enabled: isEnabled,
       mouseCursor: SystemMouseCursors.click,
       onShowFocusHighlight: (focused) {
         if (_isFocused != focused) {
@@ -199,7 +167,7 @@ class _TactilePressableState extends State<TactilePressable>
       },
       child: Semantics(
         button: true,
-        enabled: widget.onTap != null || widget.onLongPress != null,
+        enabled: isEnabled,
         label: widget.semanticLabel,
         excludeSemantics: widget.semanticLabel != null,
         onTap: widget.onTap == null ? null : () => _triggerTap(),

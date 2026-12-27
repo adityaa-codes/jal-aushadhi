@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/di/app_dependencies.dart';
+import '../../../../domain/models/medicine.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
@@ -8,6 +9,7 @@ import '../../../core/widgets/vibration_scope.dart';
 import '../../dashboard/view_models/dashboard_view_model.dart';
 import '../../dashboard/views/dashboard_screen.dart';
 import '../../medicine/view_models/medicine_view_model.dart';
+import '../../medicine/views/medicine_detail_screen.dart';
 import '../../medicine/views/medicine_locker_screen.dart';
 import '../../partner/view_models/partner_view_model.dart';
 import '../../settings/view_models/settings_view_model.dart';
@@ -80,6 +82,7 @@ class _MainShellScreenState extends State<MainShellScreen>
         partnerVm: _partnerVm,
         onNavigateToMeds: () => _shellVm.selectTab(1),
         onNavigateToWater: () => _shellVm.selectTab(2),
+        onOpenMedicineDetail: _openMedicineDetail,
       ),
       MedicineLockerScreen(
         key: const PageStorageKey('medicine_screen_tab'),
@@ -103,8 +106,26 @@ class _MainShellScreenState extends State<MainShellScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _shellVm.initializeAfterFirstFrame();
+        _partnerVm.loadLocalState();
       }
     });
+  }
+
+  Future<void> _openMedicineDetail(Medicine med) async {
+    final nav = _shellNavigatorKey.currentState;
+    if (nav == null) return;
+    await nav.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MedicineDetailScreen(
+          medicine: med,
+          viewModel: _shellVm.medicineVm,
+          userSettings: _shellVm.settingsVm.settings,
+        ),
+      ),
+    );
+    if (mounted) {
+      await _shellVm.dashboardVm.loadDashboard();
+    }
   }
 
   @override
@@ -127,14 +148,10 @@ class _MainShellScreenState extends State<MainShellScreen>
       vibrationService: _shellVm.dependencies.vibrationService,
       child: ListenableBuilder(
         listenable: Listenable.merge([
-          _shellVm.dependencies.themeController,
-          _shellVm,
-          _shellVm.settingsVm,
           _shellVm.vaultLockVm,
-          _partnerVm,
+          _shellVm.settingsVm,
         ]),
         builder: (context, _) {
-          final colors = AppColors.of(context);
           final shellNavigator = _shellVm.hasMountedAuthenticatedShell
               ? NavigatorPopHandler(
                   onPopWithResult: (Object? _) {
@@ -143,7 +160,7 @@ class _MainShellScreenState extends State<MainShellScreen>
                   child: Navigator(
                     key: _shellNavigatorKey,
                     onGenerateRoute: (_) => MaterialPageRoute<void>(
-                      builder: (_) => _buildShellScaffold(colors),
+                      builder: (_) => _buildShellScaffold(),
                     ),
                   ),
                 )
@@ -173,83 +190,118 @@ class _MainShellScreenState extends State<MainShellScreen>
     );
   }
 
-  Widget _buildShellScaffold(AppColorTokens colors) {
-    final tabDuration = AppMotion.durationOf(context, AppMotion.fast);
-    return Scaffold(
-      body: FocusTraversalGroup(
-        child: TweenAnimationBuilder<double>(
-          key: ValueKey<int>(_shellVm.currentIndex),
-          tween: Tween<double>(begin: 0.0, end: 1.0),
-          duration: tabDuration,
-          curve: AppMotion.curve,
-          builder: (context, t, child) => Opacity(
-            opacity: 0.86 + (0.14 * t),
-            child: Transform.translate(
-              offset: Offset(0, (1.0 - t) * 6),
-              child: child,
+  Widget _buildShellScaffold() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _shellVm.dependencies.themeController,
+        _shellVm,
+      ]),
+      builder: (context, _) {
+        final colors = AppColors.of(context);
+        final currentIndex = _shellVm.currentIndex;
+        final activeTabColor = switch (currentIndex) {
+          1 || 3 => colors.sage,
+          _ => colors.slateBlue,
+        };
+        final tabDuration = AppMotion.durationOf(
+          context,
+          AppMotion.tabTransition,
+        );
+
+        return Scaffold(
+          body: FocusTraversalGroup(
+            child: IndexedStack(
+              index: currentIndex,
+              children: _screens,
             ),
           ),
-          child: IndexedStack(
-            index: _shellVm.currentIndex,
-            children: _screens,
-          ),
-        ),
-      ),
-      bottomNavigationBar: FocusTraversalGroup(
-        child: Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            border: Border(
-              top: BorderSide(
-                color: colors.textPrimary.withValues(alpha: 0.06),
-                width: 1,
+          bottomNavigationBar: FocusTraversalGroup(
+            child: Container(
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border(
+                  top: BorderSide(
+                    color: colors.textPrimary.withValues(alpha: 0.06),
+                    width: 1,
+                  ),
+                ),
+              ),
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final tabWidth = constraints.maxWidth / 4;
+                      return Stack(
+                        children: [
+                          AnimatedPositioned(
+                            duration: tabDuration,
+                            curve: AppMotion.curve,
+                            left: tabWidth * currentIndex,
+                            top: 0,
+                            bottom: 0,
+                            width: tabWidth,
+                            child: IgnorePointer(
+                              child: AnimatedContainer(
+                                duration: tabDuration,
+                                curve: AppMotion.curve,
+                                decoration: BoxDecoration(
+                                  color: activeTabColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              _ShellNavItem(
+                                index: 0,
+                                label: 'today',
+                                icon: Icons.today_outlined,
+                                selectedIcon: Icons.today_rounded,
+                                activeColor: colors.slateBlue,
+                                isSelected: currentIndex == 0,
+                                onTap: () => _shellVm.selectTab(0),
+                              ),
+                              _ShellNavItem(
+                                index: 1,
+                                label: 'meds',
+                                icon: Icons.medication_outlined,
+                                selectedIcon: Icons.medication_rounded,
+                                activeColor: colors.sage,
+                                isSelected: currentIndex == 1,
+                                onTap: () => _shellVm.selectTab(1),
+                              ),
+                              _ShellNavItem(
+                                index: 2,
+                                label: 'water',
+                                icon: Icons.water_drop_outlined,
+                                selectedIcon: Icons.water_drop_rounded,
+                                activeColor: colors.slateBlue,
+                                isSelected: currentIndex == 2,
+                                onTap: () => _shellVm.selectTab(2),
+                              ),
+                              _ShellNavItem(
+                                index: 3,
+                                label: 'settings',
+                                icon: Icons.tune_outlined,
+                                selectedIcon: Icons.tune_rounded,
+                                activeColor: colors.sage,
+                                isSelected: currentIndex == 3,
+                                onTap: () => _shellVm.selectTab(3),
+                              ),
+                            ],
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _ShellNavItem(
-                    index: 0,
-                    label: 'today',
-                    icon: Icons.today_rounded,
-                    activeColor: colors.slateBlue,
-                    isSelected: _shellVm.currentIndex == 0,
-                    onTap: () => _shellVm.selectTab(0),
-                  ),
-                  _ShellNavItem(
-                    index: 1,
-                    label: 'meds',
-                    icon: Icons.medication_rounded,
-                    activeColor: colors.sage,
-                    isSelected: _shellVm.currentIndex == 1,
-                    onTap: () => _shellVm.selectTab(1),
-                  ),
-                  _ShellNavItem(
-                    index: 2,
-                    label: 'water',
-                    icon: Icons.water_drop_rounded,
-                    activeColor: colors.slateBlue,
-                    isSelected: _shellVm.currentIndex == 2,
-                    onTap: () => _shellVm.selectTab(2),
-                  ),
-                  _ShellNavItem(
-                    index: 3,
-                    label: 'settings',
-                    icon: Icons.tune_rounded,
-                    activeColor: colors.sage,
-                    isSelected: _shellVm.currentIndex == 3,
-                    onTap: () => _shellVm.selectTab(3),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -258,6 +310,7 @@ class _ShellNavItem extends StatelessWidget {
   final int index;
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
   final Color activeColor;
   final bool isSelected;
   final VoidCallback onTap;
@@ -266,6 +319,7 @@ class _ShellNavItem extends StatelessWidget {
     required this.index,
     required this.label,
     required this.icon,
+    required this.selectedIcon,
     required this.activeColor,
     required this.isSelected,
     required this.onTap,
@@ -274,58 +328,37 @@ class _ShellNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final animDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
-
-    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final isLargeText = AppMotion.isLargeText(context);
+    final fgColor = isSelected ? activeColor : colors.textSecondary;
 
     return Expanded(
       child: FocusableSurface(
         shrinkWrap: false,
         haptic: SurfaceHaptic.selection,
-        scaleFactor: 0.94,
         semanticLabel: '$label tab, ${index + 1} of 4',
         semanticSelected: isSelected,
-        borderRadius: BorderRadius.circular(6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? activeColor.withValues(alpha: 0.14)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(6),
-        ),
+        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: animDuration,
-          curve: Curves.easeOutCubic,
+        child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              AnimatedScale(
-                scale: isSelected && !disableAnimations ? 1.08 : 1.0,
-                duration: animDuration,
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected ? activeColor : colors.textSecondary,
-                ),
+              Icon(
+                isSelected ? selectedIcon : icon,
+                size: 20,
+                color: fgColor,
               ),
               const SizedBox(height: 3),
-              AnimatedDefaultTextStyle(
-                duration: animDuration,
-                curve: Curves.easeOutCubic,
+              Text(
+                label,
+                maxLines: isLargeText ? 2 : 1,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
                 style: AppTypography.mono(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? activeColor : colors.textSecondary,
-                ),
-                child: Text(
-                  label,
-                  maxLines: textScale > 1.35 ? 2 : 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
+                  color: fgColor,
                 ),
               ),
             ],

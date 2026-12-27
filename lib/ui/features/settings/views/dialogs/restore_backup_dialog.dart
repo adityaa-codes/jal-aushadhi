@@ -3,7 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/focusable_surface.dart';
+import '../../../../core/widgets/compact_chip.dart';
 import '../../view_models/settings_view_model.dart';
 import 'clinical_dialog_scaffold.dart';
 
@@ -49,8 +49,8 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
   }
 
   String _formatRestoreFileSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    return '${(bytes / 1024).round()} KB';
+    if (bytes < 1024) return '$bytes b';
+    return '${(bytes / 1024).round()} kb';
   }
 
   Future<void> _pickFile() async {
@@ -70,7 +70,7 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           _controller.text = content.trim();
           _loadedFileName = pickedFile.name;
           _loadedFileSizeBytes = bytes.length;
-          _inlineFeedback = '✓ loaded: ${pickedFile.name}';
+          _inlineFeedback = 'loaded ${pickedFile.name}';
           _inlineIsError = false;
         });
       } else {
@@ -104,7 +104,7 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
         _controller.text = result.text!.trim();
         _loadedFileName = null;
         _loadedFileSizeBytes = null;
-        _inlineFeedback = '✓ pasted from clipboard';
+        _inlineFeedback = 'pasted from clipboard';
         _inlineIsError = false;
       });
     } else {
@@ -119,7 +119,7 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return ClinicalDialogScaffold(
-      icon: Icons.settings_backup_restore,
+      icon: Icons.settings_backup_restore_rounded,
       iconColor: colors.alertRed,
       iconBackgroundColor: colors.alertRedMuted,
       title: 'restore vault backup',
@@ -130,9 +130,8 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: colors.alertRedMuted.withValues(alpha: 0.25),
-              border: Border.all(color: colors.alertRed.withValues(alpha: 0.4)),
-              borderRadius: BorderRadius.circular(10),
+              color: colors.alertRedMuted,
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,8 +144,8 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'restoring will overwrite current vault data with verified backup records.',
-                    style: AppTypography.mono(
+                    'restoring replaces current vault data with records from your backup.',
+                    style: AppTypography.bodySmall.copyWith(
                       fontSize: 12.5,
                       color: colors.textPrimary,
                       height: 1.4,
@@ -158,106 +157,55 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           ),
           const SizedBox(height: 14),
           Text(
-            'backup payload (json)',
-            style: AppTypography.mono(
+            'backup payload',
+            style: AppTypography.sans(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
               color: colors.textSecondary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
+            runSpacing: 2,
             children: [
-              FocusableSurface(
-                onTap: _pickFile,
+              CompactChip(
+                label: 'pick file',
+                icon: Icons.folder_open_rounded,
                 semanticLabel: 'Pick backup JSON file',
-                borderRadius: BorderRadius.circular(6),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceElevated,
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.folder_open,
-                      size: 14,
-                      color: colors.slateBlue,
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        'pick file',
-                        style: AppTypography.mono(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.slateBlue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                isSelected: true,
+                selectedColor: colors.slateBlue,
+                onTap: _pickFile,
               ),
-              FocusableSurface(
+              CompactChip(
+                label: 'paste from clipboard',
+                icon: Icons.content_paste_rounded,
                 semanticLabel: 'Paste backup JSON from clipboard',
+                isSelected: true,
+                selectedColor: colors.sage,
                 onTap: _pasteClipboard,
-                borderRadius: BorderRadius.circular(6),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surfaceElevated,
-                  border: Border.all(color: colors.border),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.content_paste, size: 14, color: colors.sage),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        'paste from clipboard',
-                        style: AppTypography.mono(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: colors.sage,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
           if (_loadedFileName != null) ...[
             const SizedBox(height: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: colors.sageMuted.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: colors.sage.withValues(alpha: 0.35)),
+                color: colors.sageMuted,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
                   Icon(
-                    Icons.check_circle_outline,
-                    size: 14,
+                    Icons.check_circle_outline_rounded,
+                    size: 16,
                     color: colors.sage,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'loaded from: $_loadedFileName${_loadedFileSizeBytes != null ? ' (${_formatRestoreFileSize(_loadedFileSizeBytes!)})' : ''}',
+                      '$_loadedFileName${_loadedFileSizeBytes != null ? ' · ${_formatRestoreFileSize(_loadedFileSizeBytes!)}' : ''}',
                       style: AppTypography.mono(
                         fontSize: 11.5,
                         color: colors.textPrimary,
@@ -265,7 +213,6 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  const SizedBox(width: 6),
                   IconButton(
                     tooltip: 'Clear loaded file',
                     padding: EdgeInsets.zero,
@@ -281,7 +228,7 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
                       });
                     },
                     icon: Icon(
-                      Icons.close,
+                      Icons.close_rounded,
                       size: 16,
                       color: colors.textTertiary,
                     ),
@@ -295,9 +242,10 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
             Semantics(
               liveRegion: true,
               child: Text(
-                _inlineFeedback!,
-                style: AppTypography.mono(
-                  fontSize: 11.5,
+                _inlineFeedback!.toLowerCase(),
+                style: AppTypography.sans(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                   color: _inlineIsError ? colors.alertRed : colors.sage,
                 ),
               ),
@@ -307,15 +255,12 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           TextField(
             controller: _controller,
             maxLines: 5,
-            style: AppTypography.mono(fontSize: 13, color: colors.textPrimary),
-            decoration: InputDecoration(
-              labelText: 'json backup envelope',
-              hintText: 'paste exported json backup envelope here...',
-              hintStyle: AppTypography.mono(
-                fontSize: 13,
-                color: colors.textTertiary,
-              ),
-              contentPadding: const EdgeInsets.all(12),
+            style: AppTypography.mono(fontSize: 12.5, color: colors.textPrimary),
+            decoration: const InputDecoration(
+              labelText: 'json backup',
+              alignLabelWithHint: true,
+              hintText: 'paste exported json backup here...',
+              contentPadding: EdgeInsets.all(12),
             ),
             onChanged: (text) {
               if (_inlineFeedback != null) {
@@ -333,12 +278,12 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
       ),
       actions: [
         TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => Navigator.pop(context),
           child: Text(
             'cancel',
-            style: AppTypography.mono(
-              fontSize: 13,
+            style: AppTypography.sans(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
               color: colors.textSecondary,
             ),
           ),
@@ -347,11 +292,6 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           style: ElevatedButton.styleFrom(
             backgroundColor: colors.slateBlue,
             foregroundColor: colors.onPrimary,
-            minimumSize: const Size(48, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           ),
           onPressed: () {
             final payload = _controller.text.trim();
@@ -367,9 +307,9 @@ class _RestoreBackupDialogState extends State<_RestoreBackupDialog> {
           },
           child: Text(
             'verify & restore',
-            style: AppTypography.mono(
+            style: AppTypography.sans(
               fontSize: 13.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: colors.onPrimary,
             ),
           ),

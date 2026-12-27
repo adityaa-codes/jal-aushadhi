@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../../../domain/models/domain_bounds.dart';
 import '../../../../domain/models/user_settings.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
@@ -259,14 +260,18 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                                   onMinus: () => _update(
                                     s.copyWith(
                                       customTargetWaterMl:
-                                          ((s.customTargetWaterMl ?? 2500) - 100)
+                                          ((s.customTargetWaterMl ??
+                                                      s.effectiveDailyTargetMl) -
+                                                  100)
                                               .clamp(1000, 6000),
                                     ),
                                   ),
                                   onPlus: () => _update(
                                     s.copyWith(
                                       customTargetWaterMl:
-                                          ((s.customTargetWaterMl ?? 2500) + 100)
+                                          ((s.customTargetWaterMl ??
+                                                      s.effectiveDailyTargetMl) +
+                                                  100)
                                               .clamp(1000, 6000),
                                     ),
                                   ),
@@ -297,7 +302,7 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                                     spacing: 4,
                                     runSpacing: 0,
                                     children:
-                                        const ['low', 'moderate', 'active'].map((level) {
+                                        DomainBounds.validActivityLevels.map((level) {
                                       return CompactChip(
                                         label: level,
                                         isSelected: s.activityLevel == level,
@@ -354,7 +359,7 @@ class _WaterGoalScheduleScreenState extends State<WaterGoalScheduleScreen> {
                                     curve: AppMotion.curve,
                                     alignment: Alignment.topCenter,
                                     child: !_showCalories
-                                        ? const SizedBox.shrink()
+                                        ? const SizedBox(width: double.infinity, height: 0)
                                         : Padding(
                                             padding: const EdgeInsets.only(top: 6),
                                             child: _GoalStepper(

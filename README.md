@@ -14,14 +14,14 @@ Rendered directly from the Flutter widget tree in dark mode using `DemoVaultSeed
 
 <table>
   <tr>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/today.png" alt="Today dashboard" width="240" /><br /><sub><strong>today dashboard</strong></sub></td>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/meds.png" alt="Medicine locker" width="240" /><br /><sub><strong>medicine locker</strong></sub></td>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/water.png" alt="Hydration hub" width="240" /><br /><sub><strong>hydration hub</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/today.png" alt="Today dashboard" width="240" /><br /><sub><strong>today dashboard</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/meds.png" alt="Medicine locker" width="240" /><br /><sub><strong>medicine locker</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/water.png" alt="Hydration hub" width="240" /><br /><sub><strong>hydration hub</strong></sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/settings.png" alt="Settings and body metrics" width="240" /><br /><sub><strong>settings &amp; metrics</strong></sub></td>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/partner-hub.png" alt="Partner Mode hub offline by default" width="240" /><br /><sub><strong>partner mode (offline default)</strong></sub></td>
-    <td align="center"><img src="deploy/cloudflare-pages/assets/screenshots/partner-auth.png" alt="Partner Mode sign-in and recovery" width="240" /><br /><sub><strong>partner sign-in &amp; recovery</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="Settings and body metrics" width="240" /><br /><sub><strong>settings &amp; metrics</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/partner-hub.png" alt="Partner Mode hub offline by default" width="240" /><br /><sub><strong>partner mode (offline default)</strong></sub></td>
+    <td align="center"><img src="docs/screenshots/partner-auth.png" alt="Partner Mode sign-in and recovery" width="240" /><br /><sub><strong>partner sign-in &amp; recovery</strong></sub></td>
   </tr>
 </table>
 

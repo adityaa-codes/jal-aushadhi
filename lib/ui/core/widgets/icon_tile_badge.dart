@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
-import '../theme/app_motion.dart';
 
-/// Soft tinted 32x32 icon badge with smooth color and icon transitions.
+/// Soft tinted rounded icon badge with instant icon and color updates.
 class IconTileBadge extends StatelessWidget {
   final IconData icon;
   final Color? color;
@@ -26,9 +25,7 @@ class IconTileBadge extends StatelessWidget {
     final bg = backgroundColor ?? fg.withValues(alpha: 0.14);
 
     return ExcludeSemantics(
-      child: AnimatedContainer(
-        duration: AppMotion.durationOf(context, AppMotion.medium),
-        curve: AppMotion.curve,
+      child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
@@ -36,19 +33,10 @@ class IconTileBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(size * 0.3),
         ),
         alignment: Alignment.center,
-        child: AnimatedSwitcher(
-          duration: AppMotion.durationOf(context, AppMotion.fast),
-          switchInCurve: AppMotion.popCurve,
-          transitionBuilder: (child, anim) => ScaleTransition(
-            scale: Tween<double>(begin: 0.72, end: 1.0).animate(anim),
-            child: FadeTransition(opacity: anim, child: child),
-          ),
-          child: Icon(
-            icon,
-            key: ValueKey<int>(icon.codePoint),
-            size: iconSize,
-            color: fg,
-          ),
+        child: Icon(
+          icon,
+          size: iconSize,
+          color: fg,
         ),
       ),
     );

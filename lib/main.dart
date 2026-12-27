@@ -156,7 +156,7 @@ class _JalAushadhiAppState extends State<JalAushadhiApp>
   }
 
   void _resetToOnboarding() {
-    _deps.themeController.setMode(ThemeMode.dark);
+    _deps.themeController.setMode(ThemeMode.system);
     _didCompleteOnboardingInSession = false;
     _vaultLockVm.setGateActive(false);
     setState(() {

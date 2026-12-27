@@ -194,7 +194,7 @@ class _RemindersSoundScreenState extends State<RemindersSoundScreen> {
                         curve: AppMotion.curve,
                         alignment: Alignment.topCenter,
                         child: !_showHelp
-                            ? const SizedBox.shrink()
+                            ? const SizedBox(width: double.infinity, height: 0)
                             : Padding(
                                 padding: const EdgeInsets.only(top: 10),
                                 child: Text(

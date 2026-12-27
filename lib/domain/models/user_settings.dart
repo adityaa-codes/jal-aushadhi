@@ -4,6 +4,7 @@ import 'domain_bounds.dart';
 class UserSettings {
   static const int minDailyTargetMl = DomainBounds.minDailyTargetMl;
   static const int maxDailyTargetMl = DomainBounds.maxDailyTargetMl;
+  static const List<int> waterGoalPresetsMl = [1500, 2000, 2500, 3000, 3500];
 
   final int id;
   final double bodyWeightKg;
@@ -19,7 +20,7 @@ class UserSettings {
   final int? customTargetWaterMl; // user override if set
   final bool soundEnabled;
   final bool hapticsEnabled;
-  final String themeMode; // 'dark' or 'light'
+  final String themeMode; // 'system', 'dark', or 'light'
   final bool biometricLockEnabled;
   final bool autoRescheduleOnBoot;
   final bool hasCompletedOnboarding;
@@ -44,7 +45,7 @@ class UserSettings {
     this.customTargetWaterMl,
     this.soundEnabled = true,
     this.hapticsEnabled = true,
-    this.themeMode = 'dark',
+    this.themeMode = 'system',
     this.biometricLockEnabled = false,
     this.autoRescheduleOnBoot = true,
     this.hasCompletedOnboarding = false,
@@ -182,9 +183,9 @@ class UserSettings {
         ? rawActivity
         : 'moderate';
     final rawTheme =
-        ((map['themeMode'] as String?) ?? 'dark').trim().toLowerCase();
+        ((map['themeMode'] as String?) ?? 'system').trim().toLowerCase();
     final themeMode =
-        DomainBounds.validThemeModes.contains(rawTheme) ? rawTheme : 'dark';
+        DomainBounds.validThemeModes.contains(rawTheme) ? rawTheme : 'system';
     final rawCustomTarget = map['customTargetWaterMl'];
     final int? customTarget = (rawCustomTarget is num && rawCustomTarget.isFinite)
         ? rawCustomTarget.toInt().clamp(minDailyTargetMl, maxDailyTargetMl)

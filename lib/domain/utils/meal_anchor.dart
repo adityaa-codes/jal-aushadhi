@@ -4,36 +4,83 @@ import '../models/user_settings.dart';
 
 /// Supported meal-anchored reminder presets mapped from [UserSettings].
 enum MealAnchor {
-  beforeBreakfast('before_breakfast', 'before breakfast', 'before food'),
-  afterBreakfast('after_breakfast', 'after breakfast', 'after food'),
-  withLunch('with_lunch', 'with lunch', 'with meal'),
-  afterDinner('after_dinner', 'after dinner', 'after food'),
-  bedtime('bedtime', 'bedtime', 'anytime');
+  beforeBreakfast(
+    'before_breakfast',
+    'before breakfast',
+    'before',
+    'breakfast',
+    'before food',
+  ),
+  afterBreakfast(
+    'after_breakfast',
+    'after breakfast',
+    'after',
+    'breakfast',
+    'after food',
+  ),
+  beforeLunch(
+    'before_lunch',
+    'before lunch',
+    'before',
+    'lunch',
+    'before food',
+  ),
+  afterLunch(
+    'after_lunch',
+    'after lunch',
+    'after',
+    'lunch',
+    'after food',
+  ),
+  beforeDinner(
+    'before_dinner',
+    'before dinner',
+    'before',
+    'dinner',
+    'before food',
+  ),
+  afterDinner(
+    'after_dinner',
+    'after dinner',
+    'after',
+    'dinner',
+    'after food',
+  );
 
-  const MealAnchor(this.id, this.label, this.defaultFoodTiming);
+  const MealAnchor(
+    this.id,
+    this.label,
+    this.shortLabel,
+    this.group,
+    this.defaultFoodTiming,
+  );
 
   final String id;
   final String label;
+  final String shortLabel;
+  final String group;
   final String defaultFoodTiming;
 
-  /// Resolves a persisted anchor identifier, returning `null` for custom/unknown values.
+  /// Resolves a persisted anchor identifier, mapping legacy `with_lunch` to [afterLunch].
   static MealAnchor? fromId(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final normalized = raw.trim().toLowerCase();
+    if (normalized == 'with_lunch') return MealAnchor.afterLunch;
     for (final anchor in MealAnchor.values) {
       if (anchor.id == normalized) return anchor;
     }
     return null;
   }
 
-  /// Computes the 24-hour `HH:mm` clock time for this anchor using the user's meal and sleep schedule.
+  /// Computes the 24-hour `HH:mm` clock time for this anchor using the user's meal schedule.
   String resolveTime(UserSettings settings) {
     return switch (this) {
       MealAnchor.beforeBreakfast => _shiftHhMm(settings.breakfastTime, -30),
       MealAnchor.afterBreakfast => _shiftHhMm(settings.breakfastTime, 30),
-      MealAnchor.withLunch => ClockTime.parse(settings.lunchTime).format24h(),
-      MealAnchor.afterDinner => ClockTime.parse(settings.dinnerTime).format24h(),
-      MealAnchor.bedtime => _shiftHhMm(settings.sleepTime, -30),
+      MealAnchor.beforeLunch => _shiftHhMm(settings.lunchTime, -30),
+      MealAnchor.afterLunch => _shiftHhMm(settings.lunchTime, 30),
+      MealAnchor.beforeDinner => _shiftHhMm(settings.dinnerTime, -30),
+      MealAnchor.afterDinner => _shiftHhMm(settings.dinnerTime, 30),
     };
   }
 

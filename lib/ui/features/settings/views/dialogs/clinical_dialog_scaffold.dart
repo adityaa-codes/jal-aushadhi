@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/icon_tile_badge.dart';
 
-/// Shared alert dialog chrome with icon badge, scrollable body, and minimum-48dp actions.
+/// Shared borderless tonal dialog chrome with icon badge, scrollable body, and minimum-48dp actions.
 class ClinicalDialogScaffold extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
@@ -28,29 +29,26 @@ class ClinicalDialogScaffold extends StatelessWidget {
     final colors = AppColors.of(context);
     return AlertDialog(
       backgroundColor: colors.surface,
+      elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       shape: RoundedRectangleBorder(
-        side: BorderSide(color: borderColor ?? colors.border, width: 1.2),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
       ),
       title: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: iconBackgroundColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: iconColor.withValues(alpha: 0.3)),
-            ),
-            child: Icon(icon, size: 20, color: iconColor),
+          IconTileBadge(
+            icon: icon,
+            color: iconColor,
+            backgroundColor: iconBackgroundColor,
+            size: 38,
+            iconSize: 19,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Semantics(
               header: true,
               child: Text(
-                title,
+                title.toLowerCase(),
                 style: AppTypography.headlineSmall.copyWith(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
@@ -67,7 +65,7 @@ class ClinicalDialogScaffold extends StatelessWidget {
   }
 }
 
-/// Reusable titled section block inside Settings compliance and legal dialogs.
+/// Reusable titled section block inside settings compliance and legal dialogs.
 class ClinicalDialogParagraph extends StatelessWidget {
   final String title;
   final String body;
@@ -87,8 +85,8 @@ class ClinicalDialogParagraph extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title,
-            style: AppTypography.mono(
+            title.toLowerCase(),
+            style: AppTypography.sans(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
               color: colors.slateBlueLight,

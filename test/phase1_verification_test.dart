@@ -117,7 +117,7 @@ void main() {
       expect(clampedSettings.bodyWeightKg, equals(DomainBounds.minBodyWeightKg));
       expect(clampedSettings.calorieTarget, equals(DomainBounds.maxCalorieTarget));
       expect(clampedSettings.activityLevel, equals('moderate'));
-      expect(clampedSettings.themeMode, equals('dark'));
+      expect(clampedSettings.themeMode, equals('system'));
       expect(clampedSettings.wakeTime, equals('23:59'));
       expect(clampedSettings.sleepTime, equals('23:00'));
       expect(clampedSettings.pauseBeforeMealMinutes, equals(DomainBounds.minPauseMinutes));

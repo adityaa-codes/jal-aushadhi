@@ -22,6 +22,7 @@
     waterNow: document.getElementById('demoWaterNow'),
     waterNote: document.getElementById('demoWaterNote'),
     vesselLiquid: document.getElementById('demoVesselLiquid'),
+    refillBadge: document.getElementById('demoRefillBadge'),
     refillRow: document.getElementById('demoRefillRow'),
     refillStock: document.getElementById('demoRefillStock'),
     refillBtn: document.getElementById('demoRefillBtn'),
@@ -39,11 +40,19 @@
 
   function showToast(msg) {
     if (!els.toast) return;
-    els.toast.textContent = msg;
-    els.toast.hidden = false;
     if (toastTimer) window.clearTimeout(toastTimer);
+    if (els.toast.textContent === msg) {
+      els.toast.textContent = '';
+      window.requestAnimationFrame(() => {
+        els.toast.textContent = msg;
+        els.toast.classList.add('is-visible');
+      });
+    } else {
+      els.toast.textContent = msg;
+      els.toast.classList.add('is-visible');
+    }
     toastTimer = window.setTimeout(() => {
-      els.toast.hidden = true;
+      els.toast.classList.remove('is-visible');
     }, 2400);
   }
 
@@ -51,14 +60,6 @@
     if (!els.vesselLiquid) return;
     const snapped = Math.min(100, Math.max(0, Math.round(pct / 10) * 10));
     els.vesselLiquid.className = `lp-vessel-liquid vessel-level-${snapped}`;
-  }
-
-  function triggerWaveSettle() {
-    if (!els.vesselLiquid) return;
-    if (!window.matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-    els.vesselLiquid.classList.remove('is-sloshing');
-    void els.vesselLiquid.offsetWidth;
-    els.vesselLiquid.classList.add('is-sloshing');
   }
 
   function render() {
@@ -82,7 +83,6 @@
       els.takeAllLabel.textContent = eveningDone ? 'all done' : 'take all 2';
     }
     if (els.takeAllBtn) {
-      els.takeAllBtn.setAttribute('aria-pressed', eveningDone ? 'true' : 'false');
       els.takeAllBtn.classList.toggle('lp-mini-btn--sage', !eveningDone);
       els.takeAllBtn.classList.toggle('lp-mini-btn--done', eveningDone);
     }
@@ -92,6 +92,11 @@
       el.classList.toggle('lp-mini-btn--done', eveningDone);
     }
 
+    if (els.refillBadge) {
+      els.refillBadge.textContent = refilled ? 'stocked' : '1 low';
+      els.refillBadge.classList.toggle('lp-tone-amber', !refilled);
+      els.refillBadge.classList.toggle('lp-tone-sage', refilled);
+    }
     if (els.refillRow) {
       els.refillRow.classList.toggle('lp-refill-item--amber', !refilled);
       els.refillRow.classList.toggle('lp-refill-item--done', refilled);
@@ -103,14 +108,15 @@
     }
     if (els.refillBtn) {
       els.refillBtn.textContent = refilled ? 'refilled' : '+15 strip';
-      els.refillBtn.setAttribute('aria-pressed', refilled ? 'true' : 'false');
       els.refillBtn.classList.toggle('lp-mini-pill--amber', !refilled);
       els.refillBtn.classList.toggle('lp-mini-pill--done', refilled);
     }
 
     if (els.resetBtn) {
       const dirty = waterMl !== BASE_WATER_ML || eveningDone || refilled;
-      els.resetBtn.hidden = !dirty;
+      els.resetBtn.classList.toggle('is-inactive', !dirty);
+      els.resetBtn.setAttribute('aria-hidden', dirty ? 'false' : 'true');
+      els.resetBtn.tabIndex = dirty ? 0 : -1;
     }
   }
 
@@ -156,7 +162,6 @@
         }
         waterMl = Math.min(TARGET_ML, waterMl + STEP_ML);
         render();
-        triggerWaveSettle();
         showToast(`+${STEP_ML} ml logged · ${formatNumber(waterMl)} ml today`);
       });
     }
@@ -201,7 +206,8 @@
     if (modal && els.doneBuildsBtn) {
       els.doneBuildsBtn.addEventListener('click', () => modal.close());
     }
-    if (modal) {
+    // Fallback for browsers without native dialog closedby="any"
+    if (modal && !('closedBy' in modal)) {
       modal.addEventListener('click', (event) => {
         if (event.target === modal) modal.close();
       });

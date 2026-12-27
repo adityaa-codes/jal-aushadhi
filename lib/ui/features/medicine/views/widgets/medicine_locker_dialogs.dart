@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/focusable_surface.dart';
+import '../../../../core/widgets/compact_chip.dart';
+import '../../../../core/widgets/icon_tile_badge.dart';
 import '../../../../core/widgets/stepper_control.dart';
 import '../../../../../domain/models/medicine.dart';
 
@@ -33,27 +34,18 @@ Future<int?> showMedicineRefillDialog(
           final colors = AppColors.of(ctx);
           return AlertDialog(
             backgroundColor: colors.surface,
+            elevation: 0,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
             shape: RoundedRectangleBorder(
-              side: BorderSide(color: colors.border, width: 1.2),
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
             ),
             title: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors.sageMuted.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.sage.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.inventory_2_outlined,
-                    size: 20,
-                    color: colors.sage,
-                  ),
+                IconTileBadge(
+                  icon: Icons.inventory_2_outlined,
+                  color: colors.sage,
+                  size: 38,
+                  iconSize: 19,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -76,81 +68,56 @@ Future<int?> showMedicineRefillDialog(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                Text(
-                  'current stock: ${medicine.currentStock}/${medicine.totalQuantity}',
-                  style: AppTypography.mono(
-                    fontSize: 12.5,
-                    color: colors.textSecondary,
+                  Text(
+                    'current stock: ${medicine.currentStock} / ${medicine.totalQuantity}',
+                    style: AppTypography.mono(
+                      fontSize: 12.5,
+                      color: colors.textSecondary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Center(
-                  child: StepperControl(
-                    itemLabel: 'refill amount',
-                    valueText: '+$refillAmount',
-                    accentColor: colors.sage,
-                    onDecrement: refillAmount > 1
-                        ? () => setDialogState(
-                              () => refillAmount = stepRefillAmount(
-                                refillAmount,
-                                increment: false,
-                              ),
-                            )
-                        : null,
-                    onIncrement: refillAmount < 500
-                        ? () => setDialogState(
-                              () => refillAmount = stepRefillAmount(
-                                refillAmount,
-                                increment: true,
-                              ),
-                            )
-                        : null,
+                  const SizedBox(height: 14),
+                  Center(
+                    child: StepperControl(
+                      itemLabel: 'refill amount',
+                      valueText: '+$refillAmount',
+                      accentColor: colors.sage,
+                      onDecrement: refillAmount > 1
+                          ? () => setDialogState(
+                                () => refillAmount = stepRefillAmount(
+                                  refillAmount,
+                                  increment: false,
+                                ),
+                              )
+                          : null,
+                      onIncrement: refillAmount < 500
+                          ? () => setDialogState(
+                                () => refillAmount = stepRefillAmount(
+                                  refillAmount,
+                                  increment: true,
+                                ),
+                              )
+                          : null,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceEvenly,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [10, 15, 30, 60].map((preset) {
-                      final selected = refillAmount == preset;
-                      return FocusableSurface(
-                        semanticLabel: 'Refill $preset units',
-                        semanticSelected: selected,
-                        borderRadius: BorderRadius.circular(6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? colors.sageMuted.withValues(alpha: 0.4)
-                              : colors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: selected ? colors.sage : colors.border,
-                          ),
-                        ),
-                        onTap: () =>
-                            setDialogState(() => refillAmount = preset),
-                        child: Text(
-                          '+$preset',
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w500,
-                            color: selected
-                                ? colors.sageLight
-                                : colors.textSecondary,
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
+                      children: [10, 15, 30, 60].map((preset) {
+                        return CompactChip(
+                          label: '+$preset',
+                          semanticLabel: 'Refill $preset units',
+                          isSelected: refillAmount == preset,
+                          selectedColor: colors.sage,
+                          onTap: () =>
+                              setDialogState(() => refillAmount = preset),
+                        );
+                      }).toList(),
+                    ),
                   ),
-                ),
-              ],
+                ],
               ),
             ),
             actions: [
@@ -158,8 +125,9 @@ Future<int?> showMedicineRefillDialog(
                 onPressed: () => Navigator.pop(ctx),
                 child: Text(
                   'cancel',
-                  style: AppTypography.mono(
-                    fontSize: 13,
+                  style: AppTypography.sans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
                     color: colors.textSecondary,
                   ),
                 ),
@@ -168,21 +136,13 @@ Future<int?> showMedicineRefillDialog(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: colors.sage,
                   foregroundColor: colors.onPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 12,
-                  ),
                 ),
                 onPressed: () => Navigator.pop(ctx, refillAmount),
                 child: Text(
                   'confirm refill',
-                  style: AppTypography.mono(
+                  style: AppTypography.sans(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: colors.onPrimary,
                   ),
                 ),
@@ -206,27 +166,19 @@ Future<bool?> showDeleteMedicineDialog(
       final colors = AppColors.of(ctx);
       return AlertDialog(
         backgroundColor: colors.surface,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         shape: RoundedRectangleBorder(
-          side: BorderSide(color: colors.border, width: 1.2),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
         ),
         title: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.alertRedMuted,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: colors.alertRed.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Icon(
-                Icons.delete_outline,
-                size: 20,
-                color: colors.alertRed,
-              ),
+            IconTileBadge(
+              icon: Icons.delete_outline_rounded,
+              color: colors.alertRed,
+              backgroundColor: colors.alertRedMuted,
+              size: 38,
+              iconSize: 19,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -250,7 +202,7 @@ Future<bool?> showDeleteMedicineDialog(
             style: AppTypography.bodySmall.copyWith(
               fontSize: 13.5,
               height: 1.45,
-              color: colors.textPrimary,
+              color: colors.textSecondary,
             ),
           ),
         ),
@@ -259,8 +211,9 @@ Future<bool?> showDeleteMedicineDialog(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
               'cancel',
-              style: AppTypography.mono(
-                fontSize: 13,
+              style: AppTypography.sans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
                 color: colors.textSecondary,
               ),
             ),
@@ -269,18 +222,13 @@ Future<bool?> showDeleteMedicineDialog(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.alertRed,
               foregroundColor: colors.onPrimary,
-              minimumSize: const Size(48, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
               'delete',
-              style: AppTypography.mono(
+              style: AppTypography.sans(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: colors.onPrimary,
               ),
             ),

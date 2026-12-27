@@ -19,11 +19,10 @@ class OfflineBadge extends StatelessWidget {
     final activeDot = dotColor ?? colors.sage;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: colors.surfaceElevated,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: colors.border, width: 1),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -36,11 +35,15 @@ class OfflineBadge extends StatelessWidget {
               shape: BoxShape.circle,
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               text.toLowerCase(),
-              style: AppTypography.microBadge.copyWith(color: colors.textSecondary),
+              style: AppTypography.sans(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: colors.textSecondary,
+              ),
             ),
           ),
         ],

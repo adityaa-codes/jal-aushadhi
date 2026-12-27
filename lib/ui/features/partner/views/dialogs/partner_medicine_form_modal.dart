@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../../domain/models/medicine.dart';
+import '../../../../../domain/models/user_settings.dart';
 import '../../../../../domain/utils/meal_anchor.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -58,8 +59,8 @@ class _PartnerMedicineFormDialogState extends State<_PartnerMedicineFormDialog> 
     _dosageCtrl = TextEditingController(text: e?.dosage ?? '');
     _stockCtrl = TextEditingController(text: '${e?.currentStock ?? 30}');
     _unit = e?.unit ?? 'mg';
-    _time = e?.scheduledTime ?? '08:00';
-    _frequency = e?.frequency ?? 'daily';
+    _time = e?.scheduledTime ?? const UserSettings().breakfastTime;
+    _frequency = e?.frequency ?? Medicine.freqDaily;
     _isCritical = e?.isCritical ?? false;
   }
 
@@ -211,7 +212,12 @@ class _PartnerMedicineFormDialogState extends State<_PartnerMedicineFormDialog> 
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: const ['daily', 'weekdays', 'weekends', 'twice', 'as needed']
+              children: const [
+                Medicine.freqDaily,
+                Medicine.freqWeekdays,
+                Medicine.freqWeekends,
+                Medicine.freqAsNeeded,
+              ]
                   .map(
                     (f) => CompactChip(
                       label: f,
@@ -222,6 +228,13 @@ class _PartnerMedicineFormDialogState extends State<_PartnerMedicineFormDialog> 
                   )
                   .toList(),
             ),
+            if (_frequency == Medicine.freqTwice) ...[
+              const SizedBox(height: 6),
+              Text(
+                'legacy twice-daily entry · pick a frequency above to replace it',
+                style: AppTypography.sans(fontSize: 11, color: colors.alertAmber),
+              ),
+            ],
             const SizedBox(height: 6),
             Row(
               children: [

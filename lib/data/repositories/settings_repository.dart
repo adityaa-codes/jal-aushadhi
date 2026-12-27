@@ -31,14 +31,21 @@ class SettingsRepository {
     UserSettings settings, {
     required bool isCleanSlate,
     Medicine? firstMedicine,
+    List<Medicine> initialMedicines = const [],
   }) async {
     if (isCleanSlate) {
       await initializeCleanVault(settings);
     } else {
       await seedDemoRegimen(settings);
     }
-    if (firstMedicine != null) {
+    final seenIds = <String>{};
+    if (firstMedicine != null && seenIds.add(firstMedicine.id)) {
       await _medicineRepo.addMedicine(firstMedicine);
+    }
+    for (final med in initialMedicines) {
+      if (seenIds.add(med.id)) {
+        await _medicineRepo.addMedicine(med);
+      }
     }
   }
 

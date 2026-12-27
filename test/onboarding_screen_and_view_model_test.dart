@@ -34,7 +34,7 @@ void main() {
       expect(vm.settings.activityLevel, equals('moderate'));
     });
 
-    test('step navigation respects 0 to 4 boundaries', () {
+    test('step navigation respects 0 to 3 boundaries', () {
       final deps = createScopedTestDependencies();
       addTearDown(() => disposeScopedTestDependencies(deps));
       final vm = OnboardingViewModel(dependencies: deps);
@@ -44,30 +44,28 @@ void main() {
       vm.prevStep();
       expect(vm.currentStep, equals(0));
 
-      // Advance through all 5 steps
+      // Advance through all 4 steps
       vm.nextStep();
       expect(vm.currentStep, equals(1));
       vm.nextStep();
       expect(vm.currentStep, equals(2));
       vm.nextStep();
       expect(vm.currentStep, equals(3));
-      vm.nextStep();
-      expect(vm.currentStep, equals(4));
       expect(vm.isLastStep, isTrue);
 
-      // Cannot exceed 4
+      // Cannot exceed 3
       vm.nextStep();
-      expect(vm.currentStep, equals(4));
+      expect(vm.currentStep, equals(3));
 
       // Step back
       vm.prevStep();
-      expect(vm.currentStep, equals(3));
+      expect(vm.currentStep, equals(2));
 
       // Direct jump with clamping
       vm.goToStep(1);
       expect(vm.currentStep, equals(1));
       vm.goToStep(99);
-      expect(vm.currentStep, equals(4));
+      expect(vm.currentStep, equals(3));
       vm.goToStep(-10);
       expect(vm.currentStep, equals(0));
     });
@@ -218,8 +216,8 @@ void main() {
     });
   });
 
-  group('OnboardingScreen Widget Tests (v2 1-screen welcome)', () {
-    testWidgets('renders calm 1-screen welcome hero, privacy badge, and tappable defaults', (WidgetTester tester) async {
+  group('OnboardingScreen Widget Tests (v2 4-step guided setup)', () {
+    testWidgets('walks through welcome, routine & water, medicines, and cups & reminders', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final vm = OnboardingViewModel(dependencies: deps);
       addTearDown(() async {
@@ -234,37 +232,73 @@ void main() {
       );
       await tester.pump();
 
+      // Step 0: Welcome
       expect(find.text('jal aushadhi'), findsOneWidget);
-      expect(find.text('calm medicines & water around your meals'), findsOneWidget);
-      expect(find.text('stored on this phone · no account'), findsOneWidget);
-      expect(find.textContaining('meals '), findsOneWidget);
-      expect(find.bySemanticsLabel('edit default daily water goal'), findsOneWidget);
-      expect(find.text('start tracking'), findsOneWidget);
+      expect(find.text('medicines and water timed around meals'), findsOneWidget);
+      expect(find.text('stored on this phone'), findsOneWidget);
+      expect(find.text('set up'), findsOneWidget);
       expect(find.text('restore backup'), findsOneWidget);
 
-      // Tapping meals pill opens compact meal-times sheet.
-      await tester.tap(find.textContaining('meals '));
+      await tester.tap(find.text('set up'));
       await tester.pumpAndSettle();
-      expect(find.text('meal times'), findsOneWidget);
+
+      // Step 1: Routine & water goal
+      expect(find.text('your day & water'), findsOneWidget);
       expect(find.text('breakfast'), findsOneWidget);
       expect(find.text('lunch'), findsOneWidget);
       expect(find.text('dinner'), findsOneWidget);
-      await tester.tap(find.text('done'));
-      await tester.pumpAndSettle();
-
-      // Tapping water pill opens compact daily-goal sheet and updates target.
-      await tester.tap(find.bySemanticsLabel('edit default daily water goal'));
-      await tester.pumpAndSettle();
-      expect(find.text('daily water goal'), findsOneWidget);
       await tester.tap(find.text('3,000 ml'));
       await tester.pump();
       expect(vm.settings.effectiveDailyTargetMl, equals(3000));
-      await tester.tap(find.text('done'));
+      expect(vm.settings.customTargetWaterMl, equals(3000));
+
+      // Expand calculator and change activity -> clears custom override and uses formula.
+      await tester.ensureVisible(find.text('calculate by weight & activity'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('3,000 ml'), findsOneWidget);
+      await tester.tap(find.text('calculate by weight & activity'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('intense'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('intense'));
+      await tester.pump();
+      expect(vm.settings.customTargetWaterMl, isNull);
+      expect(vm.settings.activityLevel, equals('intense'));
+      expect(vm.settings.effectiveDailyTargetMl, equals(vm.settings.computedDailyTargetMl));
+
+      await tester.tap(find.text('next'));
+      await tester.pumpAndSettle();
+
+      // Step 2: Add medicines
+      expect(find.text('add your medicines'), findsOneWidget);
+      expect(find.text('add medicine'), findsOneWidget);
+      vm.addStagedMedicine(
+        Medicine(
+          id: 'onb-med-1',
+          name: 'vitamin d3',
+          dosage: '1000',
+          unit: 'iu',
+          scheduledTime: '08:30',
+          foodTiming: 'after breakfast',
+          createdAt: DateTime(2026, 12, 27),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('vitamin d3'), findsOneWidget);
+      expect(find.text('add another medicine'), findsOneWidget);
+
+      await tester.tap(find.text('next'));
+      await tester.pumpAndSettle();
+
+      // Step 3: Cups & reminders
+      expect(find.text('cups & reminders'), findsOneWidget);
+      expect(find.text('mug'), findsOneWidget);
+      expect(find.text('glass'), findsOneWidget);
+      expect(find.text('bottle'), findsOneWidget);
+      expect(find.text('notifications'), findsOneWidget);
+      expect(find.text('start tracking'), findsOneWidget);
     });
 
-    testWidgets('start tracking saves clean vault and triggers onComplete', (WidgetTester tester) async {
+    testWidgets('start tracking saves clean vault with staged meds and optional first glass', (WidgetTester tester) async {
       final deps = createScopedTestDependencies();
       final vm = OnboardingViewModel(dependencies: deps);
       addTearDown(() async {
@@ -272,6 +306,20 @@ void main() {
         await disposeScopedTestDependencies(deps);
       });
       await tester.runAsync(() => deps.dbService.database);
+
+      vm.addStagedMedicine(
+        Medicine(
+          id: 'stage-1',
+          name: 'zinc',
+          dosage: '15',
+          unit: 'mg',
+          scheduledTime: '20:30',
+          foodTiming: 'after dinner',
+          createdAt: DateTime(2026, 12, 27),
+        ),
+      );
+      vm.setLogFirstGlass(true);
+      vm.goToStep(OnboardingViewModel.lastStep);
 
       bool completed = false;
       await tester.pumpWidget(
@@ -287,17 +335,22 @@ void main() {
 
       await tester.tap(find.text('start tracking'));
       await tester.pump();
-      await tester.runAsync(() async {
-        for (int i = 0; i < 40; i++) {
-          if (completed) break;
-          await Future<void>.delayed(const Duration(milliseconds: 25));
-        }
-      });
+      for (int i = 0; i < 60; i++) {
+        if (completed) break;
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 25)));
+        await tester.pump();
+      }
       expect(completed, isTrue);
       expect(vm.isCleanSlate, isTrue);
+
+      final meds = await tester.runAsync(() => deps.medicineRepo.getMedicines());
+      expect(meds!.map((m) => m.name), equals(['zinc']));
+      final waterLogs = await tester.runAsync(() => deps.waterRepo.getTodayLogs());
+      expect(waterLogs!.length, equals(1));
+      expect(waterLogs.first.amountMl, equals(vm.settings.waterContainerMediumMl));
     });
 
-    testWidgets('Replay mode preserves initialSettings and shows save defaults', (WidgetTester tester) async {
+    testWidgets('Replay mode preserves initialSettings and never offers restore overwrite', (WidgetTester tester) async {
       const existingSettings = UserSettings(
         bodyWeightKg: 84.0,
         calorieTarget: 2600,
@@ -327,8 +380,14 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('save defaults'), findsOneWidget);
-      expect(find.textContaining('3,500 ml'), findsOneWidget);
+      expect(find.text('restore backup'), findsNothing);
+      expect(
+        find.text('add more medicines to your list'),
+        findsOneWidget,
+      );
+      vm.goToStep(OnboardingViewModel.lastStep);
+      await tester.pump();
+      expect(find.text('save setup'), findsOneWidget);
       expect(vm.settings.biometricLockEnabled, isTrue);
       expect(vm.settings.activityLevel, equals('intense'));
     });

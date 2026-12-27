@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
 
 /// Monochrome linear progress bar respecting reduced motion and WCAG border contrast.
 class MonochromeFillBar extends StatelessWidget {
@@ -23,7 +24,6 @@ class MonochromeFillBar extends StatelessWidget {
     final colors = AppColors.of(context);
     final clamped = progress.clamp(0.0, 1.0);
     final activeFill = fillColor ?? colors.slateBlue;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     Widget bar = Container(
       height: height,
@@ -38,15 +38,15 @@ class MonochromeFillBar extends StatelessWidget {
       ),
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(end: clamped),
-        duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
+        duration: AppMotion.durationOf(context, AppMotion.barFill),
+        curve: AppMotion.curve,
         builder: (context, animatedVal, _) {
           return FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: animatedVal.clamp(0.0, 1.0),
             child: AnimatedContainer(
-              duration: disableAnimations ? Duration.zero : const Duration(milliseconds: 250),
-              curve: Curves.easeOutCubic,
+              duration: AppMotion.durationOf(context, AppMotion.medium),
+              curve: AppMotion.curve,
               decoration: BoxDecoration(
                 color: activeFill,
                 borderRadius: BorderRadius.circular(3),

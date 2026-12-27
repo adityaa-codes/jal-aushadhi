@@ -228,8 +228,8 @@ void main() {
       await tester.tap(find.text('open form'));
       await tester.pumpAndSettle();
 
-      // Expand '+ more options' to inspect preserved custom weekdays.
-      await tester.tap(find.text('+ more options'));
+      // Expand 'more options' to inspect preserved custom weekdays.
+      await tester.tap(find.text('more options'));
       await tester.pumpAndSettle();
       expect(find.text('mon'), findsOneWidget);
       expect(find.text('fri'), findsOneWidget);

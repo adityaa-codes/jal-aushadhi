@@ -16,6 +16,7 @@ import '../../../../domain/models/partner/partner_link.dart';
 import '../../../../domain/models/partner/partner_scopes.dart';
 import '../../../../domain/models/partner/sync_conflict.dart';
 import '../../../../domain/models/partner/sync_state.dart';
+import '../../../../domain/models/user_settings.dart';
 import '../../../../domain/models/water_log.dart';
 import 'partner_context_controller.dart';
 
@@ -32,6 +33,7 @@ class PartnerViewModel extends ChangeNotifier {
   final PartnerContextController contextController;
   final Uuid _uuid;
 
+  bool _disposed = false;
   bool hasLoaded = false;
   bool isLoading = false;
   bool isSyncing = false;
@@ -64,6 +66,18 @@ class PartnerViewModel extends ChangeNotifier {
 
   int get activeLinkCount =>
       links.where((l) => l.status == 'active' || l.status == 'pending_owner_approval').length;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Future<void> loadLocalState() async {
     isLoading = true;
@@ -630,17 +644,18 @@ class PartnerViewModel extends ChangeNotifier {
 
   Future<void> exportPartnerPdf(PartnerLink link) async {
     final profile = partnerHydrationProfile;
+    const defaults = UserSettings();
     final settings = (profile ??
             HydrationProfile(
               ownerUserId: link.ownerUserId,
-              bodyWeightKg: 68,
-              calorieTarget: 2100,
-              activityLevel: 'moderate',
-              wakeTime: '07:00',
-              sleepTime: '23:00',
-              breakfastTime: '08:00',
-              lunchTime: '13:00',
-              dinnerTime: '20:00',
+              bodyWeightKg: defaults.bodyWeightKg,
+              calorieTarget: defaults.calorieTarget,
+              activityLevel: defaults.activityLevel,
+              wakeTime: defaults.wakeTime,
+              sleepTime: defaults.sleepTime,
+              breakfastTime: defaults.breakfastTime,
+              lunchTime: defaults.lunchTime,
+              dinnerTime: defaults.dinnerTime,
               timezoneId: link.peerTimezoneId,
               lastModifiedByUserId: link.ownerUserId,
               updatedAtMs: 0,
@@ -688,7 +703,8 @@ class PartnerViewModel extends ChangeNotifier {
       dosage: row['dosage'] as String,
       unit: (row['unit'] as String?) ?? 'mg',
       format: (row['format'] as String?) ?? 'pill',
-      scheduledTime: (row['scheduledTime'] as String?) ?? '08:00',
+      scheduledTime:
+          (row['scheduledTime'] as String?) ?? const UserSettings().breakfastTime,
       foodTiming: (row['foodTiming'] as String?) ?? 'after food',
       frequency: (row['frequency'] as String?) ?? 'daily',
       currentStock: (row['currentStock'] as num?)?.toInt() ?? 0,

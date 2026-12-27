@@ -18,6 +18,12 @@
 /assets/fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+/assets/og-image.png
+  Cache-Control: public, max-age=86400
+
+/favicon.png
+  Cache-Control: public, max-age=86400
+
 /styles.css
   Cache-Control: public, max-age=3600
 

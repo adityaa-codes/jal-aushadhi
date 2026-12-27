@@ -80,10 +80,6 @@ class AppFeedback {
         margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: (accentColor ?? colors.textPrimary).withValues(alpha: 0.14),
-            width: 1,
-          ),
           borderRadius: BorderRadius.circular(14),
         ),
         duration: effectiveDuration,
@@ -99,7 +95,7 @@ class AppFeedback {
                     height: 24,
                     decoration: BoxDecoration(
                       color: effectiveAccent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(7),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     alignment: Alignment.center,
                     child: Icon(icon, size: 14, color: effectiveAccent),
@@ -132,17 +128,17 @@ class AppFeedback {
                   const SizedBox(width: 6),
                   FocusableSurface(
                     semanticLabel: secondaryActionLabel,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(999),
                     onTap: () {
                       scaffoldMessenger.hideCurrentSnackBar();
                       resolvedVibration?.selection();
                       onSecondaryAction();
                     },
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: colors.surface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       secondaryActionLabel.toLowerCase(),
@@ -158,17 +154,17 @@ class AppFeedback {
                   const SizedBox(width: 6),
                   FocusableSurface(
                     semanticLabel: actionLabel,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(999),
                     onTap: () {
                       scaffoldMessenger.hideCurrentSnackBar();
                       resolvedVibration?.selection();
                       onAction();
                     },
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: effectiveAccent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       actionLabel.toLowerCase(),

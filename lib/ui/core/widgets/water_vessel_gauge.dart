@@ -4,9 +4,9 @@ import '../theme/app_colors.dart';
 import '../theme/app_motion.dart';
 import '../theme/app_typography.dart';
 
-/// Custom-painted glass water vessel with smooth fill transitions, finite pour wave settle,
-/// tick marks, and rising bubbles that settle calmly at rest.
-class WaterVesselGauge extends StatefulWidget {
+/// Custom-painted glass water vessel interpolating liquid level smoothly with
+/// subtle static ticks, glass sheen, and calm resting bubbles (no wave gimmick).
+class WaterVesselGauge extends StatelessWidget {
   final double progress;
   final double width;
   final double height;
@@ -38,47 +38,9 @@ class WaterVesselGauge extends StatefulWidget {
         child = null;
 
   @override
-  State<WaterVesselGauge> createState() => _WaterVesselGaugeState();
-}
-
-class _WaterVesselGaugeState extends State<WaterVesselGauge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _waveController;
-  double _lastTarget = 0.0;
-
-  @override
-  void initState() {
-    super.initState();
-    _lastTarget = widget.progress.clamp(0.0, 1.0);
-    _waveController = AnimationController(
-      vsync: this,
-      duration: AppMotion.waveSettle,
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant WaterVesselGauge oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final next = widget.progress.clamp(0.0, 1.0);
-    if (next != _lastTarget) {
-      final increased = next > _lastTarget;
-      _lastTarget = next;
-      if (increased && !AppMotion.reduced(context)) {
-        _waveController.forward(from: 0.0);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _waveController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final clamped = widget.progress.clamp(0.0, 1.0);
+    final clamped = progress.clamp(0.0, 1.0);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final liquidColor = colors.slateBlue;
     final liquidTopColor = isDark
@@ -87,8 +49,8 @@ class _WaterVesselGaugeState extends State<WaterVesselGauge>
     final duration = AppMotion.durationOf(context, AppMotion.fill);
 
     return SizedBox(
-      width: widget.width,
-      height: widget.height,
+      width: widgetWidth(width),
+      height: height,
       child: TweenAnimationBuilder<double>(
         tween: Tween<double>(begin: clamped, end: clamped),
         duration: duration,
@@ -97,63 +59,41 @@ class _WaterVesselGaugeState extends State<WaterVesselGauge>
           final labelInLiquid = animatedProgress >= 0.36;
           return Stack(
             children: [
-              AnimatedBuilder(
-                animation: _waveController,
-                builder: (context, _) {
-                  final t = _waveController.value;
-                  final decay = (1.0 - t) * (1.0 - t);
-                  return CustomPaint(
-                    size: Size(widget.width, widget.height),
-                    painter: _WaterVesselPainter(
-                      progress: animatedProgress,
-                      wavePhase: t * math.pi * 2.5,
-                      waveBoost: decay,
-                      bubbleLift: math.sin(t * math.pi) * 0.08,
-                      liquidColor: liquidColor,
-                      liquidTopColor: liquidTopColor,
-                      glassBorder:
-                          colors.slateBlue.withValues(alpha: isDark ? 0.35 : 0.42),
-                      glassFill: colors.surfaceElevated
-                          .withValues(alpha: isDark ? 0.72 : 0.85),
-                      tickColor: colors.textTertiary.withValues(alpha: 0.42),
-                      showTicks: widget.showTicks,
-                      showBubbles: widget.showBubbles,
-                    ),
-                  );
-                },
+              CustomPaint(
+                size: Size(width, height),
+                painter: _WaterVesselPainter(
+                  progress: animatedProgress,
+                  liquidColor: liquidColor,
+                  liquidTopColor: liquidTopColor,
+                  glassBorder:
+                      colors.slateBlue.withValues(alpha: isDark ? 0.35 : 0.42),
+                  glassFill: colors.surfaceElevated
+                      .withValues(alpha: isDark ? 0.72 : 0.85),
+                  tickColor: colors.textTertiary.withValues(alpha: 0.42),
+                  showTicks: showTicks,
+                  showBubbles: showBubbles,
+                ),
               ),
-              if (widget.child != null)
-                Positioned.fill(child: widget.child!)
-              else if (widget.centerLabel != null)
+              if (child != null)
+                Positioned.fill(child: child!)
+              else if (centerLabel != null)
                 Positioned(
                   left: 2,
                   right: 2,
                   bottom: labelInLiquid
-                      ? (widget.height * animatedProgress * 0.22)
-                          .clamp(6.0, widget.height * 0.36)
+                      ? (height * animatedProgress * 0.22)
+                          .clamp(6.0, height * 0.36)
                       : null,
                   top: labelInLiquid ? null : 8,
-                  child: AnimatedSwitcher(
-                    duration: AppMotion.durationOf(context, AppMotion.fast),
-                    transitionBuilder: (child, anim) => FadeTransition(
-                      opacity: anim,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.9, end: 1.0).animate(anim),
-                        child: child,
-                      ),
-                    ),
-                    child: Text(
-                      widget.centerLabel!.toLowerCase(),
-                      key: ValueKey<String>(widget.centerLabel!.toLowerCase()),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      style: AppTypography.mono(
-                        fontSize: widget.width < 60 ? 10.5 : 13,
-                        fontWeight: FontWeight.w700,
-                        color:
-                            labelInLiquid ? colors.onPrimary : colors.textPrimary,
-                        letterSpacing: -0.3,
-                      ),
+                  child: Text(
+                    centerLabel!.toLowerCase(),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: AppTypography.mono(
+                      fontSize: width < 60 ? 10.5 : 13,
+                      fontWeight: FontWeight.w700,
+                      color: labelInLiquid ? colors.onPrimary : colors.textPrimary,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ),
@@ -163,13 +103,12 @@ class _WaterVesselGaugeState extends State<WaterVesselGauge>
       ),
     );
   }
+
+  static double widgetWidth(double w) => w;
 }
 
 class _WaterVesselPainter extends CustomPainter {
   final double progress;
-  final double wavePhase;
-  final double waveBoost;
-  final double bubbleLift;
   final Color liquidColor;
   final Color liquidTopColor;
   final Color glassBorder;
@@ -180,9 +119,6 @@ class _WaterVesselPainter extends CustomPainter {
 
   const _WaterVesselPainter({
     required this.progress,
-    required this.wavePhase,
-    required this.waveBoost,
-    required this.bubbleLift,
     required this.liquidColor,
     required this.liquidTopColor,
     required this.glassBorder,
@@ -219,20 +155,7 @@ class _WaterVesselPainter extends CustomPainter {
 
       final fillHeight = size.height * progress;
       final baseY = size.height - fillHeight;
-      final waveAmp =
-          (size.height * (0.022 + waveBoost * 0.022)).clamp(1.2, 6.2);
-
-      final wavePath = Path()..moveTo(0, size.height);
-      wavePath.lineTo(0, baseY);
-      const steps = 24;
-      for (int i = 0; i <= steps; i++) {
-        final t = i / steps;
-        final x = t * size.width;
-        final y = baseY + math.sin(t * math.pi * 2 + wavePhase) * waveAmp;
-        wavePath.lineTo(x, y);
-      }
-      wavePath.lineTo(size.width, size.height);
-      wavePath.close();
+      final liquidRect = Rect.fromLTWH(0, baseY, size.width, fillHeight);
 
       final grad = LinearGradient(
         begin: Alignment.topCenter,
@@ -242,12 +165,11 @@ class _WaterVesselPainter extends CustomPainter {
           liquidColor,
         ],
       );
-      canvas.drawPath(
-        wavePath,
+      canvas.drawRect(
+        liquidRect,
         Paint()..shader = grad.createShader(Offset.zero & size),
       );
 
-      // Gentle specular line on the glass wall.
       final glossPaint = Paint()
         ..color = Colors.white.withValues(alpha: 0.14)
         ..strokeWidth = size.width < 64 ? 1.5 : 3.0
@@ -259,30 +181,21 @@ class _WaterVesselPainter extends CustomPainter {
       );
 
       if (showBubbles && progress > 0.22) {
-        final bubbleAlpha = (0.26 + waveBoost * 0.16).clamp(0.0, 0.45);
-        final bubblePaint =
-            Paint()..color = Colors.white.withValues(alpha: bubbleAlpha);
+        final bubblePaint = Paint()..color = Colors.white.withValues(alpha: 0.24);
         final rScale = size.width < 64 ? 1.0 : 1.7;
-        final liftPx = size.height * bubbleLift;
         canvas.drawCircle(
-          Offset(size.width * 0.34, size.height - fillHeight * 0.35 - liftPx),
+          Offset(size.width * 0.34, size.height - fillHeight * 0.35),
           1.4 * rScale,
           bubblePaint,
         );
         canvas.drawCircle(
-          Offset(
-            size.width * 0.64,
-            size.height - fillHeight * 0.56 - liftPx * 0.75,
-          ),
+          Offset(size.width * 0.64, size.height - fillHeight * 0.56),
           1.9 * rScale,
           bubblePaint,
         );
         if (size.width >= 64) {
           canvas.drawCircle(
-            Offset(
-              size.width * 0.5,
-              size.height - fillHeight * 0.24 - liftPx * 1.15,
-            ),
+            Offset(size.width * 0.5, size.height - fillHeight * 0.24),
             1.6 * rScale,
             bubblePaint,
           );
@@ -318,9 +231,6 @@ class _WaterVesselPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _WaterVesselPainter oldDelegate) =>
       oldDelegate.progress != progress ||
-      oldDelegate.wavePhase != wavePhase ||
-      oldDelegate.waveBoost != waveBoost ||
-      oldDelegate.bubbleLift != bubbleLift ||
       oldDelegate.liquidColor != liquidColor ||
       oldDelegate.glassBorder != glassBorder ||
       oldDelegate.showTicks != showTicks ||

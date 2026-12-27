@@ -9,27 +9,29 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/compact_chip.dart';
-import '../../../core/widgets/compact_switch.dart';
-import '../../../core/widgets/focusable_surface.dart';
 import '../../../core/widgets/medicine_format_icon.dart';
 import '../../../core/widgets/themed_time_picker.dart';
 import '../../../core/widgets/vibration_scope.dart';
 import 'widgets/medicine_form_schedule_section.dart';
+import 'widgets/medicine_more_options_card.dart';
+import 'widgets/medicine_schedule_card.dart';
 
 /// Backwards-compatible alias preserved for tests and callers referencing AddMedicineModal.
 typedef AddMedicineModal = MedicineFormModal;
 
-/// Calm 1-screen v2 add/edit medicine sheet with meal-anchor auto-fill and collapsed more options.
+/// Calm 1-screen v2 add/edit medicine sheet delegating schedule and advanced sections to focused cards.
 class MedicineFormModal extends StatefulWidget {
   final Medicine? initialMedicine;
   final UserSettings? userSettings;
   final FutureOr<void> Function(Medicine) onSave;
+  final FutureOr<void> Function(List<Medicine>)? onSaveMany;
 
   const MedicineFormModal({
     super.key,
     this.initialMedicine,
     this.userSettings,
     required this.onSave,
+    this.onSaveMany,
   });
 
   static Future<void> show(
@@ -37,6 +39,7 @@ class MedicineFormModal extends StatefulWidget {
     Medicine? initialMedicine,
     UserSettings? userSettings,
     required FutureOr<void> Function(Medicine) onSave,
+    FutureOr<void> Function(List<Medicine>)? onSaveMany,
   }) {
     final colors = AppColors.of(context);
     return showModalBottomSheet<void>(
@@ -51,6 +54,7 @@ class MedicineFormModal extends StatefulWidget {
         initialMedicine: initialMedicine,
         userSettings: userSettings,
         onSave: onSave,
+        onSaveMany: onSaveMany,
       ),
     );
   }
@@ -61,8 +65,10 @@ class MedicineFormModal extends StatefulWidget {
 
 class _MedicineFormModalState extends State<MedicineFormModal> {
   final _nameController = TextEditingController();
-  final _dosageController = TextEditingController(text: '500');
+  final _dosageController = TextEditingController();
   final _instructionsController = TextEditingController();
+  final _scrollController = ScrollController();
+  final _moreOptionsKey = GlobalKey();
   final _nameFocusNode = FocusNode();
   final _dosageFocusNode = FocusNode();
 
@@ -72,12 +78,14 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
   bool _isSaving = false;
   bool _showMoreOptions = false;
 
-  String _format = 'pill';
-  String _unit = 'mg';
+  String _format = Medicine.formats.first;
+  String _unit = defaultUnitForFormat(Medicine.formats.first);
   MealAnchor? _mealAnchor = MealAnchor.afterBreakfast;
-  String _scheduledTime = '08:30';
-  String _foodTiming = 'after food';
-  String _frequency = 'daily';
+  Set<MealAnchor> _selectedAnchors = {MealAnchor.afterBreakfast};
+  List<String> _customTimes = [];
+  late String _scheduledTime;
+  String _foodTiming = MealAnchor.afterBreakfast.defaultFoodTiming;
+  String _frequency = Medicine.freqDaily;
   bool _isCustomDaysMode = false;
   Set<int> _customWeekdays = {DateTime.monday, DateTime.wednesday, DateTime.friday};
   int _currentStock = 30;
@@ -86,6 +94,10 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
 
   UserSettings get _settings => widget.userSettings ?? const UserSettings();
   bool get _isEditing => widget.initialMedicine != null;
+  bool get _isAsNeeded =>
+      !_isCustomDaysMode && _frequency == Medicine.freqAsNeeded;
+  int get _selectedScheduleCount =>
+      (_isEditing || _isAsNeeded) ? 1 : (_selectedAnchors.length + _customTimes.length);
 
   @override
   void initState() {
@@ -93,11 +105,18 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
     final med = widget.initialMedicine;
     if (med != null) {
       _nameController.text = med.name;
-      _dosageController.text = med.dosage;
+      _dosageController.text = med.hasExplicitDose ? med.dosage : '';
       _instructionsController.text = med.instructions;
       _format = med.format;
-      _unit = med.unit;
+      _unit = med.hasExplicitDose ? med.unit : defaultUnitForFormat(med.format);
       _mealAnchor = MealAnchor.fromId(med.mealAnchor);
+      if (_mealAnchor != null) {
+        _selectedAnchors = {_mealAnchor!};
+        _customTimes = [];
+      } else {
+        _selectedAnchors = {};
+        _customTimes = [med.scheduledTime];
+      }
       _scheduledTime = med.scheduledTime;
       _foodTiming = med.foodTiming;
       _frequency = med.frequency;
@@ -120,6 +139,7 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
     _nameController.dispose();
     _dosageController.dispose();
     _instructionsController.dispose();
+    _scrollController.dispose();
     _nameFocusNode.dispose();
     _dosageFocusNode.dispose();
     super.dispose();
@@ -128,6 +148,130 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
   bool _isValidPositiveNumber(String raw) {
     final parsed = double.tryParse(raw.trim());
     return parsed != null && parsed.isFinite && parsed > 0;
+  }
+
+  List<Medicine> _buildMedicinesToSave({
+    required String name,
+    required String dosageText,
+    required String unitText,
+    required int effectiveQty,
+    required int effectiveThreshold,
+    required String effectiveFrequency,
+    required int effectiveRefill,
+  }) {
+    final existing = widget.initialMedicine;
+    if (existing != null) {
+      return [
+        existing.copyWith(
+          name: name,
+          dosage: dosageText,
+          unit: unitText,
+          format: _format,
+          scheduledTime: _scheduledTime,
+          foodTiming: _foodTiming,
+          frequency: effectiveFrequency,
+          currentStock: _currentStock,
+          totalQuantity: effectiveQty,
+          refillThreshold: effectiveThreshold,
+          isCritical: _isCritical,
+          instructions: _instructionsController.text.trim(),
+          mealAnchor: _mealAnchor?.id,
+          clearMealAnchor: _mealAnchor == null,
+        ),
+      ];
+    }
+
+    final now = DateTime.now();
+    final instructions = _instructionsController.text.trim();
+    if (_isAsNeeded) {
+      return [
+        Medicine(
+          id: const Uuid().v4(),
+          name: name,
+          dosage: dosageText,
+          unit: unitText,
+          format: _format,
+          scheduledTime: _scheduledTime,
+          foodTiming: 'anytime',
+          frequency: Medicine.freqAsNeeded,
+          currentStock: _currentStock,
+          refillThreshold: effectiveThreshold,
+          totalQuantity: effectiveQty,
+          lastRefillSize: effectiveRefill,
+          mealAnchor: null,
+          isCritical: _isCritical,
+          instructions: instructions,
+          createdAt: now,
+        ),
+      ];
+    }
+
+    final scheduled = <Medicine>[
+      for (final anchor in MealAnchor.values.where(_selectedAnchors.contains))
+        Medicine(
+          id: const Uuid().v4(),
+          name: name,
+          dosage: dosageText,
+          unit: unitText,
+          format: _format,
+          scheduledTime: anchor.resolveTime(_settings),
+          foodTiming: anchor.defaultFoodTiming,
+          frequency: effectiveFrequency,
+          currentStock: _currentStock,
+          refillThreshold: effectiveThreshold,
+          totalQuantity: effectiveQty,
+          lastRefillSize: effectiveRefill,
+          mealAnchor: anchor.id,
+          isCritical: _isCritical,
+          instructions: instructions,
+          createdAt: now,
+        ),
+      for (final time in _customTimes)
+        Medicine(
+          id: const Uuid().v4(),
+          name: name,
+          dosage: dosageText,
+          unit: unitText,
+          format: _format,
+          scheduledTime: time,
+          foodTiming: 'anytime',
+          frequency: effectiveFrequency,
+          currentStock: _currentStock,
+          refillThreshold: effectiveThreshold,
+          totalQuantity: effectiveQty,
+          lastRefillSize: effectiveRefill,
+          mealAnchor: null,
+          isCritical: _isCritical,
+          instructions: instructions,
+          createdAt: now,
+        ),
+    ];
+
+    if (scheduled.isEmpty) {
+      scheduled.add(
+        Medicine(
+          id: const Uuid().v4(),
+          name: name,
+          dosage: dosageText,
+          unit: unitText,
+          format: _format,
+          scheduledTime: _scheduledTime,
+          foodTiming: _foodTiming,
+          frequency: effectiveFrequency,
+          currentStock: _currentStock,
+          refillThreshold: effectiveThreshold,
+          totalQuantity: effectiveQty,
+          lastRefillSize: effectiveRefill,
+          mealAnchor: null,
+          isCritical: _isCritical,
+          instructions: instructions,
+          createdAt: now,
+        ),
+      );
+    }
+
+    scheduled.sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
+    return scheduled;
   }
 
   Future<void> _submit() async {
@@ -140,66 +284,49 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
       return;
     }
 
-    final dosageText = _dosageController.text.trim();
-    if (!_isValidPositiveNumber(dosageText)) {
+    final rawDosage = _dosageController.text.trim();
+    if (rawDosage.isNotEmpty && !_isValidPositiveNumber(rawDosage)) {
       unawaited(VibrationScope.maybeOf(context)?.alert());
-      setState(() => _dosageError = 'enter a valid number');
+      setState(() {
+        _showMoreOptions = true;
+        _dosageError = 'enter a valid number';
+      });
       _dosageFocusNode.requestFocus();
       return;
     }
 
     final existing = widget.initialMedicine;
     final effectiveQty = math.max(_currentStock, existing?.totalQuantity ?? 1);
-    final effectiveThreshold = _refillThreshold.clamp(1, math.max(effectiveQty, 1)).toInt();
+    final effectiveThreshold =
+        _refillThreshold.clamp(1, math.max(effectiveQty, 1)).toInt();
     final effectiveFrequency = _isCustomDaysMode
         ? MedicineFormScheduleSection.formatCustomWeekdays(_customWeekdays)
         : _frequency;
-    final int effectiveRefill = existing != null
-        ? existing.lastRefillSize
-        : math.max(_currentStock, 1).toInt();
+    final effectiveRefill =
+        existing != null ? existing.lastRefillSize : math.max(_currentStock, 1).toInt();
 
-    final med = existing != null
-        ? existing.copyWith(
-            name: name,
-            dosage: dosageText,
-            unit: _unit,
-            format: _format,
-            scheduledTime: _scheduledTime,
-            foodTiming: _foodTiming,
-            frequency: effectiveFrequency,
-            currentStock: _currentStock,
-            totalQuantity: effectiveQty,
-            refillThreshold: effectiveThreshold,
-            isCritical: _isCritical,
-            instructions: _instructionsController.text.trim(),
-            mealAnchor: _mealAnchor?.id,
-            clearMealAnchor: _mealAnchor == null,
-          )
-        : Medicine(
-            id: const Uuid().v4(),
-            name: name,
-            dosage: dosageText,
-            unit: _unit,
-            format: _format,
-            scheduledTime: _scheduledTime,
-            foodTiming: _foodTiming,
-            frequency: effectiveFrequency,
-            currentStock: _currentStock,
-            refillThreshold: effectiveThreshold,
-            totalQuantity: effectiveQty,
-            lastRefillSize: effectiveRefill,
-            mealAnchor: _mealAnchor?.id,
-            isCritical: _isCritical,
-            instructions: _instructionsController.text.trim(),
-            createdAt: DateTime.now(),
-          );
+    final medsToSave = _buildMedicinesToSave(
+      name: name,
+      dosageText: rawDosage.isEmpty ? Medicine.defaultOmittedDosage : rawDosage,
+      unitText: rawDosage.isEmpty ? Medicine.defaultOmittedUnit : _unit,
+      effectiveQty: effectiveQty,
+      effectiveThreshold: effectiveThreshold,
+      effectiveFrequency: effectiveFrequency,
+      effectiveRefill: effectiveRefill,
+    );
 
     setState(() {
       _isSaving = true;
       _saveError = null;
     });
     try {
-      await widget.onSave(med);
+      if (widget.onSaveMany != null && medsToSave.length > 1) {
+        await widget.onSaveMany!(medsToSave);
+      } else {
+        for (final med in medsToSave) {
+          await widget.onSave(med);
+        }
+      }
       if (!mounted) return;
       unawaited(VibrationScope.maybeOf(context)?.success());
       Navigator.pop(context);
@@ -209,6 +336,71 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
       setState(() {
         _saveError = 'could not save medicine: $e';
         _isSaving = false;
+      });
+    }
+  }
+
+  void _toggleMealAnchor(MealAnchor anchor) {
+    setState(() {
+      if (_isEditing) {
+        _mealAnchor = anchor;
+        _selectedAnchors = {anchor};
+        _customTimes = [];
+        _scheduledTime = anchor.resolveTime(_settings);
+        _foodTiming = anchor.defaultFoodTiming;
+        return;
+      }
+      final next = Set<MealAnchor>.of(_selectedAnchors);
+      if (next.contains(anchor)) {
+        if (next.length + _customTimes.length > 1) {
+          next.remove(anchor);
+        }
+      } else {
+        next.add(anchor);
+      }
+      _selectedAnchors = next;
+      if (next.isNotEmpty) {
+        final primary = MealAnchor.values.firstWhere(next.contains);
+        _mealAnchor = primary;
+        _scheduledTime = primary.resolveTime(_settings);
+        _foodTiming = primary.defaultFoodTiming;
+      }
+    });
+  }
+
+  Future<void> _addCustomTime() async {
+    await showThemedTimePicker(
+      context,
+      currentHhMm: _scheduledTime,
+      onSelected: (picked) => setState(() {
+        if (_isEditing) {
+          _mealAnchor = null;
+          _selectedAnchors = {};
+          _customTimes = [picked];
+          _scheduledTime = picked;
+          _foodTiming = 'anytime';
+          return;
+        }
+        _customTimes = <String>{..._customTimes, picked}.toList()..sort();
+        _scheduledTime = picked;
+      }),
+    );
+  }
+
+  void _toggleMoreOptions() {
+    final next = !_showMoreOptions;
+    setState(() => _showMoreOptions = next);
+    if (next) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final cardContext = _moreOptionsKey.currentContext;
+        if (cardContext == null) return;
+        Scrollable.ensureVisible(
+          cardContext,
+          alignment: 0.05,
+          duration: AppMotion.durationOf(context, AppMotion.medium),
+          curve: AppMotion.curve,
+        );
       });
     }
   }
@@ -224,6 +416,7 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
       padding: EdgeInsets.only(bottom: bottomInset),
       child: SafeArea(
         child: SingleChildScrollView(
+          controller: _scrollController,
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -263,7 +456,6 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                 ],
               ),
               const SizedBox(height: 10),
-              // Medicine name.
               TextField(
                 controller: _nameController,
                 focusNode: _nameFocusNode,
@@ -285,18 +477,14 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Format icon chips.
               Wrap(
                 spacing: 4,
                 runSpacing: 0,
-                children: const ['pill', 'capsule', 'drops', 'syrup'].map((fmt) {
-                  return fmt;
-                }).map((fmt) {
-                  final selected = _format == fmt;
+                children: Medicine.formats.map((fmt) {
                   return CompactChip(
                     label: fmt,
                     icon: iconForMedicineFormat(fmt),
-                    isSelected: selected,
+                    isSelected: _format == fmt,
                     selectedColor: colors.sage,
                     onTap: () {
                       setState(() {
@@ -310,325 +498,81 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 12),
-              // Dose + format-filtered unit chips.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 96,
-                    child: TextField(
-                      controller: _dosageController,
-                      focusNode: _dosageFocusNode,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      onChanged: (v) {
-                        if (_dosageError != null && _isValidPositiveNumber(v)) {
-                          setState(() => _dosageError = null);
-                        }
-                      },
-                      style: AppTypography.mono(
-                        fontSize: 13.5,
-                        color: colors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'dose',
-                        errorText: _dosageError,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Wrap(
-                      spacing: 4,
-                      runSpacing: 0,
-                      children: allowedUnits
-                          .map(
-                            (u) => CompactChip(
-                              label: u,
-                              isSelected: _unit == u,
-                              selectedColor: colors.slateBlue,
-                              onTap: () => setState(() => _unit = u),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ),
-                ],
+              const SizedBox(height: 14),
+              MedicineScheduleCard(
+                isEditing: _isEditing,
+                isAsNeeded: _isAsNeeded,
+                selectedScheduleCount: _selectedScheduleCount,
+                selectedAnchor: _mealAnchor,
+                selectedAnchors: _selectedAnchors,
+                customTimes: _customTimes,
+                onToggleMealAnchor: _toggleMealAnchor,
+                onAddCustomTime: _addCustomTime,
+                onRemoveCustomTime: (time) => setState(() {
+                  if (_isEditing) return;
+                  if (_selectedAnchors.isEmpty && _customTimes.length <= 1) return;
+                  _customTimes = _customTimes.where((t) => t != time).toList();
+                }),
               ),
               const SizedBox(height: 14),
-              // Meal anchors with auto-filled time.
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    Text(
-                      'when',
-                      style: AppTypography.sans(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                    FocusableSurface(
-                      semanticLabel: 'custom time $_scheduledTime',
-                      minHeight: 28,
-                      borderRadius: BorderRadius.circular(999),
-                      decoration: BoxDecoration(
-                        color: colors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      onTap: () async {
-                        await showThemedTimePicker(
-                          context,
-                          currentHhMm: _scheduledTime,
-                          onSelected: (picked) => setState(() {
-                            _mealAnchor = null;
-                            _scheduledTime = picked;
-                          }),
-                        );
-                      },
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.schedule_rounded, size: 13, color: colors.slateBlue),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              _mealAnchor == null ? _scheduledTime : 'custom ($_scheduledTime)',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.mono(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: colors.slateBlue,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 4,
-                runSpacing: 0,
-                children: MealAnchor.values.map((anchor) {
-                  final icon = switch (anchor) {
-                    MealAnchor.beforeBreakfast => Icons.wb_twilight_rounded,
-                    MealAnchor.afterBreakfast => Icons.free_breakfast_rounded,
-                    MealAnchor.withLunch => Icons.wb_sunny_rounded,
-                    MealAnchor.afterDinner => Icons.restaurant_rounded,
-                    MealAnchor.bedtime => Icons.nights_stay_rounded,
-                  };
-                  return CompactChip(
-                    label: anchor.label,
-                    icon: icon,
-                    isSelected: _mealAnchor == anchor,
-                    selectedColor: colors.alertAmber,
-                    onTap: () => setState(() {
-                      _mealAnchor = anchor;
-                      _scheduledTime = anchor.resolveTime(_settings);
-                      _foodTiming = anchor.defaultFoodTiming;
-                    }),
+              MedicineMoreOptionsCard(
+                key: _moreOptionsKey,
+                expanded: _showMoreOptions,
+                onToggleExpanded: _toggleMoreOptions,
+                dosageController: _dosageController,
+                dosageFocusNode: _dosageFocusNode,
+                dosageError: _dosageError,
+                onDosageChanged: (v) {
+                  if (_dosageError != null &&
+                      (v.trim().isEmpty || _isValidPositiveNumber(v))) {
+                    setState(() => _dosageError = null);
+                  }
+                },
+                allowedUnits: allowedUnits,
+                selectedUnit: _unit,
+                onUnitChanged: (u) => setState(() => _unit = u),
+                isCustomDaysMode: _isCustomDaysMode,
+                frequency: _frequency,
+                isAsNeeded: _isAsNeeded,
+                customWeekdays: _customWeekdays,
+                onSelectDayPreset: (value) => setState(() {
+                  _isCustomDaysMode = false;
+                  _frequency = value;
+                }),
+                onSelectCustomDays: () => setState(() {
+                  _isCustomDaysMode = true;
+                  _frequency = MedicineFormScheduleSection.formatCustomWeekdays(
+                    _customWeekdays,
                   );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              // Collapsed `+ more options` with 4 icon glyphs.
-              FocusableSurface(
-                semanticLabel: _showMoreOptions ? 'hide more options' : 'show more options',
-                shrinkWrap: false,
-                haptic: SurfaceHaptic.selection,
-                borderRadius: BorderRadius.circular(12),
-                decoration: BoxDecoration(
-                  color: colors.surfaceElevated,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                onTap: () => setState(() => _showMoreOptions = !_showMoreOptions),
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _showMoreOptions ? 'less options' : '+ more options',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.sans(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (MediaQuery.textScalerOf(context).scale(1.0) <= 1.35) ...[
-                      Icon(Icons.inventory_2_outlined, size: 13, color: colors.textTertiary),
-                      const SizedBox(width: 5),
-                      Icon(Icons.calendar_view_week_rounded, size: 13, color: colors.textTertiary),
-                      const SizedBox(width: 5),
-                      Icon(Icons.notes_rounded, size: 13, color: colors.textTertiary),
-                      const SizedBox(width: 5),
-                      Icon(Icons.notifications_active_outlined, size: 13, color: colors.textTertiary),
-                    ],
-                    const Spacer(),
-                    AnimatedRotation(
-                      turns: _showMoreOptions ? 0.5 : 0.0,
-                      duration: AppMotion.durationOf(context, AppMotion.fast),
-                      curve: AppMotion.curve,
-                      child: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 18,
-                        color: colors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              AnimatedSize(
-                duration: AppMotion.durationOf(context, AppMotion.medium),
-                curve: AppMotion.curve,
-                alignment: Alignment.topCenter,
-                child: !_showMoreOptions
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: colors.surfaceElevated.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _InlineStepperRow(
-                                label: 'in stock ($stockUnit)',
-                                value: _currentStock,
-                                onDecrement: () => setState(() {
-                                  if (_currentStock > 0) _currentStock--;
-                                }),
-                                onIncrement: () => setState(() => _currentStock++),
-                              ),
-                              const SizedBox(height: 8),
-                              _InlineStepperRow(
-                                label: 'refill warning at',
-                                value: _refillThreshold,
-                                onDecrement: () => setState(() {
-                                  if (_refillThreshold > 1) _refillThreshold--;
-                                }),
-                                onIncrement: () => setState(() => _refillThreshold++),
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 4,
-                                runSpacing: 0,
-                                children: [
-                                  ...MedicineFormScheduleSection.frequencyPresets.map(
-                                    (preset) => CompactChip(
-                                      label: preset,
-                                      isSelected:
-                                          !_isCustomDaysMode && _frequency == preset,
-                                      selectedColor: colors.sage,
-                                      onTap: () => setState(() {
-                                        _isCustomDaysMode = false;
-                                        _frequency = preset;
-                                      }),
-                                    ),
-                                  ),
-                                  CompactChip(
-                                    label: 'custom days',
-                                    isSelected: _isCustomDaysMode,
-                                    selectedColor: colors.sage,
-                                    onTap: () => setState(() {
-                                      _isCustomDaysMode = true;
-                                      _frequency = MedicineFormScheduleSection
-                                          .formatCustomWeekdays(_customWeekdays);
-                                    }),
-                                  ),
-                                ],
-                              ),
-                              AnimatedSize(
-                                duration:
-                                    AppMotion.durationOf(context, AppMotion.fast),
-                                curve: AppMotion.curve,
-                                alignment: Alignment.topCenter,
-                                child: !_isCustomDaysMode
-                                    ? const SizedBox.shrink()
-                                    : Padding(
-                                        padding: const EdgeInsets.only(top: 8),
-                                        child: Wrap(
-                                          spacing: 4,
-                                          runSpacing: 0,
-                                          children: MedicineFormScheduleSection
-                                              .weekdayChoices
-                                              .map((c) {
-                                            final selected =
-                                                _customWeekdays.contains(c.weekday);
-                                            return CompactChip(
-                                              label: c.label,
-                                              isSelected: selected,
-                                              selectedColor: colors.slateBlue,
-                                              onTap: () => setState(() {
-                                                final next =
-                                                    Set<int>.of(_customWeekdays);
-                                                if (next.contains(c.weekday)) {
-                                                  if (next.length > 1) {
-                                                    next.remove(c.weekday);
-                                                  }
-                                                } else {
-                                                  next.add(c.weekday);
-                                                }
-                                                _customWeekdays = next;
-                                                _frequency =
-                                                    MedicineFormScheduleSection
-                                                        .formatCustomWeekdays(next);
-                                              }),
-                                            );
-                                          }).toList(),
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(height: 10),
-                              TextField(
-                                controller: _instructionsController,
-                                style: AppTypography.bodySmall
-                                    .copyWith(color: colors.textPrimary),
-                                decoration: const InputDecoration(
-                                  hintText: 'short note (optional)',
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'urgent reminder',
-                                      style: AppTypography.bodySmall.copyWith(
-                                        color: colors.textPrimary,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                  CompactSwitch(
-                                    semanticLabel: 'urgent reminder toggle',
-                                    value: _isCritical,
-                                    activeTrackColor: colors.alertRed,
-                                    onChanged: (v) => setState(() => _isCritical = v),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                }),
+                onToggleWeekday: (weekday) => setState(() {
+                  final next = Set<int>.of(_customWeekdays);
+                  if (next.contains(weekday)) {
+                    if (next.length > 1) next.remove(weekday);
+                  } else {
+                    next.add(weekday);
+                  }
+                  _customWeekdays = next;
+                  _frequency = MedicineFormScheduleSection.formatCustomWeekdays(next);
+                }),
+                onAsNeededChanged: (v) => setState(() {
+                  _isCustomDaysMode = false;
+                  _frequency = v ? Medicine.freqAsNeeded : Medicine.freqDaily;
+                }),
+                stockUnit: stockUnit,
+                currentStock: _currentStock,
+                onDecrementStock: () => setState(() {
+                  if (_currentStock > 0) _currentStock--;
+                }),
+                onIncrementStock: () => setState(() => _currentStock++),
+                refillThreshold: _refillThreshold,
+                onDecrementRefill: () => setState(() {
+                  if (_refillThreshold > 1) _refillThreshold--;
+                }),
+                onIncrementRefill: () => setState(() => _refillThreshold++),
+                isCritical: _isCritical,
+                onCriticalChanged: (v) => setState(() => _isCritical = v),
+                instructionsController: _instructionsController,
               ),
               if (_saveError != null) ...[
                 const SizedBox(height: 10),
@@ -644,11 +588,6 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.sage,
                     foregroundColor: colors.onPrimary,
-                    elevation: 0,
-                    minimumSize: const Size(double.infinity, 42),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
                   ),
                   onPressed: _isSaving ? null : _submit,
                   child: _isSaving
@@ -661,7 +600,11 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
                           ),
                         )
                       : Text(
-                          _isEditing ? 'save changes' : 'save medicine',
+                          _isEditing
+                              ? 'save changes'
+                              : (_selectedScheduleCount > 1
+                                  ? 'save $_selectedScheduleCount schedules'
+                                  : 'save medicine'),
                           style: AppTypography.sans(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -674,61 +617,6 @@ class _MedicineFormModalState extends State<MedicineFormModal> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _InlineStepperRow extends StatelessWidget {
-  final String label;
-  final int value;
-  final VoidCallback onDecrement;
-  final VoidCallback onIncrement;
-
-  const _InlineStepperRow({
-    required this.label,
-    required this.value,
-    required this.onDecrement,
-    required this.onIncrement,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: AppTypography.bodySmall.copyWith(color: colors.textPrimary),
-          ),
-        ),
-        IconButton(
-          tooltip: 'decrease $label',
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          padding: EdgeInsets.zero,
-          onPressed: onDecrement,
-          icon: Icon(Icons.remove_circle_outline_rounded, size: 19, color: colors.textSecondary),
-        ),
-        SizedBox(
-          width: 36,
-          child: Text(
-            '$value',
-            textAlign: TextAlign.center,
-            style: AppTypography.mono(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: colors.textPrimary,
-            ),
-          ),
-        ),
-        IconButton(
-          tooltip: 'increase $label',
-          constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-          padding: EdgeInsets.zero,
-          onPressed: onIncrement,
-          icon: Icon(Icons.add_circle_outline_rounded, size: 19, color: colors.sage),
-        ),
-      ],
     );
   }
 }

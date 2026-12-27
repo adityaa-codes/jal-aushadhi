@@ -103,8 +103,10 @@ void main() {
       expect(find.text('edit medicine'), findsOneWidget);
       expect(find.text('save changes'), findsOneWidget);
 
-      // Switch format to syrup -> expands '+ more options' to verify unit updates to 'ml'.
+      // Switch format to syrup, then expand 'more options' to edit optional dose and unit.
       await tester.tap(find.text('syrup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('more options'));
       await tester.pumpAndSettle();
 
       // Invalid dosage prevents submission cleanly.
@@ -352,8 +354,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('save defaults'), findsOneWidget);
-      expect(find.text('stored on this phone · no account'), findsOneWidget);
+      expect(find.text('set up'), findsOneWidget);
+      expect(find.text('stored on this phone'), findsOneWidget);
+      expect(find.text('add more medicines to your list'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });

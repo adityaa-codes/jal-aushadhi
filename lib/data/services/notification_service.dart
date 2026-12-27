@@ -259,6 +259,23 @@ class NotificationService {
         soundEnabled: soundEnabled,
       );
 
+  static int medicineFollowUpId(String medId, {int attempt = 1}) =>
+      NotificationConstants.medicineFollowUpId(medId, attempt: attempt);
+
+  Future<void> scheduleFollowUpReminders(
+    Medicine med, {
+    bool? soundEnabled,
+    DateTime? referenceNow,
+  }) =>
+      _scheduler.scheduleFollowUpReminders(
+        med,
+        soundEnabled: soundEnabled,
+        referenceNow: referenceNow,
+      );
+
+  Future<void> cancelFollowUpAlerts(String medId) =>
+      _scheduler.cancelFollowUpAlerts(medId);
+
   Future<void> cancelSnoozeAlert(String medId) =>
       _scheduler.cancelSnoozeAlert(medId);
 

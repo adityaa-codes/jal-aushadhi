@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../../domain/models/partner/hydration_profile.dart';
+import '../../../../../domain/models/user_settings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/compact_chip.dart';
@@ -78,15 +79,16 @@ class _PartnerHydrationFormDialogState extends State<_PartnerHydrationFormDialog
       }
     }
     final e = widget.existing;
+    const defaults = UserSettings();
     Navigator.pop(context, {
-      'bodyWeightKg': e?.bodyWeightKg ?? 68.0,
-      'calorieTarget': e?.calorieTarget ?? 2100,
-      'activityLevel': e?.activityLevel ?? 'moderate',
+      'bodyWeightKg': e?.bodyWeightKg ?? defaults.bodyWeightKg,
+      'calorieTarget': e?.calorieTarget ?? defaults.calorieTarget,
+      'activityLevel': e?.activityLevel ?? defaults.activityLevel,
       'wakeTime': _wakeTime,
       'sleepTime': _sleepTime,
-      'breakfastTime': e?.breakfastTime ?? '08:00',
-      'lunchTime': e?.lunchTime ?? '13:00',
-      'dinnerTime': e?.dinnerTime ?? '20:00',
+      'breakfastTime': e?.breakfastTime ?? defaults.breakfastTime,
+      'lunchTime': e?.lunchTime ?? defaults.lunchTime,
+      'dinnerTime': e?.dinnerTime ?? defaults.dinnerTime,
       'pauseBeforeMealMinutes': _pauseBefore,
       'pauseAfterMealMinutes': _pauseAfter,
       'customTargetWaterMl': customMl,

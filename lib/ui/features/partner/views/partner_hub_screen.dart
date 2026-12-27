@@ -947,36 +947,6 @@ class _PartnerHubScreenState extends State<PartnerHubScreen> {
                             ],
                           ),
                         ),
-                        Divider(
-                          height: 4,
-                          color: colors.textPrimary.withValues(alpha: 0.06),
-                        ),
-                        FocusableSurface(
-                          semanticLabel: 'copy sync diagnostics',
-                          shrinkWrap: false,
-                          haptic: SurfaceHaptic.selection,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          onTap: vm.copyRedactedDiagnostics,
-                          child: Row(
-                            children: [
-                              IconTileBadge(
-                                icon: Icons.content_copy_rounded,
-                                color: colors.textSecondary,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'copy sync diagnostics',
-                                  style: AppTypography.bodyMedium.copyWith(
-                                    color: colors.textPrimary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              Icon(Icons.chevron_right_rounded, size: 18, color: colors.textTertiary),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
                   ),

@@ -12,6 +12,7 @@ class BackupsPrivacyScreen extends StatefulWidget {
   final VoidCallback onExportBackup;
   final VoidCallback onRestoreBackup;
   final VoidCallback onConfirmClear;
+  final VoidCallback? onCopyDiagnostics;
 
   const BackupsPrivacyScreen({
     super.key,
@@ -19,6 +20,7 @@ class BackupsPrivacyScreen extends StatefulWidget {
     required this.onExportBackup,
     required this.onRestoreBackup,
     required this.onConfirmClear,
+    this.onCopyDiagnostics,
   });
 
   @override
@@ -121,7 +123,7 @@ class _BackupsPrivacyScreenState extends State<BackupsPrivacyScreen> {
                         curve: AppMotion.curve,
                         alignment: Alignment.topCenter,
                         child: !_showAdvanced
-                            ? const SizedBox.shrink()
+                            ? const SizedBox(width: double.infinity, height: 0)
                             : Padding(
                                 padding: const EdgeInsets.only(top: 10),
                                 child: Column(
@@ -141,6 +143,48 @@ class _BackupsPrivacyScreenState extends State<BackupsPrivacyScreen> {
                                         color: colors.textTertiary,
                                       ),
                                     ),
+                                    if (widget.onCopyDiagnostics != null) ...[
+                                      const SizedBox(height: 10),
+                                      FocusableSurface(
+                                        semanticLabel: 'copy sync diagnostics',
+                                        shrinkWrap: false,
+                                        haptic: SurfaceHaptic.selection,
+                                        borderRadius: BorderRadius.circular(10),
+                                        decoration: BoxDecoration(
+                                          color: colors.surfaceElevated,
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 9,
+                                        ),
+                                        onTap: widget.onCopyDiagnostics,
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.content_copy_rounded,
+                                              size: 15,
+                                              color: colors.textSecondary,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                'copy sync diagnostics',
+                                                style: AppTypography.bodySmall.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colors.textPrimary,
+                                                ),
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.chevron_right_rounded,
+                                              size: 16,
+                                              color: colors.textTertiary,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

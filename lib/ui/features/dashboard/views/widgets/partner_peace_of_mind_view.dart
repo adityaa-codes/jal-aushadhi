@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../../../../../domain/models/partner/partner_link.dart';
+import '../../../../../domain/models/user_settings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -82,7 +83,8 @@ class _PartnerPeaceOfMindViewState extends State<PartnerPeaceOfMindView> {
             w.timestamp.day == now.day)
         .fold<int>(0, (sum, w) => sum + w.amountMl);
     final targetMl =
-        partnerVm.partnerHydrationProfile?.customTargetWaterMl ?? 2200;
+        partnerVm.partnerHydrationProfile?.toScheduleSettings().effectiveDailyTargetMl ??
+            const UserSettings().effectiveDailyTargetMl;
     final waterProgress = targetMl > 0 ? (waterMl / targetMl).clamp(0.0, 1.0) : 0.0;
     final unreadCount = partnerVm.unreadAlertsCount;
 
@@ -428,9 +430,7 @@ class _RhythmDotStep extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        AnimatedContainer(
-          duration: AppMotion.durationOf(context, AppMotion.medium),
-          curve: AppMotion.curve,
+        Container(
           width: 30,
           height: 30,
           decoration: BoxDecoration(
@@ -438,15 +438,10 @@ class _RhythmDotStep extends StatelessWidget {
             shape: BoxShape.circle,
           ),
           alignment: Alignment.center,
-          child: AnimatedSwitcher(
-            duration: AppMotion.durationOf(context, AppMotion.fast),
-            switchInCurve: AppMotion.popCurve,
-            child: Icon(
-              complete ? Icons.check_rounded : icon,
-              key: ValueKey<bool>(complete),
-              size: 15,
-              color: accent,
-            ),
+          child: Icon(
+            complete ? Icons.check_rounded : icon,
+            size: 15,
+            color: accent,
           ),
         ),
         const SizedBox(height: 5),

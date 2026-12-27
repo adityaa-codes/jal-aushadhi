@@ -232,8 +232,8 @@ void main() {
         await tester.ensureVisible(find.text('setup guide'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('setup guide'));
-        await _pumpUntil(tester, () => find.text('save defaults').evaluate().isNotEmpty);
-        expect(find.text('save defaults'), findsOneWidget);
+        await _pumpUntil(tester, () => find.text('set up').evaluate().isNotEmpty);
+        expect(find.text('set up'), findsOneWidget);
 
         fakeAuth.authResult = false;
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -242,8 +242,8 @@ void main() {
         await tester.pump();
 
         expect(find.text('app locked'), findsOneWidget);
-        expect(find.text('save defaults'), findsNothing);
-        expect(find.text('save defaults').hitTestable(), findsNothing);
+        expect(find.text('set up'), findsNothing);
+        expect(find.text('set up').hitTestable(), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));

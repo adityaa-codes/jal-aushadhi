@@ -3,116 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="dark" />
-  <title>jal aushadhi · privacy policy &amp; technical disclosure</title>
-  <meta name="description" content="Official privacy policy for jal aushadhi: offline-first SQLite default, opt-in Partner Mode on Cloudflare D1 with opaque FCM wakeups, 10 Android permissions, and security contact." />
+  <meta name="color-scheme" content="light dark" />
+  <title>privacy policy · jal aushadhi</title>
+  <meta name="description" content="Official privacy policy for jal aushadhi: local SQLite storage by default, opt-in Partner Mode on Cloudflare D1 with opaque FCM wakeups, 10 Android permissions, and security contact." />
   <link rel="canonical" href="https://jal-aushadhi.pages.dev/privacy" />
 
-  <meta property="og:title" content="jal aushadhi · privacy policy" />
-  <meta property="og:description" content="Zero accounts, zero telemetry, on-device SQLite storage, and full permission transparency." />
+  <meta property="og:title" content="privacy policy · jal aushadhi" />
+  <meta property="og:description" content="local sqlite storage by default, opt-in partner mode, and full permission transparency." />
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://jal-aushadhi.pages.dev/privacy" />
-  <meta property="og:image" content="https://jal-aushadhi.pages.dev/favicon.png" />
+  <meta property="og:image" content="https://jal-aushadhi.pages.dev/assets/og-image.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="privacy policy · jal aushadhi" />
+  <meta name="twitter:description" content="local sqlite storage by default, opt-in partner mode, and full permission transparency." />
+  <meta name="twitter:image" content="https://jal-aushadhi.pages.dev/assets/og-image.png" />
 
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="preload" href="/assets/fonts/SpaceMono-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="preload" href="/assets/fonts/SpaceMono-Bold.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="preload" href="/assets/fonts/SpaceMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/SpaceMono-Bold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css?v=2.1.0-6" />
 </head>
-<body>
-  <a class="skip-link" href="#main-content">skip to main content</a>
+<body class="landing-body">
+  <a class="skip-link" href="#policy-heading">skip to main content</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand-link" href="/" aria-label="jal aushadhi home">
-        <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <path d="M31 10C31 10 14 26 14 38C14 47.3888 21.6112 55 31 55V10Z" fill="#8aa8c2" />
-          <line x1="32" y1="8" x2="32" y2="56" stroke="#0d0d0d" stroke-width="2" />
-          <path d="M33 19C33 14.0294 37.0294 10 42 10C46.9706 10 51 14.0294 51 19V46C51 50.9706 46.9706 55 42 55C37.0294 55 33 50.9706 33 46V19Z" fill="#92aa97" />
-          <line x1="33" y1="32.5" x2="51" y2="32.5" stroke="#0d0d0d" stroke-width="1.5" />
-        </svg>
-        <span>jal aushadhi</span>
-        <span class="brand-badge">privacy v2.0.1+5</span>
-      </a>
+  <header class="lp-header">
+    <a class="lp-brand" href="/" aria-label="jal aushadhi home">
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <path class="lp-logo-drop" d="M11 4.5C11 4.5 5 11.4 5 15.8C5 19.1 7.7 21.8 11 21.8C14.3 21.8 17 19.1 17 15.8C17 11.4 11 4.5 11 4.5Z" stroke-width="1.5" />
+        <rect class="lp-logo-cap" x="14.5" y="13" width="8.5" height="4.5" rx="2.25" transform="rotate(-25 14.5 13)" stroke-width="1.4" />
+      </svg>
+      <span>jal aushadhi</span>
+    </a>
 
-      <nav class="nav-links" aria-label="Main navigation">
-        <a href="/">home</a>
-        <a href="/#preview">preview</a>
-        <a href="/#pillars">principles</a>
-        <a href="/privacy" aria-current="page">privacy policy</a>
-      </nav>
-
-      <div class="nav-cta-group">
-        <a class="btn btn-ghost-sm" href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
-        <a class="btn btn-primary" href="/#download">releases</a>
-      </div>
-    </div>
+    <nav class="lp-nav" aria-label="site">
+      <a class="lp-nav-link" href="/#preview">preview</a>
+      <a class="lp-nav-link" href="/privacy" aria-current="page">privacy</a>
+      <a class="lp-nav-link" href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
+      <a class="lp-pill-btn lp-pill-btn--water lp-pill-btn--sm" href="/#download">download</a>
+    </nav>
   </header>
 
-  <main id="main-content" class="container">
-    <div class="privacy-layout">
-      <aside class="privacy-toc" aria-label="Policy table of contents">
-        <strong class="toc-heading">policy sections</strong>
+  <main id="top" class="lp-privacy-main">
+    <div class="lp-privacy-layout">
+      <aside class="lp-privacy-toc" aria-label="policy sections">
+        <strong class="lp-toc-heading">policy sections</strong>
         <ol>
-          <li><a href="#section-01">01 · zero telemetry &amp; network</a></li>
-          <li><a href="#section-02">02 · local sqlite &amp; paths</a></li>
+          <li><a href="#section-01">01 · network &amp; clipboard</a></li>
+          <li><a href="#section-02">02 · local sqlite paths</a></li>
           <li><a href="#section-03">03 · android permissions</a></li>
           <li><a href="#section-04">04 · backups &amp; pdf export</a></li>
           <li><a href="#section-05">05 · medical disclaimer</a></li>
-          <li><a href="#section-06">06 · zero sdk audit matrix</a></li>
+          <li><a href="#section-06">06 · sdk audit matrix</a></li>
           <li><a href="#section-07">07 · gdpr, ccpa &amp; hipaa</a></li>
           <li><a href="#section-08">08 · open-source manifest</a></li>
           <li><a href="#section-09">09 · security contact</a></li>
         </ol>
       </aside>
 
-      <article class="policy-article">
-        <div class="hero-eyebrow">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span>effective date: dec 26, 2026 · matches v2.0.1+5 source</span>
+      <article class="lp-policy-article">
+        <a class="lp-back-link" href="/">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12" />
+            <polyline points="12 19 5 12 12 5" />
+          </svg>
+          <span>back to home</span>
+        </a>
+
+        <div>
+          <span class="lp-badge">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span>effective dec 27, 2026 · v2.1.0+6</span>
+          </span>
         </div>
 
-        <h1 class="hero-title privacy-hero-title">
+        <h1 id="policy-heading" class="lp-policy-title" tabindex="-1">
           privacy policy &amp; local-first disclosure
         </h1>
 
-        <p class="policy-prose">
+        <p class="lp-policy-prose">
           Jal Aushadhi is an open-source medication adherence and hydration companion built for sovereign on-device use. This document states clearly what stays on your device, which OS permissions are declared in source manifests, and what security boundaries apply.
         </p>
 
-        <section id="section-01" class="policy-section">
-          <div class="section-kicker">&sect; 01</div>
+        <section id="section-01" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 01</div>
           <h2>zero telemetry, network &amp; explicit clipboard behavior</h2>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>Offline Mode (default):</strong> Jal Aushadhi runs locally with zero accounts, zero outbound network traffic, zero analytics, and zero advertising SDKs. Your medication names, dosages, timestamps, body weight, and hydration intake stay on your device unless you explicitly opt in to Partner Mode.
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>Partner / Online Mode (opt-in, v1.2.0+3):</strong> Users who enable Partner Mode with an email and password (no email verification provider is used) sync regimens, dose logs, water logs, and hydration profiles (never device-local sound, haptics, theme, or biometric flags) over HTTPS/TLS to Cloudflare Workers and Cloudflare D1 at <code>jal-aushadhi-api.adityaaships.com</code>. Data is encrypted in transit and at rest by Cloudflare, not end-to-end encrypted, so the server can evaluate missed-dose alerts, hydration deficits, and scoped partner permissions.
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>Retention, recovery &amp; deletion:</strong> Server <code>dose_logs</code>, <code>water_logs</code>, and <code>audit_logs</code> expire after 18 months rolling; delivered <code>alerts</code> expire after 30 days. Passwords are stored as salted, peppered PBKDF2-SHA-256 hashes (100,000 iterations). Export JSON or delete your cloud account permanently at any time. Losing both your password and one-time recovery code has no backdoor admin recovery, though on-device SQLite data stays readable offline.
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>Manifest network distinction:</strong> Starting with <code>v1.2.0+3</code>, <code>android/app/src/main/AndroidManifest.xml</code> declares <code>INTERNET</code> and <code>ACCESS_NETWORK_STATE</code> strictly for opt-in Partner Mode (earlier <code>v1.1.0+2</code> APKs omitted both).
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>Clipboard transparency:</strong> Jal Aushadhi never polls or reads your clipboard in the background. Clipboard access occurs strictly when you tap explicit buttons: copying an anonymous system diagnostics summary, copying JSON backup text (or pasting JSON backup text during restore), or copying the public privacy summary URL.
           </p>
         </section>
 
-        <section id="section-02" class="policy-section">
-          <div class="section-kicker">&sect; 02</div>
-          <h2>local architecture &amp; SQLite database paths</h2>
-          <p class="policy-prose">
+        <section id="section-02" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 02</div>
+          <h2>local architecture &amp; sqlite database paths</h2>
+          <p class="lp-policy-prose">
             All state resides inside a local SQLite database file named <code>jal_aushadhi.db</code> (schema version 5 with foreign key cascade constraints enabled):
           </p>
-          <div class="table-wrap">
+          <div class="lp-table-wrap" role="region" aria-label="sqlite storage paths by platform" tabindex="0">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Platform</th>
-                  <th scope="col">Storage location in code</th>
-                  <th scope="col">Runtime note</th>
+                  <th scope="col">platform</th>
+                  <th scope="col">storage location in code</th>
+                  <th scope="col">runtime note</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,23 +147,23 @@
               </tbody>
             </table>
           </div>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>At-rest boundary:</strong> SQLite records rely on operating system sandbox isolation and device storage encryption rather than SQLCipher database-file encryption. On rooted devices or unlocked physical sessions, local OS users with shell/root privileges can read app container files.
           </p>
         </section>
 
-        <section id="section-03" class="policy-section">
-          <div class="section-kicker">&sect; 03</div>
-          <h2>hardware &amp; Android manifest permissions (all 10)</h2>
-          <p class="policy-prose">
+        <section id="section-03" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 03</div>
+          <h2>hardware &amp; android manifest permissions (all 10)</h2>
+          <p class="lp-policy-prose">
             Below are the Android permissions declared in <code>android/app/src/main/AndroidManifest.xml</code> in <code>v1.2.0+3</code> (earlier <code>v1.1.0+2</code> omitted the last two network permissions), plus file picker invocation:
           </p>
-          <div class="table-wrap">
+          <div class="lp-table-wrap" role="region" aria-label="android permissions" tabindex="0">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Permission</th>
-                  <th scope="col">Exact purpose in code</th>
+                  <th scope="col">permission</th>
+                  <th scope="col">exact purpose in code</th>
                 </tr>
               </thead>
               <tbody>
@@ -202,56 +210,56 @@
               </tbody>
             </table>
           </div>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             Importing or saving <code>.json</code> backups uses the OS document picker (<code>file_picker</code>) only on explicit user action and requires no persistent broad storage permission.
           </p>
         </section>
 
-        <section id="section-04" class="policy-section">
-          <div class="section-kicker">&sect; 04</div>
-          <h2>integrity-checked backups &amp; clinical PDF export</h2>
-          <p class="policy-prose">
+        <section id="section-04" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 04</div>
+          <h2>integrity-checked backups &amp; clinical pdf export</h2>
+          <p class="lp-policy-prose">
             Exported backup files (<code>jal_aushadhi_vault_*.json</code>, schema <code>jal_aushadhi_integrity_v1</code>) contain plaintext JSON serialized from your four SQLite tables along with a <code>SHA-256</code> checksum of the normalized payload. This checksum verifies file integrity and detects truncation or accidental modification during transfer; it does <strong>not</strong> encrypt the file contents. Keep exported backup files in trusted storage and delete temporary copies when no longer needed.
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             Clinical reports generate a single-page offline PDF named <code>jal_aushadhi_clinical_summary</code> locally using <code>pdf</code> and <code>printing</code>. You choose if and how to share or print that PDF with your healthcare provider.
           </p>
         </section>
 
-        <section id="section-05" class="policy-section">
-          <div class="section-kicker">&sect; 05</div>
+        <section id="section-05" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 05</div>
           <h2>medical disclaimer &amp; regulatory status</h2>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             Jal Aushadhi is a personal adherence organizer and logging utility, not a licensed medical device under FDA, EU MDR, or CDSCO rules. Partner Mode alerts are best-effort notifications, never a guaranteed medical monitoring service. It provides no clinical diagnoses or dosage advice. Do not use it in emergencies. If you suspect toxicity, adverse drug reaction, or any life-threatening emergency, contact emergency services immediately (<strong>112 / 911 / 999 / 102 / 108</strong>).
           </p>
         </section>
 
-        <section id="section-06" class="policy-section">
-          <div class="section-kicker">&sect; 06</div>
-          <h2>zero third-party SDK audit matrix</h2>
-          <p class="policy-prose">
+        <section id="section-06" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 06</div>
+          <h2>zero third-party sdk audit matrix</h2>
+          <p class="lp-policy-prose">
             Verified directly against <code>pubspec.yaml</code> and native Gradle/Android configs:
           </p>
-          <div class="table-wrap">
+          <div class="lp-table-wrap" role="region" aria-label="third-party sdk audit" tabindex="0">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Category</th>
-                  <th scope="col">Audit status</th>
+                  <th scope="col">category</th>
+                  <th scope="col">audit status</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>Analytics (Firebase Analytics, Mixpanel, Amplitude, PostHog)</td>
-                  <td class="accent-sage">absent · 0 dependencies</td>
+                  <td class="lp-tone-sage">absent · 0 dependencies</td>
                 </tr>
                 <tr>
                   <td>Crash reporting (Crashlytics, Sentry, Bugsnag)</td>
-                  <td class="accent-sage">absent · 0 dependencies</td>
+                  <td class="lp-tone-sage">absent · 0 dependencies</td>
                 </tr>
                 <tr>
                   <td>Ad &amp; attribution networks (AdMob, Meta SDK, AppsFlyer)</td>
-                  <td class="accent-sage">absent · 0 dependencies</td>
+                  <td class="lp-tone-sage">absent · 0 dependencies</td>
                 </tr>
                 <tr>
                   <td>Cloud database or authentication backends</td>
@@ -266,34 +274,34 @@
           </div>
         </section>
 
-        <section id="section-07" class="policy-section">
-          <div class="section-kicker">&sect; 07</div>
-          <h2>GDPR, CCPA/CPRA, and HIPAA scope</h2>
-          <p class="policy-prose">
+        <section id="section-07" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 07</div>
+          <h2>gdpr, ccpa/cpra, and hipaa scope</h2>
+          <p class="lp-policy-prose">
             <strong>GDPR (EU 2016/679):</strong> In Offline Mode, no personal data is transmitted or stored on maintainer-controlled servers. In opt-in Partner Mode (<code>main</code>), Cloudflare processes synced regimen, email, and log records on our behalf; portability (Article 20) and erasure (Article 17) are provided via JSON export and permanent account deletion (<code>DELETE /v1/me</code>).
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>CCPA / CPRA:</strong> Zero personal information is collected, sold, or shared with third parties.
           </p>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             <strong>US HIPAA:</strong> Jal Aushadhi is open-source client software running offline on your hardware, not a HIPAA covered entity or business associate handling protected health information over external infrastructure.
           </p>
         </section>
 
-        <section id="section-08" class="policy-section">
-          <div class="section-kicker">&sect; 08</div>
+        <section id="section-08" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 08</div>
           <h2>open-source runtime dependency manifest</h2>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             Jal Aushadhi is MIT licensed. Every direct package declared in <code>pubspec.yaml</code> is listed below with its repository license header:
           </p>
-          <div class="table-wrap">
+          <div class="lp-table-wrap" role="region" aria-label="runtime dependencies" tabindex="0">
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Package</th>
-                  <th scope="col">Constraint</th>
-                  <th scope="col">Purpose</th>
-                  <th scope="col">License</th>
+                  <th scope="col">package</th>
+                  <th scope="col">constraint</th>
+                  <th scope="col">purpose</th>
+                  <th scope="col">license</th>
                 </tr>
               </thead>
               <tbody>
@@ -324,28 +332,28 @@
           </div>
         </section>
 
-        <section id="section-09" class="policy-section">
-          <div class="section-kicker">&sect; 09</div>
+        <section id="section-09" class="lp-policy-section">
+          <div class="lp-policy-kicker">&sect; 09</div>
           <h2>maintainer contact &amp; security reporting</h2>
-          <p class="policy-prose">
+          <p class="lp-policy-prose">
             To report a security issue, privacy concern, or bug, contact the project maintainer directly:
           </p>
-          <div class="sim-card">
-            <div class="spec-row">
-              <span class="spec-label">maintainer</span>
-              <span class="spec-val">Aditya Gupta</span>
+          <div class="lp-contact-card">
+            <div class="lp-contact-row">
+              <span class="lp-contact-label">maintainer</span>
+              <span class="lp-contact-val">Aditya Gupta</span>
             </div>
-            <div class="spec-row">
-              <span class="spec-label">email</span>
-              <span class="spec-val"><a class="accent-water" href="mailto:adityaa.developer@gmail.com">adityaa.developer@gmail.com</a></span>
+            <div class="lp-contact-row">
+              <span class="lp-contact-label">email</span>
+              <span class="lp-contact-val"><a href="mailto:adityaa.developer@gmail.com">adityaa.developer@gmail.com</a></span>
             </div>
-            <div class="spec-row">
-              <span class="spec-label">repository</span>
-              <span class="spec-val"><a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github.com/adityaa-codes/jal-aushadhi</a></span>
+            <div class="lp-contact-row">
+              <span class="lp-contact-label">repository</span>
+              <span class="lp-contact-val"><a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github.com/adityaa-codes/jal-aushadhi</a></span>
             </div>
-            <div class="spec-row">
-              <span class="spec-label">disclosure policy</span>
-              <span class="spec-val"><a class="accent-water" href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md on GitHub</a></span>
+            <div class="lp-contact-row">
+              <span class="lp-contact-label">disclosure policy</span>
+              <span class="lp-contact-val"><a href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md on GitHub</a></span>
             </div>
           </div>
         </section>
@@ -353,21 +361,16 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <div>
-        <div class="footer-title">jal aushadhi · offline privacy policy</div>
-        <div class="footer-meta">maintained by Aditya Gupta · MIT licensed · zero telemetry</div>
-      </div>
-      <div class="footer-links">
-        <a href="/">home</a>
-        <a href="/#preview">preview</a>
-        <a href="/#pillars">principles</a>
-        <a href="/privacy">privacy policy</a>
-        <a href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security policy</a>
-        <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
-      </div>
+  <footer class="lp-footer">
+    <div class="lp-footer-meta">
+      <span>jal aushadhi · mit open source</span>
+      <span class="lp-footer-note">personal reminder aid, not a medical device.</span>
     </div>
+    <nav class="lp-footer-links" aria-label="footer">
+      <a href="/privacy" aria-current="page">privacy</a>
+      <a href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security</a>
+      <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
+    </nav>
   </footer>
 </body>
 </html>

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:jal_aushadhi/data/services/notification_service.dart';
+import 'package:jal_aushadhi/domain/models/dose_log.dart';
 import 'package:jal_aushadhi/domain/models/medicine.dart';
 import 'package:jal_aushadhi/domain/models/user_settings.dart';
 import 'package:jal_aushadhi/ui/core/theme/app_typography.dart';
@@ -11,8 +12,16 @@ import 'helpers/test_dependencies.dart';
 class _RecordingNotificationsPlugin extends Fake
     implements FlutterLocalNotificationsPlugin {
   final List<({int id, String? title, String? body, String? payload})> shown = [];
-  final List<({int id, String? title, String? body, String? payload, DateTimeComponents? match})>
-      scheduled = [];
+  final List<
+      ({
+        int id,
+        String? title,
+        String? body,
+        String? payload,
+        tz.TZDateTime scheduledDate,
+        NotificationDetails notificationDetails,
+        DateTimeComponents? match,
+      })> scheduled = [];
   final List<int> cancelledIds = [];
   int cancelAllCount = 0;
 
@@ -56,6 +65,8 @@ class _RecordingNotificationsPlugin extends Fake
       title: title,
       body: body,
       payload: payload,
+      scheduledDate: scheduledDate,
+      notificationDetails: notificationDetails,
       match: matchDateTimeComponents,
     ));
   }
@@ -180,12 +191,29 @@ void main() {
         createdAt: DateTime.now(),
       );
       await service.scheduleMedicineReminder(dailyMed, soundEnabled: true);
+      final dailyReminderId = NotificationService.medicineReminderId('med-daily', weekdayOffset: 0);
+      final dailyReminder = plugin.scheduled.singleWhere((e) => e.id == dailyReminderId);
+      final allowedDailyIds = {
+        dailyReminderId,
+        NotificationService.medicineFollowUpId('med-daily', attempt: 1),
+        NotificationService.medicineFollowUpId('med-daily', attempt: 2),
+      };
       expect(
-        plugin.scheduled.map((e) => e.id).toList(),
-        equals([NotificationService.medicineReminderId('med-daily', weekdayOffset: 0)]),
+        plugin.scheduled.every((e) => allowedDailyIds.contains(e.id)),
+        isTrue,
       );
-      expect(plugin.scheduled.single.match, equals(DateTimeComponents.time));
-      expect(plugin.scheduled.single.body, contains('monitor blood pressure regularly'));
+      expect(dailyReminder.match, equals(DateTimeComponents.time));
+      expect(dailyReminder.body, contains('monitor blood pressure regularly'));
+      expect(dailyReminder.notificationDetails.android!.ongoing, isTrue);
+      expect(dailyReminder.notificationDetails.android!.autoCancel, isFalse);
+      expect(
+        dailyReminder.notificationDetails.android!.category,
+        equals(AndroidNotificationCategory.reminder),
+      );
+      expect(
+        dailyReminder.notificationDetails.android!.audioAttributesUsage,
+        equals(AudioAttributesUsage.notification),
+      );
 
       plugin.scheduled.clear();
       plugin.cancelledIds.clear();
@@ -200,15 +228,23 @@ void main() {
         createdAt: DateTime.now(),
       );
       await service.scheduleMedicineReminder(weekdayMed, soundEnabled: false);
+      final expectedWeekdayIds = {
+        NotificationService.medicineReminderId('med-weekdays', weekdayOffset: DateTime.monday),
+        NotificationService.medicineReminderId('med-weekdays', weekdayOffset: DateTime.wednesday),
+      };
+      final recurringWeekdays =
+          plugin.scheduled.where((e) => expectedWeekdayIds.contains(e.id)).toList();
+      expect(recurringWeekdays.map((e) => e.id).toSet(), equals(expectedWeekdayIds));
       expect(
-        plugin.scheduled.map((e) => e.id).toSet(),
-        equals({
-          NotificationService.medicineReminderId('med-weekdays', weekdayOffset: DateTime.monday),
-          NotificationService.medicineReminderId('med-weekdays', weekdayOffset: DateTime.wednesday),
-        }),
+        recurringWeekdays.every((e) => e.match == DateTimeComponents.dayOfWeekAndTime),
+        isTrue,
       );
       expect(
-        plugin.scheduled.every((e) => e.match == DateTimeComponents.dayOfWeekAndTime),
+        recurringWeekdays.every(
+          (e) =>
+              e.notificationDetails.android!.ongoing == true &&
+              e.notificationDetails.android!.autoCancel == false,
+        ),
         isTrue,
       );
 
@@ -229,10 +265,20 @@ void main() {
       expect(plugin.cancelledIds, contains(NotificationService.medicineReminderId('med-prn', weekdayOffset: 0)));
 
       plugin.scheduled.clear();
+      plugin.cancelledIds.clear();
       await service.scheduleSnoozeAlert(dailyMed, minutes: 15, soundEnabled: true);
       expect(
         plugin.scheduled.single.id,
         equals(NotificationService.medicineSnoozeId('med-daily')),
+      );
+      expect(plugin.scheduled.single.notificationDetails.android!.ongoing, isTrue);
+      expect(plugin.scheduled.single.notificationDetails.android!.autoCancel, isFalse);
+      expect(
+        plugin.cancelledIds,
+        containsAll([
+          NotificationService.medicineFollowUpId('med-daily', attempt: 1),
+          NotificationService.medicineFollowUpId('med-daily', attempt: 2),
+        ]),
       );
 
       plugin.scheduled.clear();
@@ -253,27 +299,139 @@ void main() {
       expect(plugin.cancelAllCount, equals(1));
     });
 
-    test('Standard, water, and general notifications are swipeable while critical medicine alerts stay ongoing', () {
+    test('Follow-up reminders schedule +15m and +30m when due and cancel once handled', () async {
+      final plugin = _RecordingNotificationsPlugin();
+      final deps = createScopedTestDependencies(
+        notificationsPlugin: plugin,
+        notificationTestOverride: false,
+      );
+      addTearDown(() => disposeScopedTestDependencies(deps));
+      final db = await deps.dbService.database;
+      await db.delete('dose_logs');
+      await db.delete('medicines');
+
+      final service = deps.notificationService;
+      final med = Medicine(
+        id: 'med-followup',
+        name: 'Metformin',
+        dosage: '500',
+        unit: 'mg',
+        scheduledTime: '08:00',
+        foodTiming: 'after breakfast',
+        frequency: 'daily',
+        createdAt: DateTime(2026, 12, 27, 7, 0),
+      );
+      await deps.dbService.insertMedicine(med);
+
+      final beforeDue = tz.TZDateTime(tz.local, 2026, 12, 27, 7, 50);
+      await service.scheduleFollowUpReminders(
+        med,
+        soundEnabled: true,
+        referenceNow: beforeDue,
+      );
+      expect(plugin.scheduled.length, equals(2));
+      expect(
+        plugin.scheduled[0].id,
+        equals(NotificationService.medicineFollowUpId('med-followup', attempt: 1)),
+      );
+      expect(
+        plugin.scheduled[0].scheduledDate,
+        equals(tz.TZDateTime(tz.local, 2026, 12, 27, 8, 15)),
+      );
+      expect(
+        plugin.scheduled[1].id,
+        equals(NotificationService.medicineFollowUpId('med-followup', attempt: 2)),
+      );
+      expect(
+        plugin.scheduled[1].scheduledDate,
+        equals(tz.TZDateTime(tz.local, 2026, 12, 27, 8, 30)),
+      );
+      expect(
+        plugin.scheduled.every(
+          (e) =>
+              e.notificationDetails.android!.ongoing == true &&
+              e.notificationDetails.android!.autoCancel == false &&
+              e.notificationDetails.android!.category == AndroidNotificationCategory.reminder &&
+              e.notificationDetails.android!.audioAttributesUsage ==
+                  AudioAttributesUsage.notification,
+        ),
+        isTrue,
+      );
+
+      // Only the +30m follow-up remains when it is 08:20.
+      plugin.scheduled.clear();
+      final betweenFollowUps = tz.TZDateTime(tz.local, 2026, 12, 27, 8, 20);
+      await service.scheduleFollowUpReminders(
+        med,
+        soundEnabled: true,
+        referenceNow: betweenFollowUps,
+      );
+      expect(
+        plugin.scheduled.map((e) => e.id).toList(),
+        equals([NotificationService.medicineFollowUpId('med-followup', attempt: 2)]),
+      );
+
+      // Handled doses (taken, skip, or snooze) skip follow-ups.
+      for (final action in ['taken', 'skip', 'snooze']) {
+        await db.delete('dose_logs');
+        await deps.dbService.insertDoseWithStockTransaction(
+          DoseLog(
+            id: 'log-$action',
+            medicineId: med.id,
+            medicineName: med.name,
+            dosage: med.dosage,
+            unit: med.unit,
+            action: action,
+            timestamp: beforeDue,
+          ),
+        );
+        plugin.scheduled.clear();
+        await service.scheduleFollowUpReminders(
+          med,
+          soundEnabled: true,
+          referenceNow: beforeDue,
+        );
+        expect(plugin.scheduled, isEmpty);
+      }
+
+      // Cancelling snooze also clears both follow-up alerts.
+      plugin.cancelledIds.clear();
+      await service.cancelSnoozeAlert(med.id);
+      expect(
+        plugin.cancelledIds,
+        containsAll([
+          NotificationService.medicineSnoozeId(med.id),
+          NotificationService.medicineFollowUpId(med.id, attempt: 1),
+          NotificationService.medicineFollowUpId(med.id, attempt: 2),
+        ]),
+      );
+    });
+
+    test('Medicine reminders stay ongoing on reminder channel while water and general alerts stay swipeable', () {
       final deps = createScopedTestDependencies();
       addTearDown(() => disposeScopedTestDependencies(deps));
       final notifService = deps.notificationService;
 
-      // 1. Standard medicine reminder is calm & swipeable
+      // 1. Standard medicine reminder uses ongoing + autoCancel:false on reminder channel
       final medDetails = notifService.createAlarmNotificationDetails(
         title: 'aspirin',
         body: '100mg · after food',
         isMedicine: true,
+        ongoing: true,
+        autoCancel: false,
       );
       final medAndroid = medDetails.android!;
-      expect(medAndroid.ongoing, isFalse);
-      expect(medAndroid.autoCancel, isTrue);
+      expect(medAndroid.ongoing, isTrue);
+      expect(medAndroid.autoCancel, isFalse);
+      expect(medAndroid.category, equals(AndroidNotificationCategory.reminder));
+      expect(medAndroid.audioAttributesUsage, equals(AudioAttributesUsage.notification));
       expect(medAndroid.actions!.length, equals(3));
       expect(medAndroid.actions!.every((dynamic a) => a.cancelNotification == true), isTrue);
       final medActionIds = medAndroid.actions!.map((dynamic a) => a.id).toList();
       expect(medActionIds, containsAll(<String>['action_take', 'action_snooze', 'action_skip']));
       expect(medDetails.iOS?.categoryIdentifier, equals('med_reminder_category'));
 
-      // 2. Critical medicine alarm stays ongoing and non-auto-dismissed
+      // 2. Critical medicine alarm stays ongoing on alarm channel
       final critDetails = notifService.createAlarmNotificationDetails(
         title: 'urgent · insulin',
         body: '10 units',
@@ -284,6 +442,8 @@ void main() {
       );
       expect(critDetails.android!.ongoing, isTrue);
       expect(critDetails.android!.autoCancel, isFalse);
+      expect(critDetails.android!.category, equals(AndroidNotificationCategory.alarm));
+      expect(critDetails.android!.audioAttributesUsage, equals(AudioAttributesUsage.alarm));
 
       // 3. Water reminder is calm & swipeable with drink + later actions
       final waterDetails = notifService.createAlarmNotificationDetails(
@@ -379,11 +539,13 @@ void main() {
       final rem0 = NotificationService.medicineReminderId('med-alpha', weekdayOffset: 0);
       final rem1 = NotificationService.medicineReminderId('med-alpha', weekdayOffset: 1);
       final snooze = NotificationService.medicineSnoozeId('med-alpha');
+      final followUp1 = NotificationService.medicineFollowUpId('med-alpha', attempt: 1);
+      final followUp2 = NotificationService.medicineFollowUpId('med-alpha', attempt: 2);
       final stock = NotificationService.medicineLowStockId('med-alpha');
 
       expect(rem0, equals(NotificationService.medicineReminderId('med-alpha', weekdayOffset: 0)));
-      expect({rem0, rem1, snooze, stock}.length, equals(4));
-      for (final id in [rem0, rem1, snooze, stock]) {
+      expect({rem0, rem1, snooze, followUp1, followUp2, stock}.length, equals(6));
+      for (final id in [rem0, rem1, snooze, followUp1, followUp2, stock]) {
         expect(id, greaterThan(10000));
         expect(id, lessThan(0x7FFFFFFF));
       }

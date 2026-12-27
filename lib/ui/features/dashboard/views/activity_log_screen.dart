@@ -61,7 +61,7 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
     final colors = AppColors.of(context);
     AppFeedback.show(
       context,
-      message: 'log removed (-${item.amountMl ?? 0}ml)',
+      message: 'log removed (-${item.amountMl ?? 0} ml)',
       accentColor: colors.slateBlue,
       haptic: FeedbackHaptic.selection,
     );
@@ -100,71 +100,86 @@ class _ActivityLogScreenState extends State<ActivityLogScreen> {
                 await _viewModel.loadData();
                 await widget.dashboardVm.loadDashboard();
               },
-              child: ListView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                children: [
-                  if (_viewModel.errorMessage != null) ...[
-                    Semantics(
-                      liveRegion: true,
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: colors.alertRedMuted,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: colors.alertRed.withValues(alpha: 0.5),
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          if (_viewModel.errorMessage != null) ...[
+                            Semantics(
+                              liveRegion: true,
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: colors.alertRedMuted,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  _viewModel.errorMessage!,
+                                  style: AppTypography.bodySmall.copyWith(
+                                    color: colors.alertRed,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          ActivityFilterPanel(
+                            viewModel: _viewModel,
+                            searchController: _searchController,
+                            onClearSearch: () {
+                              _searchController.clear();
+                              _viewModel.setSearchQuery('');
+                            },
                           ),
-                        ),
-                        child: Text(
-                          _viewModel.errorMessage!,
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            color: colors.alertRed,
-                          ),
-                        ),
+                          const SizedBox(height: 14),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  ActivityFilterPanel(
-                    viewModel: _viewModel,
-                    searchController: _searchController,
-                    onClearSearch: () {
-                      _searchController.clear();
-                      _viewModel.setSearchQuery('');
-                    },
                   ),
-                  const SizedBox(height: 14),
                   if (_viewModel.isLoading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          semanticsLabel: 'Loading activity logs',
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Loading activity logs',
+                          ),
                         ),
                       ),
                     )
                   else if (filteredItems.isEmpty)
-                    ActivityEmptyState(
-                      hasActiveFilters: _viewModel.hasActiveFilters,
-                      selectedRange: _viewModel.selectedRange,
-                      onResetFilters: _resetFilters,
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      sliver: SliverToBoxAdapter(
+                        child: ActivityEmptyState(
+                          hasActiveFilters: _viewModel.hasActiveFilters,
+                          selectedRange: _viewModel.selectedRange,
+                          onResetFilters: _resetFilters,
+                        ),
+                      ),
                     )
                   else
-                    ...filteredItems.map(
-                      (item) => ActivityTimelineTile(
-                        item: item,
-                        showDatePrefix: _viewModel.selectedRange != 'today',
-                        onUndo: () => item.isWater
-                            ? _handleUndoWater(item)
-                            : _handleUndoDose(item),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                      sliver: SliverList.builder(
+                        itemCount: filteredItems.length,
+                        itemBuilder: (context, index) {
+                          final item = filteredItems[index];
+                          return ActivityTimelineTile(
+                            item: item,
+                            showDatePrefix: _viewModel.selectedRange != 'today',
+                            onUndo: () => item.isWater
+                                ? _handleUndoWater(item)
+                                : _handleUndoDose(item),
+                          );
+                        },
                       ),
                     ),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),

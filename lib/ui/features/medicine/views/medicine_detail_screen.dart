@@ -116,11 +116,14 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                   ),
                   child: Row(
                     children: [
-                      MedicineFormatIcon(
-                        format: med.format,
-                        isUrgent: med.isCritical,
-                        isMuted: !med.isActive,
-                        size: 44,
+                      Hero(
+                        tag: 'med-format-${med.id}',
+                        child: MedicineFormatIcon(
+                          format: med.format,
+                          isUrgent: med.isCritical,
+                          isMuted: !med.isActive,
+                          size: 44,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -128,7 +131,9 @@ class _MedicineDetailScreenState extends State<MedicineDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${med.dosage} ${med.unit} · ${med.format.toLowerCase()}',
+                              med.hasExplicitDose
+                                  ? '${med.displayDose} · ${med.format.toLowerCase()}'
+                                  : med.format.toLowerCase(),
                               style: AppTypography.mono(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,

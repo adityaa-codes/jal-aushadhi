@@ -8,7 +8,6 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/focusable_surface.dart';
 import '../../../core/widgets/icon_tile_badge.dart';
 import '../../../core/widgets/medicine_format_icon.dart';
-import '../../../core/widgets/monochrome_fill_bar.dart';
 import '../../../core/widgets/progress_ring.dart';
 import '../../settings/view_models/settings_view_model.dart';
 import '../view_models/medicine_view_model.dart';
@@ -16,8 +15,8 @@ import 'add_medicine_modal.dart';
 import 'doctor_summary_screen.dart';
 import 'medicine_detail_screen.dart';
 
-/// Calm v2 `meds` tab: header with `pdf` icon beside `+ add`, adherence radial ring + 7d strip,
-/// dynamic bottle/strip refill cards, and rows pushing `MedicineDetailScreen`.
+/// Organized v2 `meds` locker: adherence strip, `low stock` refills, medicines grouped by name
+/// under `scheduled`, plus separate `as needed` and `paused` sections.
 class MedicineLockerScreen extends StatefulWidget {
   final MedicineViewModel viewModel;
   final SettingsViewModel? settingsVm;
@@ -55,7 +54,46 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
           accentColor: AppColors.of(context).sage,
         );
       },
+      onSaveMany: (meds) async {
+        for (final med in meds) {
+          await vm.addMedicine(med);
+        }
+        if (!mounted) return;
+        AppFeedback.show(
+          context,
+          message:
+              'added ${meds.first.name.toLowerCase()} (${meds.length} schedules)',
+          icon: Icons.check_rounded,
+          accentColor: AppColors.of(context).sage,
+        );
+      },
     );
+  }
+
+  void _openDetail(MedicineViewModel vm, Medicine med) {
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => MedicineDetailScreen(
+          medicine: med,
+          viewModel: vm,
+          userSettings: widget.settingsVm?.settings,
+        ),
+      ),
+    );
+  }
+
+  List<_MedicineGroup> _groupMedicines(List<Medicine> meds) {
+    final map = <String, List<Medicine>>{};
+    for (final med in meds) {
+      final key =
+          '${med.name.trim().toLowerCase()}|${med.format.toLowerCase()}|${med.dosage.trim().toLowerCase()}|${med.unit.trim().toLowerCase()}|${med.frequency.trim().toLowerCase()}';
+      map.putIfAbsent(key, () => []).add(med);
+    }
+    return map.values.map((items) {
+      items.sort((a, b) => a.scheduledTime.compareTo(b.scheduledTime));
+      return _MedicineGroup(items: items);
+    }).toList();
   }
 
   @override
@@ -66,7 +104,30 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
         final vm = widget.viewModel;
         final colors = AppColors.of(context);
         final lowStock = vm.activeLowStockMedicines;
-        final activeCount = vm.medicines.where((m) => m.isActive).length;
+
+        final scheduled = vm.medicines
+            .where((m) => m.isActive && !m.isAsNeeded)
+            .toList();
+        final asNeeded = vm.medicines
+            .where((m) => m.isActive && m.isAsNeeded)
+            .toList();
+        final paused = vm.medicines.where((m) => !m.isActive).toList();
+
+        final scheduledGroups = _groupMedicines(scheduled);
+        final asNeededGroups = _groupMedicines(asNeeded);
+        final pausedGroups = _groupMedicines(paused);
+
+        final uniqueActiveCount =
+            scheduledGroups.length + asNeededGroups.length;
+        final scheduleCount = scheduled.length;
+        final summarySubtitle = vm.medicines.isEmpty
+            ? '0 active · 0 low'
+            : [
+                '$uniqueActiveCount ${uniqueActiveCount == 1 ? 'med' : 'meds'}',
+                if (scheduleCount > 0) '$scheduleCount scheduled',
+                if (lowStock.isNotEmpty) '${lowStock.length} low',
+              ].join(' · ');
+
         final score = vm.adherence['score'] as int?;
         final taken = (vm.adherence['taken'] as int?) ?? 0;
         final skipped = (vm.adherence['skipped'] as int?) ?? 0;
@@ -80,7 +141,7 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
               backgroundColor: colors.surface,
               onRefresh: vm.loadMedicines,
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
                   Row(
                     children: [
@@ -98,7 +159,7 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                               ),
                             ),
                             Text(
-                              '$activeCount active · ${lowStock.length} low',
+                              summarySubtitle,
                               style: AppTypography.mono(
                                 fontSize: 11.5,
                                 color: colors.textTertiary,
@@ -109,7 +170,10 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                       ),
                       IconButton(
                         tooltip: 'doctor pdf summary',
-                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         padding: EdgeInsets.zero,
                         onPressed: () {
                           Navigator.push<void>(
@@ -141,7 +205,10 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                           foregroundColor: colors.onPrimary,
                           elevation: 0,
                           minimumSize: const Size(48, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -159,76 +226,129 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  // Compact adherence radial card.
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        ProgressRing(
-                          progress: (score ?? 0) / 100.0,
-                          size: 54,
-                          strokeWidth: 5,
-                          color: colors.sage,
-                          child: Text(
-                            score != null ? '$score%' : '--',
-                            key: ValueKey<String>(score != null ? '$score%' : '--'),
-                            style: AppTypography.mono(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
+                  const SizedBox(height: 14),
+                  if (vm.medicines.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        children: [
+                          IconTileBadge(
+                            icon: Icons.medication_rounded,
+                            color: colors.sage,
+                            size: 44,
+                            iconSize: 22,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'no medicines yet',
+                            style: AppTypography.headlineSmall.copyWith(
                               color: colors.textPrimary,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'last 7 days · $dueTotal due',
-                                style: AppTypography.headlineSmall.copyWith(
-                                  fontSize: 14,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 4,
-                                children: [
-                                  _DotCount(color: colors.sage, text: '$taken taken'),
-                                  _DotCount(color: colors.alertAmber, text: '$snoozed snoozed'),
-                                  _DotCount(color: colors.alertRed, text: '$skipped skipped'),
-                                ],
-                              ),
-                            ],
+                          const SizedBox(height: 4),
+                          Text(
+                            'tap + add to track doses, stock, and refills',
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodySmall.copyWith(
+                              color: colors.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  AnimatedSize(
-                    duration: AppMotion.durationOf(context, AppMotion.medium),
-                    curve: AppMotion.curve,
-                    alignment: Alignment.topCenter,
-                    child: lowStock.isEmpty
-                        ? const SizedBox.shrink()
-                        : Padding(
-                            padding: const EdgeInsets.only(top: 10),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    // Compact 7-day adherence card.
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          ProgressRing(
+                            progress: (score ?? 0) / 100.0,
+                            size: 50,
+                            strokeWidth: 4.5,
+                            color: colors.sage,
+                            child: Text(
+                              score != null ? '$score%' : '--',
+                              key: ValueKey<String>(
+                                score != null ? '$score%' : '--',
+                              ),
+                              style: AppTypography.mono(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
                             child: Column(
-                              children: lowStock
-                                  .map(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'last 7 days · $dueTotal due',
+                                  style: AppTypography.headlineSmall.copyWith(
+                                    fontSize: 14,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 4,
+                                  children: [
+                                    _DotCount(
+                                      color: colors.sage,
+                                      text: '$taken taken',
+                                    ),
+                                    _DotCount(
+                                      color: colors.alertAmber,
+                                      text: '$snoozed snoozed',
+                                    ),
+                                    _DotCount(
+                                      color: colors.alertRed,
+                                      text: '$skipped skipped',
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Low stock section with 1-tap refills.
+                    AnimatedSize(
+                      duration: AppMotion.durationOf(context, AppMotion.medium),
+                      curve: AppMotion.curve,
+                      alignment: Alignment.topCenter,
+                      child: lowStock.isEmpty
+                          ? const SizedBox(width: double.infinity, height: 0)
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  _SectionLabel(
+                                    title: 'low stock',
+                                    count: lowStock.length,
+                                    accent: colors.alertAmber,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ...lowStock.map(
                                     (med) => Container(
                                       key: ValueKey<String>('low-${med.id}'),
                                       margin: const EdgeInsets.only(bottom: 8),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
-                                        vertical: 9,
+                                        vertical: 10,
                                       ),
                                       decoration: BoxDecoration(
                                         color: colors.alertAmberMuted,
@@ -271,8 +391,9 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                                                 'refill ${med.name} plus ${med.effectiveRefillSize}',
                                             minHeight: 30,
                                             scaleFactor: 0.94,
-                                            borderRadius:
-                                                BorderRadius.circular(999),
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
                                             decoration: BoxDecoration(
                                               color: colors.alertAmber
                                                   .withValues(alpha: 0.16),
@@ -284,7 +405,8 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                                               vertical: 5,
                                             ),
                                             onTap: () async {
-                                              final add = med.effectiveRefillSize;
+                                              final add =
+                                                  med.effectiveRefillSize;
                                               await vm.refill(med, add);
                                               if (!context.mounted) return;
                                               AppFeedback.show(
@@ -307,73 +429,123 @@ class _MedicineLockerScreenState extends State<MedicineLockerScreen> {
                                         ],
                                       ),
                                     ),
-                                  )
-                                  .toList(),
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (vm.medicines.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          IconTileBadge(
-                            icon: Icons.medication_rounded,
-                            color: colors.sage,
-                            size: 44,
-                            iconSize: 22,
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'no medicines yet',
-                            style: AppTypography.headlineSmall.copyWith(
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'tap + add to track doses, stock, and refills',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.bodySmall.copyWith(
-                              color: colors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...vm.medicines.map(
-                      (med) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: _MedicineListRow(
-                          medicine: med,
-                          onTap: () {
-                            Navigator.push<void>(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => MedicineDetailScreen(
-                                  medicine: med,
-                                  viewModel: vm,
-                                  userSettings: widget.settingsVm?.settings,
-                                ),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
+                            ),
+                    ),
+                    // Scheduled active medicines grouped by name.
+                    if (scheduledGroups.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      _SectionLabel(
+                        title: 'scheduled',
+                        count: scheduledGroups.length,
+                      ),
+                      const SizedBox(height: 8),
+                      ...scheduledGroups.map(
+                        (group) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _MedicineGroupCard(
+                            group: group,
+                            isAsNeededSection: false,
+                            onOpenDetail: (med) => _openDetail(vm, med),
+                          ),
                         ),
                       ),
-                    ),
-                  const SizedBox(height: 24),
+                    ],
+                    // Unscheduled / as-needed medicines.
+                    if (asNeededGroups.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _SectionLabel(
+                        title: 'as needed',
+                        count: asNeededGroups.length,
+                      ),
+                      const SizedBox(height: 8),
+                      ...asNeededGroups.map(
+                        (group) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _MedicineGroupCard(
+                            group: group,
+                            isAsNeededSection: true,
+                            onOpenDetail: (med) => _openDetail(vm, med),
+                          ),
+                        ),
+                      ),
+                    ],
+                    // Paused medicines kept quiet at the bottom.
+                    if (pausedGroups.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      _SectionLabel(
+                        title: 'paused',
+                        count: pausedGroups.length,
+                      ),
+                      const SizedBox(height: 8),
+                      ...pausedGroups.map(
+                        (group) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _MedicineGroupCard(
+                            group: group,
+                            isAsNeededSection: group.primary.isAsNeeded,
+                            onOpenDetail: (med) => _openDetail(vm, med),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _MedicineGroup {
+  final List<Medicine> items;
+  const _MedicineGroup({required this.items});
+
+  Medicine get primary => items.first;
+  bool get hasMultipleSchedules => items.length > 1;
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String title;
+  final int count;
+  final Color? accent;
+
+  const _SectionLabel({
+    required this.title,
+    required this.count,
+    this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: AppTypography.sans(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: accent ?? colors.textSecondary,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$count',
+            style: AppTypography.mono(
+              fontSize: 11,
+              color: accent ?? colors.textTertiary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -412,107 +584,223 @@ class _DotCount extends StatelessWidget {
   }
 }
 
-class _MedicineListRow extends StatelessWidget {
-  final Medicine medicine;
-  final VoidCallback onTap;
+class _MedicineGroupCard extends StatelessWidget {
+  final _MedicineGroup group;
+  final bool isAsNeededSection;
+  final ValueChanged<Medicine> onOpenDetail;
 
-  const _MedicineListRow({required this.medicine, required this.onTap});
+  const _MedicineGroupCard({
+    required this.group,
+    required this.isAsNeededSection,
+    required this.onOpenDetail,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final muted = !medicine.isActive;
-    return FocusableSurface(
-      semanticLabel: 'open ${medicine.name} details',
-      shrinkWrap: false,
-      borderRadius: BorderRadius.circular(14),
+    final med = group.primary;
+    final muted = !med.isActive;
+    final metaParts = <String>[
+      if (med.hasExplicitDose) med.displayDose,
+      if (!isAsNeededSection)
+        med.frequency.toLowerCase() == Medicine.freqDaily
+            ? 'every day'
+            : med.frequency.toLowerCase(),
+      if (group.hasMultipleSchedules) '${group.items.length} times',
+    ];
+
+    if (!group.hasMultipleSchedules) {
+      return FocusableSurface(
+        semanticLabel: 'open ${med.name} details',
+        shrinkWrap: false,
+        borderRadius: BorderRadius.circular(14),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        onTap: () => onOpenDetail(med),
+        child: Row(
+          children: [
+            Hero(
+              tag: 'med-format-${med.id}',
+              child: MedicineFormatIcon(
+                format: med.format,
+                isUrgent: med.isCritical && med.isActive,
+                isMuted: muted,
+                size: 36,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    med.name.toLowerCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyMedium.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: muted ? colors.textSecondary : colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    [
+                      if (metaParts.isNotEmpty) metaParts.join(' · '),
+                      if (!isAsNeededSection) med.scheduledTime,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.mono(
+                      fontSize: 11,
+                      color: colors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _StockPill(medicine: med),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: colors.textTertiary,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(14),
       ),
-      padding: const EdgeInsets.all(12),
-      onTap: onTap,
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          MedicineFormatIcon(
-            format: medicine.format,
-            isUrgent: medicine.isCritical && medicine.isActive,
-            isMuted: muted,
-            size: 36,
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            children: [
+              Hero(
+                tag: 'med-format-${med.id}',
+                child: MedicineFormatIcon(
+                  format: med.format,
+                  isUrgent: group.items.any((m) => m.isCritical && m.isActive),
+                  isMuted: muted,
+                  size: 36,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        medicine.name.toLowerCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyMedium.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: muted ? colors.textSecondary : colors.textPrimary,
-                        ),
+                    Text(
+                      med.name.toLowerCase(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyMedium.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: muted
+                            ? colors.textSecondary
+                            : colors.textPrimary,
                       ),
                     ),
-                    if (!medicine.isActive) ...[
-                      const SizedBox(width: 6),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 1),
                       Text(
-                        'paused',
+                        metaParts.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: AppTypography.mono(
-                          fontSize: 10,
+                          fontSize: 11,
                           color: colors.textTertiary,
                         ),
                       ),
                     ],
                   ],
                 ),
-                const SizedBox(height: 1),
-                Text(
-                  '${medicine.dosage} ${medicine.unit} · ${medicine.scheduledTime} · ${medicine.frequency.toLowerCase()}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.mono(
-                    fontSize: 11,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (int i = 0; i < group.items.length; i++) ...[
+            Divider(
+              height: 1,
+              color: colors.textPrimary.withValues(alpha: 0.06),
+            ),
+            FocusableSurface(
+              semanticLabel:
+                  'open ${group.items[i].name} at ${group.items[i].scheduledTime}',
+              shrinkWrap: false,
+              borderRadius: BorderRadius.circular(8),
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+              onTap: () => onOpenDetail(group.items[i]),
+              child: Row(
+                children: [
+                  Text(
+                    group.items[i].scheduledTime,
+                    style: AppTypography.mono(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: muted ? colors.textSecondary : colors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      group.items[i].shortFoodTiming,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.sans(
+                        fontSize: 12,
+                        color: colors.textTertiary,
+                      ),
+                    ),
+                  ),
+                  _StockPill(medicine: group.items[i]),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
                     color: colors.textTertiary,
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Expanded(
-                      child: MonochromeFillBar(
-                        progress: medicine.stockProgress,
-                        fillColor: medicine.isLowStock ? colors.alertAmber : colors.sage,
-                        height: 4,
-                        semanticLabel: '${medicine.name} stock bar',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${medicine.currentStock}',
-                      style: AppTypography.mono(
-                        fontSize: 10.5,
-                        color: medicine.isLowStock
-                            ? colors.alertAmber
-                            : colors.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: colors.textTertiary,
-          ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _StockPill extends StatelessWidget {
+  final Medicine medicine;
+
+  const _StockPill({required this.medicine});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final isLow = medicine.isLowStock && medicine.isActive;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: isLow ? colors.alertAmberMuted : colors.surfaceElevated,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        '${medicine.currentStock} left',
+        style: AppTypography.mono(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w600,
+          color: isLow ? colors.alertAmber : colors.textTertiary,
+        ),
       ),
     );
   }

@@ -1,12 +1,12 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/custom_water_dialog.dart';
 import '../../../core/widgets/focusable_surface.dart';
 import '../../../core/widgets/icon_tile_badge.dart';
+import '../../../core/widgets/stepper_control.dart';
 import '../../../core/widgets/water_vessel_gauge.dart';
 import '../view_models/water_view_model.dart';
 import 'water_goal_schedule_screen.dart';
@@ -78,46 +78,61 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
       builder: (ctx) => StatefulBuilder(
         builder: (_, setDialogState) => AlertDialog(
           backgroundColor: colors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Text(
-            '$label size',
-            style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
-          ),
-          content: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
             children: [
-              IconButton(
-                onPressed: () => setDialogState(() => value = (value - 25).clamp(50, 1500)),
-                icon: Icon(Icons.remove_circle_outline_rounded, color: colors.textSecondary),
+              IconTileBadge(
+                icon: Icons.local_drink_outlined,
+                color: colors.slateBlue,
+                size: 38,
+                iconSize: 19,
               ),
-              SizedBox(
-                width: 90,
-                child: Text(
-                  '$value ml',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.mono(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: colors.slateBlue,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    '$label size',
+                    style: AppTypography.headlineSmall.copyWith(color: colors.textPrimary),
                   ),
                 ),
               ),
-              IconButton(
-                onPressed: () => setDialogState(() => value = (value + 25).clamp(50, 1500)),
-                icon: Icon(Icons.add_circle_outline_rounded, color: colors.slateBlue),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StepperControl(
+                itemLabel: '$label size',
+                valueText: '$value ml',
+                accentColor: colors.slateBlue,
+                onDecrement: value > 50
+                    ? () => setDialogState(() => value = (value - 25).clamp(50, 1500))
+                    : null,
+                onIncrement: value < 1500
+                    ? () => setDialogState(() => value = (value + 25).clamp(50, 1500))
+                    : null,
               ),
             ],
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('cancel', style: AppTypography.sans(color: colors.textSecondary)),
+              child: Text(
+                'cancel',
+                style: AppTypography.sans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w500,
+                  color: colors.textSecondary,
+                ),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: colors.slateBlue,
                 foregroundColor: colors.onPrimary,
-                elevation: 0,
               ),
               onPressed: () async {
                 final s = vm.settings;
@@ -129,7 +144,14 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                 Navigator.pop(ctx);
                 await vm.saveSettings(next);
               },
-              child: Text('save', style: AppTypography.sans(color: colors.onPrimary)),
+              child: Text(
+                'save',
+                style: AppTypography.sans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.onPrimary,
+                ),
+              ),
             ),
           ],
         ),
@@ -150,7 +172,7 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
         final formatter = NumberFormat('#,###');
         final pacing = vm.remainingMl <= 0
             ? 'goal reached today'
-            : '${formatter.format(vm.remainingMl)} ml left · calm pace';
+            : '${formatter.format(vm.remainingMl)} ml left';
 
         return Scaffold(
           body: SafeArea(
@@ -234,20 +256,12 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                           centerLabel: '$percentage%',
                         ),
                         const SizedBox(height: 14),
-                        TweenAnimationBuilder<int>(
-                          tween: IntTween(
-                            begin: vm.todayTotalMl,
-                            end: vm.todayTotalMl,
-                          ),
-                          duration: AppMotion.durationOf(context, AppMotion.fill),
-                          curve: AppMotion.curve,
-                          builder: (context, ml, _) => Text(
-                            '${formatter.format(ml)} / ${formatter.format(vm.targetMl)} ml',
-                            style: AppTypography.mono(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              color: colors.textPrimary,
-                            ),
+                        Text(
+                          '${formatter.format(vm.todayTotalMl)} / ${formatter.format(vm.targetMl)} ml',
+                          style: AppTypography.mono(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -346,6 +360,14 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'hold a cup size to edit it',
+                          style: AppTypography.sans(
+                            fontSize: 11,
+                            color: colors.textTertiary,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -360,33 +382,14 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'today rhythm',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.headlineSmall.copyWith(
-                                  fontSize: 14,
-                                  color: colors.textPrimary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                'hold cup to edit',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.right,
-                                style: AppTypography.sans(
-                                  fontSize: 11,
-                                  color: colors.textTertiary,
-                                ),
-                              ),
-                            ),
-                          ],
+                        Text(
+                          'today rhythm',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.headlineSmall.copyWith(
+                            fontSize: 14,
+                            color: colors.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 10),
                         if (slots.isEmpty)
@@ -423,9 +426,7 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                           const SizedBox(width: 4),
                                           Flexible(
                                             child: Text(
-                                              (slot.bufferLabel ?? slot.label)
-                                                  .toLowerCase()
-                                                  .replaceAll(' digestion pause', ' pause'),
+                                              slot.shortBufferLabel,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: AppTypography.mono(
@@ -500,29 +501,11 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                       ],
                                     ),
                                   ),
-                                  AnimatedSwitcher(
-                                    duration: AppMotion.durationOf(
-                                      context,
-                                      AppMotion.fast,
-                                    ),
-                                    switchInCurve: AppMotion.popCurve,
-                                    transitionBuilder: (child, anim) =>
-                                        FadeTransition(
-                                      opacity: anim,
-                                      child: ScaleTransition(
-                                        scale: Tween<double>(
-                                          begin: 0.88,
-                                          end: 1.0,
-                                        ).animate(anim),
-                                        child: child,
-                                      ),
-                                    ),
-                                    child: FocusableSurface(
-                                      key: ValueKey<bool>(logged),
+                                  FocusableSurface(
                                       semanticLabel: logged
                                           ? 'undo ${slot.label}'
                                           : 'log $actionMl ml for ${slot.label}',
-                                      scaleFactor: 0.94,
+                                      haptic: SurfaceHaptic.tap,
                                       borderRadius: BorderRadius.circular(999),
                                       decoration: BoxDecoration(
                                         color: logged
@@ -561,7 +544,6 @@ class _WaterHubScreenState extends State<WaterHubScreen> {
                                         ),
                                       ),
                                     ),
-                                  ),
                                 ],
                               ),
                             );
@@ -623,9 +605,9 @@ class _ContainerPill extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              '$ml',
+              '$ml ml',
               style: AppTypography.mono(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
                 color: isPrimary ? colors.slateBlue : colors.textPrimary,
               ),

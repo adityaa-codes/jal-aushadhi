@@ -5,28 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
   <title>jal aushadhi · calm medicines &amp; water around your meals</title>
-  <meta name="description" content="calm medicines and water around your meals. stays on this phone by default. no account, no tracking, open source for android." />
+  <meta name="description" content="calm medicines and water around your meals. stored on this phone by default, open source for android." />
   <link rel="canonical" href="https://jal-aushadhi.pages.dev/" />
 
   <meta property="og:title" content="jal aushadhi · calm medicines &amp; water around your meals" />
-  <meta property="og:description" content="stays on this phone by default. no account, no tracking, open source." />
+  <meta property="og:description" content="stored on this phone by default. optional partner alerts stay off until you turn them on." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://jal-aushadhi.pages.dev/" />
-  <meta property="og:image" content="https://jal-aushadhi.pages.dev/favicon.png" />
+  <meta property="og:image" content="https://jal-aushadhi.pages.dev/assets/og-image.png" />
 
-  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="jal aushadhi" />
-  <meta name="twitter:description" content="calm medicines and water around your meals. stays on this phone by default." />
-  <meta name="twitter:image" content="https://jal-aushadhi.pages.dev/favicon.png" />
+  <meta name="twitter:description" content="calm medicines and water around your meals. stored on this phone by default." />
+  <meta name="twitter:image" content="https://jal-aushadhi.pages.dev/assets/og-image.png" />
 
   <link rel="icon" type="image/png" href="/favicon.png" />
-  <link rel="preload" href="/assets/fonts/SpaceMono-Regular.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="preload" href="/assets/fonts/SpaceMono-Bold.ttf" as="font" type="font/ttf" crossorigin />
-  <link rel="stylesheet" href="/styles.css" />
-  <script src="/app.js" defer></script>
+  <link rel="preload" href="/assets/fonts/SpaceMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/assets/fonts/SpaceMono-Bold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css?v=2.1.0-6" />
+  <script src="/app.js?v=2.1.0-6" defer></script>
 </head>
 <body class="landing-body">
-  <a class="skip-link" href="#top">skip to main content</a>
+  <a class="skip-link" href="#split-hero-heading">skip to main content</a>
 
   <header class="lp-header">
     <a class="lp-brand" href="#top" aria-label="jal aushadhi home">
@@ -37,7 +37,7 @@
       <span>jal aushadhi</span>
     </a>
 
-    <nav class="lp-nav" aria-label="site navigation">
+    <nav class="lp-nav" aria-label="site">
       <a class="lp-nav-link" href="#preview">preview</a>
       <a class="lp-nav-link" href="/privacy">privacy</a>
       <a class="lp-nav-link" href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
@@ -54,15 +54,15 @@
             <rect x="4" y="11" width="16" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
           </svg>
-          <span>stays on this phone · open source</span>
+          <span>android · mit open source</span>
         </span>
 
-        <h1 id="split-hero-heading" class="lp-hero-title">calm medicines and water around your meals</h1>
+        <h1 id="split-hero-heading" class="lp-hero-title" tabindex="-1">calm medicines and water around your meals</h1>
 
-        <p class="lp-hero-lead">stays on this phone by default. no account, no tracking, open source.</p>
+        <p class="lp-hero-lead">stays on this phone by default. optional partner alerts stay off until you turn them on.</p>
 
         <div class="lp-hero-actions">
-          <a class="lp-pill-btn lp-pill-btn--sage" href="https://github.com/adityaa-codes/jal-aushadhi/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">
+          <a class="lp-pill-btn lp-pill-btn--sage" href="https://github.com/adityaa-codes/jal-aushadhi/releases/tag/v2.1.0" target="_blank" rel="noopener noreferrer">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
@@ -81,25 +81,33 @@
       </div>
 
       <!-- Layered Light + Dark v2 Phone Pair -->
-      <div class="lp-hero-stage" aria-label="app preview showing light and dark themes">
+      <div class="lp-hero-stage">
         <div class="lp-stage-backdrop">
-          <!-- Secondary Light Phone -->
+          <!-- Secondary Light Phone (mirrors dark phone state on wider screens) -->
           <div class="lp-phone lp-phone--light" aria-hidden="true">
             <div class="lp-phone-screen">
               <div class="lp-phone-top">
-                <span class="lp-phone-title">good afternoon</span>
-                <span class="lp-mono lp-mono--sm lp-tone-sage js-dose-ratio">3/4</span>
+                <div class="lp-phone-heading">
+                  <span class="lp-mono lp-mono--xs lp-muted">fri, dec 25</span>
+                  <span class="lp-phone-title">good afternoon</span>
+                </div>
+                <div class="lp-ring-chip">
+                  <span class="lp-mono lp-mono--xs lp-tone-sage js-dose-ratio">3/4</span>
+                </div>
               </div>
               <div class="lp-phone-card lp-phone-row">
-                <span class="lp-mono lp-mono--sm lp-tone-water js-water-short">1,250 ml</span>
+                <div class="lp-phone-heading">
+                  <span class="lp-mono lp-mono--sm lp-tone-water js-water-short">1,250 ml</span>
+                  <span class="lp-phone-caption js-water-caption">50% of goal</span>
+                </div>
                 <span class="lp-mini-pill lp-mini-pill--water">+250</span>
               </div>
-              <div class="lp-phone-card lp-phone-row">
-                <span class="lp-phone-label">morning</span>
-                <span class="lp-mono lp-mono--sm lp-tone-sage">2/2</span>
-              </div>
               <div class="lp-phone-card lp-phone-stack">
-                <span class="lp-phone-label">omega 3 · <span class="lp-mono lp-mono--sm">1000 mg</span></span>
+                <div class="lp-phone-row">
+                  <span class="lp-phone-label lp-phone-label--strong">evening</span>
+                  <span class="lp-mono lp-mono--xs lp-muted">20:30</span>
+                </div>
+                <span class="lp-phone-caption">omega 3 · magnesium</span>
                 <span class="lp-mini-btn lp-mini-btn--sage js-take-all-mirror">take all 2</span>
               </div>
             </div>
@@ -132,17 +140,19 @@
                   <span class="lp-mono lp-mono--xs lp-muted">20:30</span>
                 </div>
                 <span class="lp-phone-caption">omega 3 · magnesium</span>
-                <button id="demoTakeAllBtn" class="lp-mini-btn lp-mini-btn--sage lp-interactive" type="button" aria-pressed="false">
-                  <svg class="js-take-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button id="demoTakeAllBtn" class="lp-mini-btn lp-mini-btn--sage lp-interactive" type="button">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                   <span id="demoTakeAllLabel">take all 2</span>
                 </button>
               </div>
-
-              <button id="demoResetBtn" class="lp-reset-link" type="button" hidden>reset preview</button>
             </div>
           </div>
+        </div>
+
+        <div class="lp-reset-slot">
+          <button id="demoResetBtn" class="lp-reset-link is-inactive" type="button" tabindex="-1" aria-hidden="true">reset preview</button>
         </div>
       </div>
     </section>
@@ -157,13 +167,7 @@
         </div>
         <div class="lp-vessel-row">
           <div class="lp-vessel" aria-hidden="true">
-            <div id="demoVesselLiquid" class="lp-vessel-liquid vessel-level-50">
-              <svg class="lp-vessel-wave" viewBox="0 0 80 12" preserveAspectRatio="none">
-                <path d="M0 6 Q 20 0 40 6 T 80 6 L 80 12 L 0 12 Z" />
-              </svg>
-              <span class="lp-bubble lp-bubble--1"></span>
-              <span class="lp-bubble lp-bubble--2"></span>
-            </div>
+            <div id="demoVesselLiquid" class="lp-vessel-liquid vessel-level-50"></div>
           </div>
           <div class="lp-vessel-copy">
             <span class="lp-mono lp-mono--md">
@@ -179,7 +183,7 @@
       <article class="lp-moment-card">
         <div class="lp-card-head">
           <h2 class="lp-card-title">dynamic refill</h2>
-          <span class="lp-mono lp-mono--sm lp-tone-sage">89%</span>
+          <span id="demoRefillBadge" class="lp-pct-chip lp-mono lp-mono--xs lp-tone-amber">1 low</span>
         </div>
         <div class="lp-refill-stack">
           <div id="demoRefillRow" class="lp-refill-item lp-refill-item--amber">
@@ -187,7 +191,7 @@
               <span class="lp-refill-name">metformin</span>
               <span id="demoRefillStock" class="lp-mono lp-mono--xs lp-tone-amber">4 left · strip</span>
             </div>
-            <button id="demoRefillBtn" class="lp-mini-pill lp-mini-pill--amber lp-interactive" type="button" aria-pressed="false">+15 strip</button>
+            <button id="demoRefillBtn" class="lp-mini-pill lp-mini-pill--amber lp-interactive" type="button">+15 strip</button>
           </div>
           <div class="lp-refill-item">
             <span class="lp-body-sm lp-ink">omega 3</span>
@@ -268,13 +272,20 @@
     <section id="download" class="lp-download-wrap lp-reveal" aria-labelledby="split-download-heading">
       <div class="lp-download-card">
         <div class="lp-download-copy">
-          <h2 id="split-download-heading" class="lp-download-title">android · v2.0.1+5 · mit open source</h2>
+          <h2 id="split-download-heading" class="lp-download-title">android · v2.1.0+6 · <span class="lp-nowrap">mit open source</span></h2>
           <div class="lp-download-links">
-            <button id="openBuildsBtn" class="lp-subtle-btn" type="button">checksums &amp; older builds</button>
+            <button id="openBuildsBtn" class="lp-dialog-trigger" type="button" aria-haspopup="dialog" aria-controls="buildsModal">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" />
+                <path d="m3 7 9 5 9-5" />
+                <path d="M12 22V12" />
+              </svg>
+              <span>checksums &amp; older builds</span>
+            </button>
             <a class="lp-subtle-link" href="https://github.com/adityaa-codes/jal-aushadhi#readme" target="_blank" rel="noopener noreferrer">build from source</a>
           </div>
         </div>
-        <a class="lp-pill-btn lp-pill-btn--water" href="https://github.com/adityaa-codes/jal-aushadhi/releases/tag/v2.0.1" target="_blank" rel="noopener noreferrer">
+        <a class="lp-pill-btn lp-pill-btn--water" href="https://github.com/adityaa-codes/jal-aushadhi/releases/tag/v2.1.0" target="_blank" rel="noopener noreferrer">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
             <polyline points="7 10 12 15 17 10" />
@@ -291,47 +302,59 @@
       <span>jal aushadhi · mit open source</span>
       <span class="lp-footer-note">personal reminder aid, not a medical device.</span>
     </div>
-    <div class="lp-footer-links">
+    <nav class="lp-footer-links" aria-label="footer">
       <a href="/privacy">privacy</a>
       <a href="https://github.com/adityaa-codes/jal-aushadhi/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">security</a>
       <a href="https://github.com/adityaa-codes/jal-aushadhi" target="_blank" rel="noopener noreferrer">github</a>
-    </div>
+    </nav>
   </footer>
 
   <!-- Release builds & SHA-256 checksums dialog -->
-  <dialog id="buildsModal" class="lp-dialog" aria-labelledby="builds-modal-title">
+  <dialog id="buildsModal" class="lp-dialog" closedby="any" aria-labelledby="builds-modal-title">
     <div class="lp-dialog-head">
-      <h2 id="builds-modal-title" class="lp-card-title">v2.0.1+5 android builds</h2>
-      <button id="closeBuildsBtn" class="lp-subtle-btn" type="button" aria-label="close builds dialog">close</button>
+      <h2 id="builds-modal-title" class="lp-card-title">v2.1.0+6 android builds</h2>
+      <button id="closeBuildsBtn" class="lp-subtle-btn" type="button">close</button>
     </div>
     <div class="lp-dialog-body">
       <p class="lp-dialog-note">verify downloaded files against sha256sums.txt before installing.</p>
-      <div class="lp-build-list">
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/jal-aushadhi-v2.0.1-arm64-v8a.apk" target="_blank" rel="noopener noreferrer">
-          <span>arm64-v8a (recommended)</span>
-          <span class="lp-mono lp-mono--xs lp-tone-water">28.3 mib apk</span>
-        </a>
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/jal-aushadhi-v2.0.1-armeabi-v7a.apk" target="_blank" rel="noopener noreferrer">
-          <span>armeabi-v7a (32-bit)</span>
-          <span class="lp-mono lp-mono--xs lp-tone-water">26.6 mib apk</span>
-        </a>
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/jal-aushadhi-v2.0.1-x86_64.apk" target="_blank" rel="noopener noreferrer">
-          <span>x86_64 (emulator)</span>
-          <span class="lp-mono lp-mono--xs lp-tone-water">29.6 mib apk</span>
-        </a>
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/jal-aushadhi-v2.0.1-universal.apk" target="_blank" rel="noopener noreferrer">
-          <span>universal apk</span>
-          <span class="lp-mono lp-mono--xs lp-tone-water">71.6 mib apk</span>
-        </a>
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/jal-aushadhi-v2.0.1.aab" target="_blank" rel="noopener noreferrer">
-          <span>android app bundle</span>
-          <span class="lp-mono lp-mono--xs lp-tone-water">70.7 mib aab</span>
-        </a>
-        <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.0.1/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
-          <span>integrity checksums</span>
-          <span class="lp-mono lp-mono--xs lp-tone-sage">sha256sums.txt (489 b)</span>
-        </a>
-      </div>
+      <ul class="lp-build-list" role="list">
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/jal-aushadhi-v2.1.0-arm64-v8a.apk" target="_blank" rel="noopener noreferrer">
+            <span>arm64-v8a (recommended)</span>
+            <span class="lp-mono lp-mono--xs lp-tone-water lp-build-meta">28.3 mib apk</span>
+          </a>
+        </li>
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/jal-aushadhi-v2.1.0-armeabi-v7a.apk" target="_blank" rel="noopener noreferrer">
+            <span>armeabi-v7a (32-bit)</span>
+            <span class="lp-mono lp-mono--xs lp-tone-water lp-build-meta">26.6 mib apk</span>
+          </a>
+        </li>
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/jal-aushadhi-v2.1.0-x86_64.apk" target="_blank" rel="noopener noreferrer">
+            <span>x86_64 (emulator)</span>
+            <span class="lp-mono lp-mono--xs lp-tone-water lp-build-meta">29.6 mib apk</span>
+          </a>
+        </li>
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/jal-aushadhi-v2.1.0-universal.apk" target="_blank" rel="noopener noreferrer">
+            <span>universal apk</span>
+            <span class="lp-mono lp-mono--xs lp-tone-water lp-build-meta">71.6 mib apk</span>
+          </a>
+        </li>
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/jal-aushadhi-v2.1.0.aab" target="_blank" rel="noopener noreferrer">
+            <span>android app bundle</span>
+            <span class="lp-mono lp-mono--xs lp-tone-water lp-build-meta">70.7 mib aab</span>
+          </a>
+        </li>
+        <li>
+          <a class="lp-build-row" href="https://github.com/adityaa-codes/jal-aushadhi/releases/download/v2.1.0/SHA256SUMS.txt" target="_blank" rel="noopener noreferrer">
+            <span>integrity checksums</span>
+            <span class="lp-mono lp-mono--xs lp-tone-sage lp-build-meta">sha256sums.txt (489 b)</span>
+          </a>
+        </li>
+      </ul>
     </div>
     <div class="lp-dialog-foot">
       <a class="lp-subtle-link" href="https://github.com/adityaa-codes/jal-aushadhi/releases" target="_blank" rel="noopener noreferrer">all older releases</a>
@@ -339,6 +362,6 @@
     </div>
   </dialog>
 
-  <div id="lpToast" class="lp-toast" role="status" aria-live="polite" hidden></div>
+  <div id="lpToast" class="lp-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
 </html>

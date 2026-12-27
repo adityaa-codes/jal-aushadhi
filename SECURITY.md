@@ -25,7 +25,7 @@ Key storage and security characteristics verified in the repository:
 | Version | Status |
 | --- | --- |
 | `1.1.x` | Released (offline-only) |
-| `main` (`2.0.0` dev) | Dual-mode offline + opt-in Partner Mode |
+| `2.1.x` | Current release (dual-mode offline + opt-in Partner Mode) |
 
 ## Reporting a vulnerability
 

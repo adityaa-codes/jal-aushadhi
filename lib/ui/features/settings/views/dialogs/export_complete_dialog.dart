@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../../../core/widgets/focusable_surface.dart';
 import '../../../../../core/platform/runtime_platform.dart';
 import '../../../../../data/services/backup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/focusable_surface.dart';
 import '../../view_models/settings_view_model.dart';
 import 'clinical_dialog_scaffold.dart';
 
@@ -98,7 +98,7 @@ class _ExportCompleteDialogState extends State<_ExportCompleteDialog> {
     final export = widget.export;
 
     return ClinicalDialogScaffold(
-      icon: Icons.check_circle_outline,
+      icon: Icons.check_circle_outline_rounded,
       iconColor: colors.sage,
       iconBackgroundColor: colors.sageMuted,
       title: 'vault backup exported',
@@ -107,17 +107,56 @@ class _ExportCompleteDialogState extends State<_ExportCompleteDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'verified offline snapshot ready to save. backup json is unencrypted plaintext, so store the saved file securely.',
-            style: AppTypography.mono(
+            'offline snapshot ready to save. backup json is unencrypted plaintext, so keep the saved file somewhere safe.',
+            style: AppTypography.bodySmall.copyWith(
               fontSize: 13,
               color: colors.textSecondary,
-              height: 1.4,
+              height: 1.45,
             ),
           ),
           const SizedBox(height: 14),
           _ExportDetailsCard(
             export: export,
             onCopyChecksum: () => _copyText(export.checksum, 'checksum copied'),
+          ),
+          const SizedBox(height: 12),
+          FocusableSurface(
+            shrinkWrap: false,
+            semanticLabel: 'Share or save backup file',
+            haptic: SurfaceHaptic.selection,
+            borderRadius: BorderRadius.circular(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: colors.sageMuted,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            onTap: () async {
+              try {
+                final savedUri = await saveVaultBackupFile(export);
+                if (savedUri != null) {
+                  _setStatus('saved ${export.fileName}');
+                }
+              } catch (e) {
+                _setStatus('save error: $e', isError: true);
+              }
+            },
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.share_rounded, size: 16, color: colors.sage),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'share / save file',
+                    style: AppTypography.sans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.sage,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           if (_statusMessage != null) ...[
             const SizedBox(height: 10),
@@ -126,22 +165,20 @@ class _ExportCompleteDialogState extends State<_ExportCompleteDialog> {
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
+                  horizontal: 12,
+                  vertical: 9,
                 ),
                 decoration: BoxDecoration(
                   color: _statusIsError
-                      ? colors.alertRed.withValues(alpha: 0.1)
+                      ? colors.alertRedMuted
                       : colors.sageMuted,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _statusIsError ? colors.alertRed : colors.sage,
-                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _statusMessage!,
-                  style: AppTypography.mono(
-                    fontSize: 11.5,
+                  _statusMessage!.toLowerCase(),
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
                     color: _statusIsError ? colors.alertRed : colors.sage,
                   ),
                 ),
@@ -151,52 +188,15 @@ class _ExportCompleteDialogState extends State<_ExportCompleteDialog> {
         ],
       ),
       actions: [
-        OutlinedButton(
-          style: outlinedFocusStyle(
-            colors: colors,
-            restBorderColor: colors.sage,
-            foregroundColor: colors.sage,
-            radius: 8,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          ),
-          onPressed: () async {
-            try {
-              final savedUri = await saveVaultBackupFile(export);
-              if (savedUri != null) {
-                _setStatus('saved ${export.fileName}');
-              }
-            } catch (e) {
-              _setStatus('save error: $e', isError: true);
-            }
-          },
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.share, size: 16, color: colors.sage),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'share / save file',
-                  style: AppTypography.mono(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: colors.sage,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () => _copyText(
             export.jsonString,
             'plaintext backup copied to clipboard',
           ),
           child: Text(
             'copy plaintext',
-            style: AppTypography.mono(
-              fontSize: 12.5,
+            style: AppTypography.sans(
+              fontSize: 13,
               color: colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
@@ -206,18 +206,13 @@ class _ExportCompleteDialogState extends State<_ExportCompleteDialog> {
           style: ElevatedButton.styleFrom(
             backgroundColor: colors.slateBlue,
             foregroundColor: colors.onPrimary,
-            minimumSize: const Size(48, 48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
           onPressed: () => Navigator.pop(context),
           child: Text(
             'done',
-            style: AppTypography.mono(
+            style: AppTypography.sans(
               fontSize: 13.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w600,
               color: colors.onPrimary,
             ),
           ),
@@ -244,28 +239,29 @@ class _ExportDetailsCard extends StatelessWidget {
         MediaQuery.sizeOf(context).width < 360;
     final copyButton = FocusableSurface(
       semanticLabel: 'Copy SHA-256 checksum',
+      haptic: SurfaceHaptic.selection,
       onTap: onCopyChecksum,
-      borderRadius: BorderRadius.circular(4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      borderRadius: BorderRadius.circular(999),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: colors.border),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            Icons.copy,
+            Icons.copy_rounded,
             size: 12,
             color: colors.textSecondary,
           ),
           const SizedBox(width: 4),
           Text(
             'copy',
-            style: AppTypography.mono(
+            style: AppTypography.sans(
               fontSize: 11,
+              fontWeight: FontWeight.w600,
               color: colors.textSecondary,
             ),
           ),
@@ -276,8 +272,7 @@ class _ExportDetailsCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: colors.surfaceElevated,
-        border: Border.all(color: colors.border),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -291,7 +286,7 @@ class _ExportDetailsCard extends StatelessWidget {
               children: [
                 Text(
                   'file',
-                  style: AppTypography.mono(
+                  style: AppTypography.sans(
                     fontSize: 12,
                     color: colors.textTertiary,
                   ),
@@ -300,8 +295,8 @@ class _ExportDetailsCard extends StatelessWidget {
                   export.fileName,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.mono(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
                 ),
@@ -318,15 +313,15 @@ class _ExportDetailsCard extends StatelessWidget {
               children: [
                 Text(
                   'size',
-                  style: AppTypography.mono(
+                  style: AppTypography.sans(
                     fontSize: 12,
                     color: colors.textTertiary,
                   ),
                 ),
                 Text(
-                  '${(export.byteLength / 1024).toStringAsFixed(1)} kb (${export.byteLength} b)',
+                  '${(export.byteLength / 1024).toStringAsFixed(1)} kb · ${export.byteLength} b',
                   style: AppTypography.mono(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: colors.sage,
                   ),
@@ -344,7 +339,7 @@ class _ExportDetailsCard extends StatelessWidget {
               children: [
                 Text(
                   'records',
-                  style: AppTypography.mono(
+                  style: AppTypography.sans(
                     fontSize: 12,
                     color: colors.textTertiary,
                   ),
@@ -352,7 +347,7 @@ class _ExportDetailsCard extends StatelessWidget {
                 Text(
                   '${export.medicineCount} meds · ${export.doseLogCount} doses · ${export.waterLogCount} water',
                   style: AppTypography.mono(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: colors.textPrimary,
                   ),
@@ -361,8 +356,11 @@ class _ExportDetailsCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          const Divider(height: 12),
-          const SizedBox(height: 4),
+          Divider(
+            height: 1,
+            color: colors.textPrimary.withValues(alpha: 0.08),
+          ),
+          const SizedBox(height: 10),
           if (stackChecksum) ...[
             SizedBox(
               width: double.infinity,
@@ -373,8 +371,8 @@ class _ExportDetailsCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   Text(
-                    'sha-256:',
-                    style: AppTypography.mono(
+                    'sha-256',
+                    style: AppTypography.sans(
                       fontSize: 12,
                       color: colors.textTertiary,
                     ),
@@ -389,16 +387,16 @@ class _ExportDetailsCard extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.mono(
-                fontSize: 12,
-                color: colors.slateBlue,
+                fontSize: 11.5,
+                color: colors.slateBlueLight,
               ),
             ),
           ] else
             Row(
               children: [
                 Text(
-                  'sha-256: ',
-                  style: AppTypography.mono(
+                  'sha-256  ',
+                  style: AppTypography.sans(
                     fontSize: 12,
                     color: colors.textTertiary,
                   ),
@@ -407,8 +405,8 @@ class _ExportDetailsCard extends StatelessWidget {
                   child: Text(
                     export.checksum,
                     style: AppTypography.mono(
-                      fontSize: 12,
-                      color: colors.slateBlue,
+                      fontSize: 11.5,
+                      color: colors.slateBlueLight,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -81,13 +81,19 @@ class DashboardHeader extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Tooltip(
-          message: 'history',
-          excludeFromSemantics: true,
-          child: IconButton(
-            tooltip: 'activity history',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            padding: EdgeInsets.zero,
-            onPressed: onOpenHistory ??
+          message: 'activity history',
+          excludeFromSemantics: false,
+          child: FocusableSurface(
+            semanticLabel: 'activity history',
+            minHeight: 34,
+            scaleFactor: 0.95,
+            borderRadius: BorderRadius.circular(10),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            onTap: onOpenHistory ??
                 () {
                   Navigator.push<void>(
                     context,
@@ -96,19 +102,24 @@ class DashboardHeader extends StatelessWidget {
                     ),
                   );
                 },
-            icon: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.history_rounded,
-                size: 18,
-                color: colors.textSecondary,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.history_rounded,
+                  size: 16,
+                  color: colors.textSecondary,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'logs',
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

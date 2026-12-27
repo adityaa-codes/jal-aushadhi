@@ -5,6 +5,7 @@ import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/platform/runtime_platform.dart';
 import '../../../../data/repositories/medicine_repository.dart';
 import '../../../../data/repositories/settings_repository.dart';
+import '../../../../data/repositories/water_repository.dart';
 import '../../../../data/services/biometric_service.dart';
 import '../../../../data/services/hydration_schedule_service.dart';
 import '../../../../data/services/notification_service.dart';
@@ -12,9 +13,12 @@ import '../../../../data/services/vibration_service.dart';
 import '../../../../domain/models/medicine.dart';
 import '../../../../domain/models/user_settings.dart';
 
-/// Manages onboarding wizard steps, biometric baseline preview, circadian validation, and first-medicine staging.
+/// Manages the 4-step guided onboarding flow: routine & water goal, staged medicines,
+/// personal cup sizes, optional first glass, permissions, and safe replay persistence.
 class OnboardingViewModel extends ChangeNotifier {
   static const Uuid _uuid = Uuid();
+  static const int totalSteps = 4;
+  static const int lastStep = totalSteps - 1;
 
   static const List<int> preMealPauseOptions = [0, 15, 30, 45, 60];
   static const List<int> postMealPauseOptions = [15, 30, 45, 60, 90];
@@ -29,6 +33,7 @@ class OnboardingViewModel extends ChangeNotifier {
 
   final SettingsRepository _settingsRepo;
   final MedicineRepository _medicineRepo;
+  final WaterRepository _waterRepo;
   final NotificationService _notifications;
   final BiometricService _biometrics;
   final HydrationScheduleService _schedule;
@@ -39,6 +44,8 @@ class OnboardingViewModel extends ChangeNotifier {
   UserSettings _workingSettings;
   bool isCleanSlate;
   Medicine? _firstMedicine;
+  final List<Medicine> _stagedMedicines = [];
+  bool _logFirstGlass = false;
   bool _isLoading = false;
   bool _isNotificationGranted = false;
   bool _canScheduleExactAlarms = true;
@@ -65,6 +72,7 @@ class OnboardingViewModel extends ChangeNotifier {
   OnboardingViewModel._({
     required SettingsRepository settingsRepo,
     required MedicineRepository medicineRepo,
+    required WaterRepository waterRepo,
     required NotificationService notificationService,
     required BiometricService biometricService,
     required HydrationScheduleService scheduleService,
@@ -75,18 +83,20 @@ class OnboardingViewModel extends ChangeNotifier {
     required int initialStep,
   })  : _settingsRepo = settingsRepo,
         _medicineRepo = medicineRepo,
+        _waterRepo = waterRepo,
         _notifications = notificationService,
         _biometrics = biometricService,
         _schedule = scheduleService,
         _vibration = vibrationService,
         _enableNotificationsOverride = enableNotificationScheduling,
         _workingSettings = initialSettings,
-        _currentStep = initialStep.clamp(0, 4);
+        _currentStep = initialStep.clamp(0, lastStep);
 
   factory OnboardingViewModel({
     AppDependencies? dependencies,
     SettingsRepository? settingsRepo,
     MedicineRepository? medicineRepo,
+    WaterRepository? waterRepo,
     NotificationService? notificationService,
     BiometricService? biometricService,
     HydrationScheduleService? scheduleService,
@@ -100,6 +110,7 @@ class OnboardingViewModel extends ChangeNotifier {
     return OnboardingViewModel._(
       settingsRepo: settingsRepo ?? resolvedDeps.settingsRepo,
       medicineRepo: medicineRepo ?? resolvedDeps.medicineRepo,
+      waterRepo: waterRepo ?? resolvedDeps.waterRepo,
       notificationService: notificationService ?? resolvedDeps.notificationService,
       biometricService: biometricService ?? resolvedDeps.biometricService,
       scheduleService: scheduleService ?? resolvedDeps.scheduleService,
@@ -115,6 +126,8 @@ class OnboardingViewModel extends ChangeNotifier {
   int get currentStep => _currentStep;
   UserSettings get settings => _workingSettings;
   Medicine? get firstMedicine => _firstMedicine;
+  List<Medicine> get stagedMedicines => List.unmodifiable(_stagedMedicines);
+  bool get logFirstGlass => _logFirstGlass;
   bool get isLoading => _isLoading;
   bool get isNotificationGranted => _isNotificationGranted;
   bool get canScheduleExactAlarms => _canScheduleExactAlarms;
@@ -122,7 +135,7 @@ class OnboardingViewModel extends ChangeNotifier {
   bool get isUpdatingBiometricLock => _isUpdatingBiometricLock;
   String? get biometricLockError => _biometricLockError;
   bool get isFirstStep => _currentStep == 0;
-  bool get isLastStep => _currentStep == 4;
+  bool get isLastStep => _currentStep == lastStep;
 
   bool get isCustomMedicineExpanded => _isCustomMedicineExpanded;
   String get customMedicineName => _customMedicineName;
@@ -157,7 +170,7 @@ class OnboardingViewModel extends ChangeNotifier {
 
   // --- Wizard Step Navigation ---
   void nextStep() {
-    if (_currentStep < 4) {
+    if (_currentStep < lastStep) {
       _currentStep++;
       _safeNotify();
     }
@@ -171,7 +184,7 @@ class OnboardingViewModel extends ChangeNotifier {
   }
 
   void goToStep(int step) {
-    final target = step.clamp(0, 4);
+    final target = step.clamp(0, lastStep);
     if (_currentStep != target) {
       _currentStep = target;
       _safeNotify();
@@ -200,6 +213,47 @@ class OnboardingViewModel extends ChangeNotifier {
     } else {
       _workingSettings = _workingSettings.copyWith(customTargetWaterMl: customTarget);
     }
+    _safeNotify();
+  }
+
+  void updateContainerSizes({int? smallMl, int? mediumMl, int? largeMl}) {
+    _workingSettings = _workingSettings.copyWith(
+      waterContainerSmallMl: smallMl?.clamp(50, 1500),
+      waterContainerMediumMl: mediumMl?.clamp(50, 1500),
+      waterContainerLargeMl: largeMl?.clamp(50, 1500),
+    );
+    _safeNotify();
+  }
+
+  void setLogFirstGlass(bool value) {
+    _logFirstGlass = value;
+    _safeNotify();
+  }
+
+  void addStagedMedicine(Medicine medicine) {
+    final idx = _stagedMedicines.indexWhere((m) => m.id == medicine.id);
+    if (idx >= 0) {
+      _stagedMedicines[idx] = medicine;
+    } else {
+      _stagedMedicines.add(medicine);
+    }
+    _safeNotify();
+  }
+
+  void addStagedMedicines(List<Medicine> medicines) {
+    for (final med in medicines) {
+      final idx = _stagedMedicines.indexWhere((m) => m.id == med.id);
+      if (idx >= 0) {
+        _stagedMedicines[idx] = med;
+      } else {
+        _stagedMedicines.add(med);
+      }
+    }
+    _safeNotify();
+  }
+
+  void removeStagedMedicine(String id) {
+    _stagedMedicines.removeWhere((m) => m.id == id);
     _safeNotify();
   }
 
@@ -452,16 +506,32 @@ class OnboardingViewModel extends ChangeNotifier {
     try {
       final finalSettings = _workingSettings.copyWith(hasCompletedOnboarding: true);
 
+      final allMeds = <Medicine>[
+        ?_firstMedicine,
+        ..._stagedMedicines,
+      ];
+
       if (isReplay) {
         await _settingsRepo.saveSettings(finalSettings);
-        if (_firstMedicine != null) {
-          await _medicineRepo.addMedicine(_firstMedicine!);
+        final seenIds = <String>{};
+        for (final med in allMeds) {
+          if (seenIds.add(med.id)) {
+            await _medicineRepo.addMedicine(med);
+          }
         }
       } else {
         await _settingsRepo.completeOnboarding(
           finalSettings,
           isCleanSlate: isCleanSlate,
           firstMedicine: _firstMedicine,
+          initialMedicines: _stagedMedicines,
+        );
+      }
+
+      if (_logFirstGlass) {
+        await _waterRepo.logWater(
+          finalSettings.waterContainerMediumMl,
+          mealContext: 'glass',
         );
       }
 

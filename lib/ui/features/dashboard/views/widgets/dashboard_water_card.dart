@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/focusable_surface.dart';
@@ -79,39 +78,27 @@ class DashboardWaterCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TweenAnimationBuilder<int>(
-                  tween: IntTween(
-                    begin: viewModel.todayWaterMl,
-                    end: viewModel.todayWaterMl,
-                  ),
-                  duration: AppMotion.durationOf(context, AppMotion.fill),
-                  curve: AppMotion.curve,
-                  builder: (context, ml, _) => Text(
-                    '${formatter.format(ml)} / ${formatter.format(viewModel.dailyTargetMl)} ml',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.mono(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: colors.textPrimary,
-                    ),
+                Text(
+                  '${formatter.format(viewModel.todayWaterMl)} / ${formatter.format(viewModel.dailyTargetMl)} ml',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.mono(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    AnimatedSwitcher(
-                      duration: AppMotion.durationOf(context, AppMotion.fast),
-                      child: Icon(
-                        viewModel.remainingWaterMl == 0
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.schedule_rounded,
-                        key: ValueKey<bool>(viewModel.remainingWaterMl == 0),
-                        size: 13,
-                        color: viewModel.remainingWaterMl == 0
-                            ? colors.sage
-                            : colors.textTertiary,
-                      ),
+                    Icon(
+                      viewModel.remainingWaterMl == 0
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.schedule_rounded,
+                      size: 13,
+                      color: viewModel.remainingWaterMl == 0
+                          ? colors.sage
+                          : colors.textTertiary,
                     ),
                     const SizedBox(width: 4),
                     Expanded(

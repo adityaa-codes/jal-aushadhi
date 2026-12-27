@@ -7,7 +7,8 @@ import 'vibration_scope.dart';
 enum SurfaceHaptic { none, tap, selection, success }
 
 /// Accessible interactive container enforcing 48dp hit targets, a 2px focus ring,
-/// subtle press compression, and smooth decoration transitions.
+/// instant press feedback (clipped highlight on decorated surfaces, native ink
+/// ripple on plain rows/tabs), and press-down haptics without rubbery scaling.
 class FocusableSurface extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -43,8 +44,8 @@ class FocusableSurface extends StatefulWidget {
     this.padding,
     this.alignment,
     this.shrinkWrap = true,
-    this.enableScaleFeedback = true,
-    this.scaleFactor = 0.97,
+    this.enableScaleFeedback = false,
+    this.scaleFactor = 1.0,
     this.haptic = SurfaceHaptic.none,
   });
 
@@ -55,6 +56,7 @@ class FocusableSurface extends StatefulWidget {
 class _FocusableSurfaceState extends State<FocusableSurface> {
   bool _isFocused = false;
   bool _isPressed = false;
+  bool _hapticFiredForPress = false;
 
   void _emitHaptic(SurfaceHaptic kind) {
     final vib = VibrationScope.maybeOf(context);
@@ -71,14 +73,42 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
     }
   }
 
+  void _handleTapDown(TapDownDetails _) {
+    if (widget.onTap == null) return;
+    if (widget.haptic != SurfaceHaptic.none && widget.onLongPress == null) {
+      _hapticFiredForPress = true;
+      _emitHaptic(widget.haptic);
+    }
+    if (!_isPressed) {
+      setState(() => _isPressed = true);
+    }
+  }
+
+  void _handleTapUp(TapUpDetails _) {
+    if (_isPressed) {
+      setState(() => _isPressed = false);
+    }
+  }
+
+  void _handleTapCancel() {
+    _hapticFiredForPress = false;
+    if (_isPressed) {
+      setState(() => _isPressed = false);
+    }
+  }
+
   void _handleTap() {
     if (widget.onTap == null) return;
-    _emitHaptic(widget.haptic);
+    if (!_hapticFiredForPress) {
+      _emitHaptic(widget.haptic);
+    }
+    _hapticFiredForPress = false;
     widget.onTap!();
   }
 
   void _handleLongPress() {
     if (widget.onLongPress == null) return;
+    _hapticFiredForPress = false;
     _emitHaptic(SurfaceHaptic.selection);
     widget.onLongPress!();
   }
@@ -87,7 +117,11 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final enabled = widget.onTap != null || widget.onLongPress != null;
-    final reduced = AppMotion.reduced(context);
+    final hasDecoration = widget.decoration != null;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pressOverlay = colors.textPrimary.withValues(
+      alpha: _isPressed ? (isDark ? 0.10 : 0.08) : 0.0,
+    );
 
     Widget visual = Padding(
       padding: widget.padding ?? EdgeInsets.zero,
@@ -96,12 +130,18 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
           : widget.child,
     );
 
-    if (widget.decoration != null) {
+    if (hasDecoration) {
       visual = AnimatedContainer(
         duration: AppMotion.durationOf(context, AppMotion.fast),
         curve: AppMotion.curve,
         decoration: widget.decoration,
         clipBehavior: Clip.antiAlias,
+        foregroundDecoration: enabled && _isPressed
+            ? BoxDecoration(
+                color: pressOverlay,
+                borderRadius: widget.borderRadius,
+              )
+            : null,
         child: visual,
       );
     }
@@ -117,15 +157,6 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
       );
     }
 
-    if (widget.enableScaleFeedback && enabled && !reduced) {
-      visual = AnimatedScale(
-        scale: _isPressed ? widget.scaleFactor : 1.0,
-        duration: _isPressed ? AppMotion.tap : AppMotion.tapRelease,
-        curve: _isPressed ? Curves.easeOut : AppMotion.popCurve,
-        child: visual,
-      );
-    }
-
     // Keep the native 48x48 hit target invisible around compact visual pills so
     // chips and buttons stay sleek without sacrificing touch accessibility.
     final hitTarget = ConstrainedBox(
@@ -135,7 +166,10 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
       ),
       child: widget.shrinkWrap
           ? Center(widthFactor: 1, heightFactor: 1, child: visual)
-          : SizedBox(width: double.infinity, child: visual),
+          : Center(
+              heightFactor: 1,
+              child: SizedBox(width: double.infinity, child: visual),
+            ),
     );
 
     return Semantics(
@@ -147,21 +181,19 @@ class _FocusableSurfaceState extends State<FocusableSurface> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
+          onTapDown: widget.onTap == null ? null : _handleTapDown,
+          onTapUp: widget.onTap == null ? null : _handleTapUp,
+          onTapCancel: widget.onTap == null ? null : _handleTapCancel,
           onTap: widget.onTap == null ? null : _handleTap,
           onLongPress: widget.onLongPress == null ? null : _handleLongPress,
           borderRadius: widget.borderRadius,
-          splashColor: widget.decoration != null
+          splashColor: hasDecoration
               ? Colors.transparent
-              : null,
-          highlightColor: widget.decoration != null
+              : colors.textPrimary.withValues(alpha: isDark ? 0.10 : 0.08),
+          highlightColor: hasDecoration
               ? Colors.transparent
-              : null,
+              : colors.textPrimary.withValues(alpha: isDark ? 0.07 : 0.05),
           focusColor: colors.borderFocused.withValues(alpha: 0.25),
-          onHighlightChanged: (highlighted) {
-            if (_isPressed != highlighted) {
-              setState(() => _isPressed = highlighted);
-            }
-          },
           onFocusChange: (focused) {
             if (_isFocused != focused) {
               setState(() => _isFocused = focused);

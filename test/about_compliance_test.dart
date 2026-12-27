@@ -46,10 +46,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 2. Verify About & Safety section is visible
+    // 2. Verify About & Safety section is visible and destructive demo loader is gone
     final aboutHeaderFinder = find.text('about & safety');
     expect(aboutHeaderFinder, findsOneWidget);
-    expect(find.text('load sample data'), findsOneWidget);
+    expect(find.text('load sample data'), findsNothing);
     expect(find.text('setup guide'), findsOneWidget);
 
     // 3. Test Medical Disclaimer Dialog
@@ -59,8 +59,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('medical disclaimer'), findsOneWidget);
-    expect(find.textContaining('NOT MEDICAL ADVICE'), findsOneWidget);
-    expect(find.textContaining('1. CONSULT YOUR PHYSICIAN'), findsOneWidget);
+    expect(find.textContaining('not medical advice'), findsOneWidget);
+    expect(find.textContaining('1. consult your physician'), findsOneWidget);
     expect(find.text('i understand'), findsOneWidget);
 
     // Dismiss disclaimer
@@ -75,8 +75,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('privacy policy'), findsOneWidget);
-    expect(find.textContaining('1. OFFLINE MODE (DEFAULT)'), findsOneWidget);
-    expect(find.textContaining('2. OPT-IN PARTNER / ONLINE MODE'), findsOneWidget);
+    expect(find.textContaining('1. offline mode (default)'), findsOneWidget);
+    expect(find.textContaining('2. opt-in partner / online mode'), findsOneWidget);
     expect(find.text('close'), findsOneWidget);
 
     // Dismiss privacy dialog
@@ -105,7 +105,7 @@ void main() {
 
     expect(copiedClipboardText, isNotNull);
     expect(copiedClipboardText, contains('Jal-Aushadhi Diagnostics Report'));
-    expect(copiedClipboardText, contains('App Version: 2.0.1 (build 5)'));
+    expect(copiedClipboardText, contains('App Version: 2.1.0 (build 6)'));
     expect(copiedClipboardText, contains('Environment: 100% Offline Local SQLite'));
 
     // Dismiss contact dialog

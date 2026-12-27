@@ -123,7 +123,7 @@ class AlarmScheduler {
       activeChannel,
       activeChannelName,
       channelDescription: activeDesc,
-      importance: ongoing ? Importance.max : Importance.high,
+      importance: isCritical ? Importance.max : Importance.high,
       priority: Priority.high,
       fullScreenIntent: fullScreenIntent,
       playSound: soundEnabled,
@@ -133,10 +133,12 @@ class AlarmScheduler {
       vibrationPattern: isCritical
           ? NotificationConstants.criticalVibrationPattern
           : NotificationConstants.standardVibrationPattern,
-      category:
-          ongoing ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
-      audioAttributesUsage:
-          ongoing ? AudioAttributesUsage.alarm : AudioAttributesUsage.notification,
+      category: isCritical
+          ? AndroidNotificationCategory.alarm
+          : AndroidNotificationCategory.reminder,
+      audioAttributesUsage: isCritical
+          ? AudioAttributesUsage.alarm
+          : AudioAttributesUsage.notification,
       ticker: title,
       actions: actions,
       styleInformation: styleInformation ??
@@ -359,9 +361,9 @@ class AlarmScheduler {
         isCritical: med.isCritical,
         isMedicine: true,
         soundEnabled: effectiveSound,
-        ongoing: med.isCritical,
+        ongoing: true,
         fullScreenIntent: med.isCritical,
-        autoCancel: !med.isCritical,
+        autoCancel: false,
       );
 
       final now = tz.TZDateTime.now(tz.local);
@@ -439,8 +441,109 @@ class AlarmScheduler {
           );
         }
       }
+
+      await scheduleFollowUpReminders(
+        med,
+        soundEnabled: effectiveSound,
+        referenceNow: now,
+      );
     } catch (e) {
       _bootstrap.logNonTestError('scheduleMedicineReminder', e);
+    }
+  }
+
+  /// Schedules one-shot follow-up reminders (+15m, +30m) for today's due [med]
+  /// until marked taken or skipped. Skips past follow-ups and completed doses.
+  Future<void> scheduleFollowUpReminders(
+    Medicine med, {
+    bool? soundEnabled,
+    DateTime? referenceNow,
+  }) async {
+    try {
+      await _bootstrap.ensureInitialized();
+      await cancelFollowUpAlerts(med.id);
+      if (!med.isActive || med.isAsNeeded) return;
+
+      final nowLocal = referenceNow ?? tz.TZDateTime.now(tz.local);
+      final weekdays = med.scheduledWeekdays;
+      if (!weekdays.contains(nowLocal.weekday)) return;
+
+      final todayLogs = await _db.getDoseLogs(date: nowLocal);
+      final isHandledToday = todayLogs.any(
+        (log) =>
+            log.medicineId == med.id &&
+            (log.action.toLowerCase() == 'taken' ||
+                log.action.toLowerCase() == 'skip' ||
+                log.action.toLowerCase() == 'snooze'),
+      );
+      if (isHandledToday) return;
+
+      final effectiveSound =
+          soundEnabled ?? (await _db.getUserSettings()).soundEnabled;
+      final clock = ClockTime.parse(med.scheduledTime);
+      final dueToday = tz.TZDateTime(
+        tz.local,
+        nowLocal.year,
+        nowLocal.month,
+        nowLocal.day,
+        clock.hour,
+        clock.minute,
+      );
+      final urgentTag = med.isCritical ? 'urgent · ' : '';
+      final title = 'still due · $urgentTag${med.name.toLowerCase()}';
+      final body =
+          '${med.dosage}${med.unit} · ${med.foodTiming.toLowerCase()}${med.instructions.isNotEmpty ? ' · ${med.instructions.toLowerCase()}' : ''}';
+      final details = createAlarmNotificationDetails(
+        title: title,
+        body: body,
+        isCritical: med.isCritical,
+        isMedicine: true,
+        soundEnabled: effectiveSound,
+        ongoing: true,
+        fullScreenIntent: med.isCritical,
+        autoCancel: false,
+      );
+
+      for (int attempt = 1;
+          attempt <= NotificationConstants.followUpMaxCount;
+          attempt++) {
+        final followUpAt = dueToday.add(
+          Duration(minutes: attempt * NotificationConstants.followUpIntervalMinutes),
+        );
+        if (!followUpAt.isAfter(nowLocal)) continue;
+        await _zonedScheduleWithFallback(
+          id: NotificationConstants.medicineFollowUpId(
+            med.id,
+            attempt: attempt,
+          ),
+          title: title,
+          body: body,
+          scheduledDate: followUpAt,
+          notificationDetails: details,
+          payload: med.id,
+        );
+      }
+    } catch (e) {
+      _bootstrap.logNonTestError('scheduleFollowUpReminders', e);
+    }
+  }
+
+  /// Cancels any pending follow-up repeat reminders for [medId].
+  Future<void> cancelFollowUpAlerts(String medId) async {
+    try {
+      await _bootstrap.ensureInitialized();
+      for (int attempt = 1;
+          attempt <= NotificationConstants.followUpMaxCount;
+          attempt++) {
+        await _plugin.cancel(
+          id: NotificationConstants.medicineFollowUpId(
+            medId,
+            attempt: attempt,
+          ),
+        );
+      }
+    } catch (e) {
+      _bootstrap.logNonTestError('cancelFollowUpAlerts', e);
     }
   }
 
@@ -462,6 +565,8 @@ class AlarmScheduler {
       if (cancelSnoozeAndLowStock) {
         await cancelSnoozeAlert(medId);
         await cancelLowStockAlert(medId);
+      } else {
+        await cancelFollowUpAlerts(medId);
       }
     } catch (e) {
       _bootstrap.logNonTestError('cancelMedicineReminder', e);
@@ -476,6 +581,7 @@ class AlarmScheduler {
   }) async {
     try {
       await _bootstrap.ensureInitialized();
+      await cancelFollowUpAlerts(med.id);
       final effectiveSound =
           soundEnabled ?? (await _db.getUserSettings()).soundEnabled;
       final now = tz.TZDateTime.now(tz.local);
@@ -496,9 +602,9 @@ class AlarmScheduler {
           isCritical: med.isCritical,
           isMedicine: true,
           soundEnabled: effectiveSound,
-          ongoing: med.isCritical,
+          ongoing: true,
           fullScreenIntent: med.isCritical,
-          autoCancel: !med.isCritical,
+          autoCancel: false,
         ),
         payload: med.id,
       );
@@ -507,11 +613,12 @@ class AlarmScheduler {
     }
   }
 
-  /// Cancels any active snooze alert for [medId].
+  /// Cancels any active snooze alert and pending follow-up reminders for [medId].
   Future<void> cancelSnoozeAlert(String medId) async {
     try {
       await _bootstrap.ensureInitialized();
       await _plugin.cancel(id: NotificationConstants.medicineSnoozeId(medId));
+      await cancelFollowUpAlerts(medId);
     } catch (e) {
       _bootstrap.logNonTestError('cancelSnoozeAlert', e);
     }

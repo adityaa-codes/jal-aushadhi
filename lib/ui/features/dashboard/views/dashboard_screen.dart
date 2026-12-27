@@ -25,6 +25,7 @@ class DashboardScreen extends StatefulWidget {
   final VoidCallback onNavigateToMeds;
   final VoidCallback onNavigateToWater;
   final PartnerViewModel? partnerVm;
+  final ValueChanged<Medicine>? onOpenMedicineDetail;
 
   const DashboardScreen({
     super.key,
@@ -32,6 +33,7 @@ class DashboardScreen extends StatefulWidget {
     required this.onNavigateToMeds,
     required this.onNavigateToWater,
     this.partnerVm,
+    this.onOpenMedicineDetail,
   });
 
   @override
@@ -64,7 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         message: log != null ? 'took ${med.name.toLowerCase()}' : 'cleared ${med.name.toLowerCase()}',
         icon: log != null ? Icons.check_rounded : Icons.undo_rounded,
         accentColor: log != null ? colors.sage : colors.textSecondary,
-        haptic: log != null ? FeedbackHaptic.success : FeedbackHaptic.selection,
+        haptic: FeedbackHaptic.none,
         actionLabel: log != null ? 'undo' : null,
         onAction: log != null
             ? () => vm.deleteDoseLogById(log.id)
@@ -247,6 +249,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 accentColor: colors.sage,
               );
             },
+            onSaveMany: (meds) async {
+              for (final med in meds) {
+                await vm.addMedicine(med);
+              }
+              if (!mounted) return;
+              AppFeedback.show(
+                context,
+                message: 'added ${meds.first.name.toLowerCase()} (${meds.length} schedules)',
+                icon: Icons.check_rounded,
+                accentColor: colors.sage,
+              );
+            },
           );
         },
       );
@@ -328,13 +342,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: Icons.done_all_rounded,
               accentColor: colors.sage,
               actionLabel: 'undo',
+              haptic: FeedbackHaptic.none,
               onAction: () => vm.undoDoseLogs(ids),
             );
           },
           onAction: (med, action) => _handleDoseAction(vm, med, action),
+          onOpenDetail: widget.onOpenMedicineDetail,
         ),
       );
-      children.add(const SizedBox(height: 10));
+      children.add(const SizedBox(height: 14));
     }
 
     return Column(children: children);
@@ -363,7 +379,7 @@ class _TodayProgressSummaryCard extends StatelessWidget {
         : (taken >= total ? 'all doses done today' : '${total - taken} left today');
     final summarySub = total == 0
         ? 'add medicines anytime in meds'
-        : '$taken taken · ${vm.todayWaterMl} ml water';
+        : (taken >= total ? '$taken of $total taken' : '$taken taken · tap a dose to log');
     final ringText = total > 0 ? '$taken/$total' : '0';
 
     return Container(
@@ -396,34 +412,18 @@ class _TodayProgressSummaryCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AnimatedSwitcher(
-                      duration: AppMotion.durationOf(context, AppMotion.fast),
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [...previous, ?current],
-                      ),
-                      child: Text(
-                        summaryTitle,
-                        key: ValueKey<String>(summaryTitle),
-                        style: AppTypography.headlineSmall.copyWith(
-                          color: colors.textPrimary,
-                        ),
+                    Text(
+                      summaryTitle,
+                      style: AppTypography.headlineSmall.copyWith(
+                        color: colors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    AnimatedSwitcher(
-                      duration: AppMotion.durationOf(context, AppMotion.fast),
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.centerLeft,
-                        children: [...previous, ?current],
-                      ),
-                      child: Text(
-                        summarySub,
-                        key: ValueKey<String>(summarySub),
-                        style: AppTypography.mono(
-                          fontSize: 11.5,
-                          color: colors.textSecondary,
-                        ),
+                    Text(
+                      summarySub,
+                      style: AppTypography.mono(
+                        fontSize: 11.5,
+                        color: colors.textSecondary,
                       ),
                     ),
                   ],
@@ -436,7 +436,7 @@ class _TodayProgressSummaryCard extends StatelessWidget {
             curve: AppMotion.curve,
             alignment: Alignment.topCenter,
             child: lowStock.isEmpty
-                ? const SizedBox.shrink()
+                ? const SizedBox(width: double.infinity, height: 0)
                 : Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Container(
@@ -509,6 +509,7 @@ class _DoseWindowCard extends StatelessWidget {
   final VoidCallback onToggleExpand;
   final VoidCallback onTakeAll;
   final void Function(Medicine med, String action) onAction;
+  final ValueChanged<Medicine>? onOpenDetail;
 
   const _DoseWindowCard({
     required this.window,
@@ -520,6 +521,7 @@ class _DoseWindowCard extends StatelessWidget {
     required this.onToggleExpand,
     required this.onTakeAll,
     required this.onAction,
+    this.onOpenDetail,
   });
 
   @override
@@ -532,148 +534,152 @@ class _DoseWindowCard extends StatelessWidget {
     };
     final doneCount = meds.length - pendingMeds.length;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
+    final headerContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Row(
         children: [
-          FocusableSurface(
-            semanticLabel: '${window.label} window $doneCount of ${meds.length}',
-            onTap: isAllDone ? onToggleExpand : null,
-            child: Row(
-              children: [
-                IconTileBadge(
-                  icon: isAllDone ? Icons.check_rounded : icon,
-                  color: isAllDone ? colors.sage : accent,
-                  backgroundColor: (isAllDone ? colors.sage : accent)
-                      .withValues(alpha: 0.14),
-                  size: 30,
-                  iconSize: 16,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    window.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.headlineSmall.copyWith(
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                AnimatedSwitcher(
-                  duration: AppMotion.durationOf(context, AppMotion.fast),
-                  child: isAllDone && !isExpanded
-                      ? Row(
-                          key: const ValueKey<String>('dots'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: List.generate(
-                            meds.length.clamp(0, 6),
-                            (_) => Container(
-                              width: 6,
-                              height: 6,
-                              margin: const EdgeInsets.only(right: 4),
-                              decoration: BoxDecoration(
-                                color: colors.sage,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        )
-                      : Text(
-                          '$doneCount/${meds.length}',
-                          key: ValueKey<String>('$doneCount/${meds.length}'),
-                          style: AppTypography.mono(
-                            fontSize: 11.5,
-                            color: colors.textTertiary,
-                          ),
-                        ),
-                ),
-                AnimatedSwitcher(
-                  duration: AppMotion.durationOf(context, AppMotion.fast),
-                  child: !isAllDone && pendingMeds.length >= 2
-                      ? Padding(
-                          key: ValueKey<String>('all-${pendingMeds.length}'),
-                          padding: const EdgeInsets.only(left: 8),
-                          child: FocusableSurface(
-                            semanticLabel:
-                                'take all ${pendingMeds.length} ${window.label} doses',
-                            minHeight: 30,
-                            scaleFactor: 0.94,
-                            borderRadius: BorderRadius.circular(999),
-                            decoration: BoxDecoration(
-                              color: colors.sageMuted,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            onTap: onTakeAll,
-                            child: Text(
-                              'take all ${pendingMeds.length}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.sans(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                color: colors.sage,
-                              ),
-                            ),
-                          ),
-                        )
-                      : isAllDone
-                          ? Padding(
-                              key: const ValueKey<String>('chevron'),
-                              padding: const EdgeInsets.only(left: 4),
-                              child: AnimatedRotation(
-                                turns: isExpanded ? 0.5 : 0.0,
-                                duration: AppMotion.durationOf(context, AppMotion.fast),
-                                curve: AppMotion.curve,
-                                child: Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  size: 18,
-                                  color: colors.textTertiary,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                ),
-              ],
+          Icon(
+            isAllDone ? Icons.check_circle_rounded : icon,
+            size: 15,
+            color: isAllDone ? colors.sage : accent,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              window.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.sans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: colors.textSecondary,
+              ),
             ),
           ),
-          AnimatedSize(
-            duration: AppMotion.durationOf(context, AppMotion.medium),
-            curve: AppMotion.curve,
-            alignment: Alignment.topCenter,
-            child: !isExpanded
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10),
+          const SizedBox(width: 6),
+          isAllDone && !isExpanded
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(
+                    meds.length.clamp(0, 6),
+                    (_) => Container(
+                      width: 6,
+                      height: 6,
+                      margin: const EdgeInsets.only(right: 4),
+                      decoration: BoxDecoration(
+                        color: colors.sage,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
+                  '$doneCount/${meds.length}',
+                  style: AppTypography.mono(
+                    fontSize: 11.5,
+                    color: colors.textTertiary,
+                  ),
+                ),
+          const Spacer(),
+          if (!isAllDone && pendingMeds.length >= 2)
+            FocusableSurface(
+              semanticLabel:
+                  'take all ${pendingMeds.length} ${window.label} doses',
+              minHeight: 28,
+              haptic: SurfaceHaptic.success,
+              borderRadius: BorderRadius.circular(999),
+              decoration: BoxDecoration(
+                color: colors.sageMuted,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 9,
+                vertical: 4,
+              ),
+              onTap: onTakeAll,
+              child: Text(
+                'take all ${pendingMeds.length}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.sans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: colors.sage,
+                ),
+              ),
+            )
+          else if (isAllDone)
+            AnimatedRotation(
+              turns: isExpanded ? 0.5 : 0.0,
+              duration: AppMotion.durationOf(context, AppMotion.fast),
+              curve: AppMotion.curve,
+              child: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.textTertiary,
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isAllDone)
+          FocusableSurface(
+            semanticLabel: '${window.label} window $doneCount of ${meds.length}',
+            shrinkWrap: false,
+            borderRadius: BorderRadius.circular(10),
+            onTap: onToggleExpand,
+            child: headerContent,
+          )
+        else
+          Semantics(
+            header: true,
+            label: '${window.label} window $doneCount of ${meds.length}',
+            child: headerContent,
+          ),
+        AnimatedSize(
+          duration: AppMotion.durationOf(context, AppMotion.medium),
+          curve: AppMotion.curve,
+          alignment: Alignment.topCenter,
+          child: !isExpanded
+              ? const SizedBox(width: double.infinity, height: 0)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
                     child: Column(
                       children: [
                         for (int i = 0; i < meds.length; i++) ...[
                           if (i > 0)
                             Divider(
-                              height: 12,
+                              height: 16,
                               color: colors.textPrimary.withValues(alpha: 0.06),
                             ),
                           _CompactDoseRow(
                             medicine: meds[i],
                             status: vm.getTodayDoseStatus(meds[i].id),
                             onAction: (action) => onAction(meds[i], action),
+                            onOpenDetail: onOpenDetail == null
+                                ? null
+                                : () => onOpenDetail!(meds[i]),
                           ),
                         ],
                       ],
                     ),
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }
@@ -682,11 +688,13 @@ class _CompactDoseRow extends StatelessWidget {
   final Medicine medicine;
   final DoseLog? status;
   final ValueChanged<String> onAction;
+  final VoidCallback? onOpenDetail;
 
   const _CompactDoseRow({
     required this.medicine,
     required this.status,
     required this.onAction,
+    this.onOpenDetail,
   });
 
   @override
@@ -746,7 +754,11 @@ class _CompactDoseRow extends StatelessWidget {
               ),
               const SizedBox(height: 1),
               Text(
-                '${medicine.dosage} ${medicine.unit} · ${medicine.scheduledTime} · ${medicine.foodTiming.toLowerCase()}',
+                [
+                  if (medicine.hasExplicitDose) medicine.displayDose,
+                  medicine.scheduledTime,
+                  medicine.shortFoodTiming,
+                ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.mono(
@@ -760,100 +772,98 @@ class _CompactDoseRow extends StatelessWidget {
       ],
     );
 
-    final controls = AnimatedSwitcher(
-      duration: AppMotion.durationOf(context, AppMotion.fast),
-      switchInCurve: AppMotion.popCurve,
-      transitionBuilder: (child, anim) => FadeTransition(
-        opacity: anim,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.88, end: 1.0).animate(anim),
-          child: child,
-        ),
-      ),
-      child: isTaken
-          ? FocusableSurface(
-              key: const ValueKey<String>('done'),
-              semanticLabel: 'undo ${medicine.name}',
-              minHeight: 32,
-              scaleFactor: 0.94,
+    final controls = isTaken
+        ? FocusableSurface(
+            semanticLabel: 'undo ${medicine.name}',
+            minHeight: 32,
+            haptic: SurfaceHaptic.selection,
+            borderRadius: BorderRadius.circular(999),
+            decoration: BoxDecoration(
+              color: colors.sageMuted,
               borderRadius: BorderRadius.circular(999),
-              decoration: BoxDecoration(
-                color: colors.sageMuted,
-                borderRadius: BorderRadius.circular(999),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              onTap: () => onAction('taken'),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.check_rounded, size: 13, color: colors.sage),
-                  const SizedBox(width: 3),
-                  Text(
-                    'done',
-                    style: AppTypography.sans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: colors.sage,
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : Wrap(
-              key: const ValueKey<String>('actions'),
-              crossAxisAlignment: WrapCrossAlignment.center,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            onTap: () => onAction('taken'),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: 'snooze ${medicine.name} 30m',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  padding: EdgeInsets.zero,
-                  onPressed: () => onAction('snooze'),
-                  icon: Icon(
-                    Icons.snooze_rounded,
-                    size: 17,
-                    color: isSnoozed ? colors.alertAmber : colors.textTertiary,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'skip ${medicine.name}',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  padding: EdgeInsets.zero,
-                  onPressed: () => onAction('skip'),
-                  icon: Icon(
-                    Icons.skip_next_rounded,
-                    size: 18,
-                    color: isSkipped ? colors.textPrimary : colors.textTertiary,
-                  ),
-                ),
-                FocusableSurface(
-                  semanticLabel: 'take ${medicine.name}',
-                  minHeight: 32,
-                  scaleFactor: 0.93,
-                  borderRadius: BorderRadius.circular(999),
-                  decoration: BoxDecoration(
+                Icon(Icons.check_rounded, size: 13, color: colors.sage),
+                const SizedBox(width: 3),
+                Text(
+                  'done',
+                  style: AppTypography.sans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                     color: colors.sage,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  onTap: () => onAction('taken'),
-                  child: Text(
-                    'take',
-                    style: AppTypography.sans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onPrimary,
-                    ),
                   ),
                 ),
               ],
             ),
-    );
+          )
+        : Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'snooze ${medicine.name} 30m',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: EdgeInsets.zero,
+                onPressed: () => onAction('snooze'),
+                icon: Icon(
+                  Icons.snooze_rounded,
+                  size: 17,
+                  color: isSnoozed ? colors.alertAmber : colors.textTertiary,
+                ),
+              ),
+              IconButton(
+                tooltip: 'skip ${medicine.name}',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                padding: EdgeInsets.zero,
+                onPressed: () => onAction('skip'),
+                icon: Icon(
+                  Icons.skip_next_rounded,
+                  size: 18,
+                  color: isSkipped ? colors.textPrimary : colors.textTertiary,
+                ),
+              ),
+              FocusableSurface(
+                semanticLabel: 'take ${medicine.name}',
+                minHeight: 32,
+                haptic: SurfaceHaptic.success,
+                borderRadius: BorderRadius.circular(999),
+                decoration: BoxDecoration(
+                  color: colors.sage,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                onTap: () => onAction('taken'),
+                child: Text(
+                  'take',
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onPrimary,
+                  ),
+                ),
+              ),
+            ],
+          );
+
+    final tappableInfo = onOpenDetail == null
+        ? infoRow
+        : FocusableSurface(
+            shrinkWrap: false,
+            semanticLabel: 'open ${medicine.name} details',
+            borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            onTap: onOpenDetail,
+            child: infoRow,
+          );
 
     if (isLargeText) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          infoRow,
+          tappableInfo,
           const SizedBox(height: 4),
           Align(alignment: Alignment.centerRight, child: controls),
         ],
@@ -862,7 +872,7 @@ class _CompactDoseRow extends StatelessWidget {
 
     return Row(
       children: [
-        Expanded(child: infoRow),
+        Expanded(child: tappableInfo),
         const SizedBox(width: 4),
         controls,
       ],

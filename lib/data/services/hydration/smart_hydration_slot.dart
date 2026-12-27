@@ -37,6 +37,10 @@ class SmartHydrationSlot {
   /// Exact wall-clock instant on the scheduled calendar date (supports overnight pre-sleep).
   DateTime get scheduledAt => time;
 
+  /// Short lowercase label for meal pause dividers without the verbose `digestion` prefix.
+  String get shortBufferLabel =>
+      (bufferLabel ?? label).toLowerCase().replaceAll(' digestion pause', ' pause');
+
   SmartHydrationSlot copyWith({
     bool? isLogged,
     WaterLog? matchedLog,

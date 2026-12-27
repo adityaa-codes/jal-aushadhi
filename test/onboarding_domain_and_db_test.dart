@@ -33,7 +33,7 @@ void main() {
       expect(updated.pauseAfterMealMinutes, equals(45));
       expect(updated.soundEnabled, isTrue);
       expect(updated.hapticsEnabled, isTrue);
-      expect(updated.themeMode, equals('dark'));
+      expect(updated.themeMode, equals('system'));
       expect(updated.biometricLockEnabled, isFalse);
       expect(updated.autoRescheduleOnBoot, isTrue);
     });

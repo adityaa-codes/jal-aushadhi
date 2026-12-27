@@ -75,6 +75,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OnboardingScreen), findsOneWidget);
 
+      await tester.tap(find.text('set up'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('next'));
+      await tester.pumpAndSettle();
+
       final finishBtn = find.text('start tracking');
       expect(finishBtn, findsOneWidget);
       await tester.tap(finishBtn);

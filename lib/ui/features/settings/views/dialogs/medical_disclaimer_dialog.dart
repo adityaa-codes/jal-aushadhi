@@ -19,49 +19,46 @@ void showMedicalDisclaimerDialog(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: colors.alertRedMuted,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: colors.alertRed.withValues(alpha: 0.4),
-                ),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                'NOT MEDICAL ADVICE: Jal-Aushadhi is a personal adherence companion and logging tool (with optional Partner Mode). It does not provide medical diagnoses, treatment, clinical prescriptions, or continuous medical monitoring.',
-                style: AppTypography.mono(
+                'not medical advice: jal-aushadhi is a personal adherence companion and logging tool with optional partner mode. it does not provide medical diagnoses, treatment, clinical prescriptions, or continuous medical monitoring.',
+                style: AppTypography.bodySmall.copyWith(
                   fontSize: 12.5,
                   color: colors.alertRed,
-                  fontWeight: FontWeight.w700,
-                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
                 ),
               ),
             ),
             const SizedBox(height: 14),
             const ClinicalDialogParagraph(
-              title: '1. CONSULT YOUR PHYSICIAN',
+              title: '1. consult your physician',
               body:
-                  'Never adjust your medication dosage, schedule, or prescription regimen without consulting a licensed physician or pharmacist. Always adhere to your doctor’s prescribed instructions.',
+                  'never adjust your medication dosage, schedule, or prescription regimen without consulting a licensed physician or pharmacist. always adhere to your doctor’s prescribed instructions.',
             ),
             const ClinicalDialogParagraph(
-              title: '2. MEDICAL EMERGENCIES',
+              title: '2. medical emergencies',
               body:
-                  'Do NOT use this app in medical emergencies. If you suspect an adverse reaction, drug toxicity, or life-threatening situation, call your local emergency service (112 / 911 / 999) or visit the nearest emergency room immediately.',
+                  'do not use this app in medical emergencies. if you suspect an adverse reaction, drug toxicity, or life-threatening situation, call your local emergency service (112 / 911 / 999) or visit the nearest emergency room immediately.',
             ),
             const ClinicalDialogParagraph(
-              title: '3. RELIABILITY & USER RESPONSIBILITY',
+              title: '3. reliability & user responsibility',
               body:
-                  'You are responsible for entering accurate dosage and timing data. While alarms utilize high-priority exact alarm scheduling, device OEM battery managers or dead batteries can delay alarms. Do not rely solely on this app for life-critical medications.',
+                  'you are responsible for entering accurate dosage and timing data. while alarms utilize high-priority exact alarm scheduling, device oem battery managers or dead batteries can delay alarms. do not rely solely on this app for life-critical medications.',
             ),
             const ClinicalDialogParagraph(
-              title: '4. PARTNER MODE & REMOTE EDITS',
+              title: '4. partner mode & remote edits',
               body:
-                  'Partner alerts (missed dose, hydration deficit, low stock, nudges) are best-effort notifications over the internet and push networks, never a guaranteed medical monitoring service. Network outages, OS battery savers, or revoked tokens can delay or drop alerts. Only grant medicine or water-schedule management permissions to people you fully trust, and verify every proposed or applied change against your physician’s prescription.',
+                  'partner alerts (missed dose, hydration deficit, low stock, nudges) are best-effort notifications over the internet and push networks, never a guaranteed medical monitoring service. network outages, os battery savers, or revoked tokens can delay or drop alerts. only grant medicine or water-schedule management permissions to people you fully trust, and verify every proposed or applied change against your physician’s prescription.',
             ),
             const ClinicalDialogParagraph(
-              title: '5. LIMITATION OF LIABILITY',
+              title: '5. limitation of liability',
               body:
-                  'Under no circumstances shall the developers be liable for any missed doses, medication errors, delayed partner alerts, adverse health events, or damages arising from the use of this software.',
+                  'under no circumstances shall the developers be liable for any missed doses, medication errors, delayed partner alerts, adverse health events, or damages arising from the use of this software.',
             ),
           ],
         ),
@@ -70,18 +67,13 @@ void showMedicalDisclaimerDialog(BuildContext context) {
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.slateBlue,
               foregroundColor: colors.onPrimary,
-              minimumSize: const Size(48, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             ),
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'i understand',
-              style: AppTypography.mono(
+              style: AppTypography.sans(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: colors.onPrimary,
               ),
             ),

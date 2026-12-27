@@ -8,8 +8,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val sideBySideDebug =
+    project.findProperty("sideBySideDebug")?.toString()?.toBoolean() == true
+
 // Apply Google Services only when google-services.json is present so offline forks still build.
-if (file("google-services.json").exists()) {
+if (file("google-services.json").exists() && !sideBySideDebug) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -39,6 +42,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "jal aushadhi"
     }
 
     signingConfigs {
@@ -53,7 +57,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (sideBySideDebug) {
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-debug"
+                manifestPlaceholders["appLabel"] = "jal aushadhi debug"
+            }
+        }
         release {
+            if (sideBySideDebug) {
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-debug"
+                manifestPlaceholders["appLabel"] = "jal aushadhi debug"
+            }
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             } else {

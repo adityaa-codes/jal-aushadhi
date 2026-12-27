@@ -67,7 +67,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final outPath = Platform.environment['SCREENSHOT_OUT_DIR'] ??
-        'deploy/cloudflare-pages/assets/screenshots';
+        'docs/screenshots';
     final outDir = Directory(outPath)..createSync(recursive: true);
 
     final themeController = ThemeController()..setMode(ThemeMode.dark);

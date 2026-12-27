@@ -10,6 +10,7 @@ class CompactChip extends StatelessWidget {
   final VoidCallback? onTap;
   final Color? selectedColor;
   final IconData? icon;
+  final String? semanticLabel;
 
   const CompactChip({
     super.key,
@@ -18,15 +19,13 @@ class CompactChip extends StatelessWidget {
     this.onTap,
     this.selectedColor,
     this.icon,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final activeColor = selectedColor ?? colors.sage;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
-    final animDuration =
-        disableAnimations ? Duration.zero : const Duration(milliseconds: 160);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
 
     final selectedBg = Color.alphaBlend(
@@ -36,7 +35,7 @@ class CompactChip extends StatelessWidget {
 
     return FocusableSurface(
       onTap: onTap,
-      semanticLabel: label,
+      semanticLabel: semanticLabel ?? label,
       semanticSelected: isSelected,
       haptic: SurfaceHaptic.selection,
       borderRadius: BorderRadius.circular(999),
@@ -50,37 +49,37 @@ class CompactChip extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: AnimatedContainer(
-        duration: animDuration,
-        curve: Curves.easeOutCubic,
+      child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 28),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 13,
-                color: isSelected ? activeColor : colors.textSecondary,
-              ),
-              const SizedBox(width: 5),
-            ],
-            Flexible(
-              child: Text(
-                label.toLowerCase(),
-                overflow: TextOverflow.ellipsis,
-                maxLines: textScale > 1.35 ? 2 : 1,
-                style: AppTypography.sans(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 13,
                   color: isSelected ? activeColor : colors.textSecondary,
-                  height: 1.1,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Flexible(
+                child: Text(
+                  label.toLowerCase(),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: textScale > 1.35 ? 2 : 1,
+                  style: AppTypography.sans(
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                    color: isSelected ? activeColor : colors.textSecondary,
+                    height: 1.1,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

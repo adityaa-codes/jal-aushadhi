@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../data/services/backup_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/icon_tile_badge.dart';
 import '../../view_models/settings_view_model.dart';
 
-/// Animated multi-step progress modal displaying backup verification and SQLite restore state.
+/// Multi-step progress modal displaying backup verification and SQLite restore state.
 class RestoreProgressModal extends StatefulWidget {
   final SettingsViewModel viewModel;
   final String payload;
@@ -76,49 +77,34 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final isSuccess = _result?.success ?? false;
+    final stateColor = !_isDone
+        ? colors.slateBlue
+        : (isSuccess ? colors.sage : colors.alertRed);
+    final stateBg = !_isDone
+        ? colors.slateBlueMuted
+        : (isSuccess ? colors.sageMuted : colors.alertRedMuted);
 
     return PopScope(
       canPop: _isDone,
       child: AlertDialog(
         backgroundColor: colors.surface,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-            color: _isDone
-                ? (isSuccess ? colors.sage : colors.alertRed)
-                : colors.border,
-            width: 1.2,
-          ),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
         ),
         title: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _isDone
-                    ? (isSuccess ? colors.sageMuted : colors.alertRedMuted)
-                    : colors.surfaceElevated,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: _isDone
-                      ? (isSuccess
-                          ? colors.sage.withValues(alpha: 0.3)
-                          : colors.alertRed.withValues(alpha: 0.3))
-                      : colors.border,
-                ),
-              ),
-              child: Icon(
-                !_isDone
-                    ? Icons.hourglass_top_rounded
-                    : (isSuccess
-                        ? Icons.check_circle_outline
-                        : Icons.error_outline),
-                size: 20,
-                color: !_isDone
-                    ? colors.slateBlueLight
-                    : (isSuccess ? colors.sage : colors.alertRed),
-              ),
+            IconTileBadge(
+              icon: !_isDone
+                  ? Icons.hourglass_top_rounded
+                  : (isSuccess
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.error_outline_rounded),
+              color: stateColor,
+              backgroundColor: stateBg,
+              size: 38,
+              iconSize: 19,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -146,18 +132,14 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(999),
                   child: LinearProgressIndicator(
                     value: _progress,
                     minHeight: 8,
                     semanticsLabel: 'Vault backup restoration progress',
                     semanticsValue: '${(_progress * 100).toInt()}%',
                     backgroundColor: colors.surfaceElevated,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      !_isDone
-                          ? colors.slateBlue
-                          : (isSuccess ? colors.sage : colors.alertRed),
-                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(stateColor),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -168,8 +150,8 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          _currentStep,
-                          style: AppTypography.mono(
+                          _currentStep.toLowerCase(),
+                          style: AppTypography.sans(
                             fontSize: 12.5,
                             color: colors.textSecondary,
                           ),
@@ -183,32 +165,29 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
                       style: AppTypography.mono(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: !_isDone
-                            ? colors.slateBlueLight
-                            : (isSuccess ? colors.sage : colors.alertRed),
+                        color: stateColor,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: colors.surfaceElevated,
-                    border: Border.all(color: colors.border),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(
                     children: [
                       _buildStepRow(
                         colors,
-                        '1. envelope & format verification',
+                        '1. envelope & format check',
                         _progress >= 0.15,
                       ),
                       const SizedBox(height: 8),
                       _buildStepRow(
                         colors,
-                        '2. sha-256 cryptographic check',
+                        '2. sha-256 integrity check',
                         _progress >= 0.55,
                       ),
                       const SizedBox(height: 8),
@@ -227,34 +206,32 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
                   ),
                 ),
                 if (_isDone && isSuccess && _result != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: colors.sageMuted.withValues(alpha: 0.25),
-                      border: Border.all(
-                        color: colors.sage.withValues(alpha: 0.4),
-                      ),
-                      borderRadius: BorderRadius.circular(10),
+                      color: colors.sageMuted,
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'summary of restored vault:',
-                          style: AppTypography.mono(
-                            fontSize: 13,
+                          style: AppTypography.sans(
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w700,
                             color: colors.sage,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          '• ${_result!.medicineCount} medications restored\n'
-                          '• ${_result!.doseLogCount} dose log history entries restored\n'
-                          '• ${_result!.waterLogCount} hydration logs restored\n'
-                          '• alarms & notification triggers synchronized',
-                          style: AppTypography.mono(
+                          '${_result!.medicineCount} medications restored\n'
+                          '${_result!.doseLogCount} dose log entries restored\n'
+                          '${_result!.waterLogCount} water logs restored\n'
+                          'alarms & reminders synchronized',
+                          style: AppTypography.bodySmall.copyWith(
                             fontSize: 12.5,
                             height: 1.45,
                             color: colors.textPrimary,
@@ -265,22 +242,20 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
                   ),
                 ],
                 if (_isDone && !isSuccess && _result != null) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
                   Semantics(
                     liveRegion: true,
                     child: Container(
-                      padding: const EdgeInsets.all(12),
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: colors.alertRedMuted.withValues(alpha: 0.25),
-                        border: Border.all(
-                          color: colors.alertRed.withValues(alpha: 0.4),
-                        ),
-                        borderRadius: BorderRadius.circular(10),
+                        color: colors.alertRedMuted,
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
-                        'error: ${_result!.message}',
-                        style: AppTypography.mono(
-                          fontSize: 13,
+                        'error: ${_result!.message}'.toLowerCase(),
+                        style: AppTypography.bodySmall.copyWith(
+                          fontSize: 12.5,
                           color: colors.alertRed,
                           height: 1.4,
                         ),
@@ -298,21 +273,13 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: isSuccess ? colors.sage : colors.alertRed,
                 foregroundColor: colors.onPrimary,
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 12,
-                ),
               ),
               onPressed: () => Navigator.pop(context),
               child: Text(
                 isSuccess ? 'done' : 'close',
-                style: AppTypography.mono(
+                style: AppTypography.sans(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: colors.onPrimary,
                 ),
               ),
@@ -329,7 +296,7 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
       child: Row(
         children: [
           Icon(
-            isDone ? Icons.check_circle : Icons.radio_button_unchecked,
+            isDone ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
             size: 16,
             color: isDone ? colors.sage : colors.textTertiary,
           ),
@@ -337,7 +304,7 @@ class _RestoreProgressModalState extends State<RestoreProgressModal> {
           Expanded(
             child: Text(
               title,
-              style: AppTypography.mono(
+              style: AppTypography.sans(
                 fontSize: 12.5,
                 color: isDone ? colors.textPrimary : colors.textTertiary,
                 fontWeight: isDone ? FontWeight.w600 : FontWeight.w400,

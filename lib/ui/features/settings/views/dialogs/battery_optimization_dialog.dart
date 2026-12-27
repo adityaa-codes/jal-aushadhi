@@ -17,23 +17,23 @@ void showBatteryOptimizationDialog(
       return ClinicalDialogScaffold(
         icon: Icons.battery_alert_outlined,
         iconColor: colors.slateBlueLight,
-        iconBackgroundColor: colors.slateBlueMuted.withValues(alpha: 0.25),
+        iconBackgroundColor: colors.slateBlueMuted,
         title: 'alarm reliability',
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'oem battery optimization rules:',
-              style: AppTypography.mono(
-                fontSize: 13.5,
+              'oem battery optimization rules',
+              style: AppTypography.sans(
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: colors.textPrimary,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              'aggressive background killer operating systems (xiaomi hyperos/miui, samsung oneui, oneplus coloros) terminate timers when the screen is locked.',
+              'aggressive background killers on xiaomi hyperos/miui, samsung oneui, and oneplus coloros can stop timers when the screen is locked.',
               style: AppTypography.bodySmall.copyWith(
                 fontSize: 13,
                 height: 1.45,
@@ -42,21 +42,20 @@ void showBatteryOptimizationDialog(
             ),
             const SizedBox(height: 12),
             Container(
-              padding: const EdgeInsets.all(12),
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: colors.surfaceElevated,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: colors.border),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                'recommended steps:\n'
-                '1. open settings > apps > jal-aushadhi\n'
+                '1. open settings > apps > jal aushadhi\n'
                 '2. tap battery > choose "unrestricted"\n'
-                '3. enable "allow background autostart"\n'
-                '4. lock jal-aushadhi in recent apps drawer',
-                style: AppTypography.mono(
+                '3. turn on background autostart\n'
+                '4. lock jal aushadhi in recent apps',
+                style: AppTypography.bodySmall.copyWith(
                   fontSize: 12.5,
-                  height: 1.5,
+                  height: 1.55,
                   color: colors.textPrimary,
                 ),
               ),
@@ -65,12 +64,12 @@ void showBatteryOptimizationDialog(
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'close',
-              style: AppTypography.mono(
-                fontSize: 13,
+              style: AppTypography.sans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
                 color: colors.textSecondary,
               ),
             ),
@@ -79,11 +78,6 @@ void showBatteryOptimizationDialog(
             style: ElevatedButton.styleFrom(
               backgroundColor: colors.slateBlue,
               foregroundColor: colors.onPrimary,
-              minimumSize: const Size(48, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             ),
             onPressed: () async {
               Navigator.pop(ctx);
@@ -97,9 +91,9 @@ void showBatteryOptimizationDialog(
             },
             child: Text(
               'reschedule alarms',
-              style: AppTypography.mono(
+              style: AppTypography.sans(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: colors.onPrimary,
               ),
             ),

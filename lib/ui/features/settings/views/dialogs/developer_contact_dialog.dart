@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../core/constants/app_metadata.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/tactile_pressable.dart';
+import '../../../../core/widgets/focusable_surface.dart';
 import '../../view_models/settings_view_model.dart';
 import 'clinical_dialog_scaffold.dart';
 
@@ -27,45 +27,42 @@ void showDeveloperContactDialog(
               return ClinicalDialogScaffold(
                 icon: Icons.support_agent_outlined,
                 iconColor: colors.slateBlueLight,
-                iconBackgroundColor: colors.slateBlueMuted.withValues(
-                  alpha: 0.25,
-                ),
+                iconBackgroundColor: colors.slateBlueMuted,
                 title: 'contact & support',
                 content: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'maintainer details:',
-                      style: AppTypography.mono(
-                        fontSize: 13,
+                      'maintainer details',
+                      style: AppTypography.sans(
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 8),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: colors.surfaceElevated,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: colors.border),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppMetadata.maintainerName,
-                            style: AppTypography.mono(
-                              fontSize: 13.5,
+                            AppMetadata.maintainerName.toLowerCase(),
+                            style: AppTypography.sans(
+                              fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: colors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'contact: ${AppMetadata.supportEmail}',
+                            AppMetadata.supportEmail.toLowerCase(),
                             style: AppTypography.mono(
                               fontSize: 12.5,
                               color: colors.slateBlueLight,
@@ -73,9 +70,9 @@ void showDeveloperContactDialog(
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            'github: ${AppMetadata.githubUrl}',
+                            AppMetadata.githubUrl.toLowerCase(),
                             style: AppTypography.mono(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: colors.textSecondary,
                             ),
                           ),
@@ -84,16 +81,16 @@ void showDeveloperContactDialog(
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'issue reporting:',
-                      style: AppTypography.mono(
-                        fontSize: 13,
+                      'issue reporting',
+                      style: AppTypography.sans(
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: colors.textPrimary,
+                        color: colors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
-                      'Found a bug or need a feature? Click below to copy a complete anonymous system diagnostics report to your clipboard to paste into an email or GitHub issue.',
+                      'found a bug or need a feature? copy an anonymous system diagnostics report to paste into an email or github issue.',
                       style: AppTypography.bodySmall.copyWith(
                         fontSize: 13,
                         height: 1.45,
@@ -101,8 +98,21 @@ void showDeveloperContactDialog(
                       ),
                     ),
                     const SizedBox(height: 12),
-                    TactilePressable(
+                    FocusableSurface(
+                      shrinkWrap: false,
                       semanticLabel: 'Copy diagnostic report',
+                      haptic: SurfaceHaptic.selection,
+                      borderRadius: BorderRadius.circular(12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: busy
+                            ? colors.surfaceElevated
+                            : colors.slateBlueMuted,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       onTap: busy
                           ? null
                           : () async {
@@ -115,58 +125,62 @@ void showDeveloperContactDialog(
                               setDialogState(() {
                                 inlineError = err != null;
                                 inlineStatus = err == null
-                                    ? 'diagnostic report copied to clipboard!'
+                                    ? 'diagnostic report copied to clipboard'
                                     : 'clipboard error: $err';
                               });
                             },
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceElevated,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: busy ? colors.border : colors.slateBlue,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.copy_rounded,
+                            size: 16,
+                            color: busy
+                                ? colors.textTertiary
+                                : colors.slateBlueLight,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.copy,
-                              size: 16,
-                              color: colors.slateBlueLight,
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                busy
-                                    ? 'preparing diagnostics...'
-                                    : 'copy diagnostic report',
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.mono(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.slateBlueLight,
-                                ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              busy
+                                  ? 'preparing diagnostics...'
+                                  : 'copy diagnostic report',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.sans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: busy
+                                    ? colors.textTertiary
+                                    : colors.slateBlueLight,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                     if (inlineStatus != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Semantics(
                         liveRegion: true,
-                        child: Text(
-                          inlineStatus!,
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            color: inlineError ? colors.alertRed : colors.sage,
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: inlineError
+                                ? colors.alertRedMuted
+                                : colors.sageMuted,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            inlineStatus!.toLowerCase(),
+                            style: AppTypography.sans(
+                              fontSize: 12,
+                              color:
+                                  inlineError ? colors.alertRed : colors.sage,
+                            ),
                           ),
                         ),
                       ),
@@ -178,21 +192,13 @@ void showDeveloperContactDialog(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: colors.slateBlue,
                       foregroundColor: colors.onPrimary,
-                      minimumSize: const Size(48, 48),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
                     ),
                     onPressed: () => Navigator.pop(ctx),
                     child: Text(
                       'close',
-                      style: AppTypography.mono(
+                      style: AppTypography.sans(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                         color: colors.onPrimary,
                       ),
                     ),

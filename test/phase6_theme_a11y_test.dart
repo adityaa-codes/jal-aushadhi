@@ -359,7 +359,7 @@ void main() {
         );
       }
 
-      for (int step = 0; step <= 4; step++) {
+      for (int step = 0; step < OnboardingViewModel.totalSteps; step++) {
         final onbVm = OnboardingViewModel(
           dependencies: deps,
           initialStep: step,

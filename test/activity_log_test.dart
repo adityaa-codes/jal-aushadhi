@@ -64,15 +64,21 @@ void main() {
     });
     await tester.pumpAndSettle();
 
-    // 1. Verify App Bar header & initial items
+    // 1. Verify App Bar header, collapsed filter pill, & initial items
     expect(find.text('intake log'), findsOneWidget);
-    expect(find.text('range'), findsOneWidget);
-    expect(find.text('type'), findsOneWidget);
-    expect(find.text('status'), findsOneWidget);
+    expect(find.text('filter'), findsOneWidget);
+    expect(find.text('type'), findsNothing);
+    expect(find.text('status'), findsNothing);
 
     // 2. Summary stats bar shows water and doses
     expect(find.text('water (today)'), findsOneWidget);
     expect(find.text('taken'), findsWidgets);
+
+    // Expand filter panel to inspect type & status rows
+    await tester.tap(find.text('filter'));
+    await tester.pumpAndSettle();
+    expect(find.text('type'), findsOneWidget);
+    expect(find.text('status'), findsOneWidget);
 
     // 3. Verify logged items appear
     expect(find.text('+300 ml water'), findsWidgets);

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/partner/hydration_profile.dart';
 import '../../../../domain/models/partner/partner_link.dart';
 import '../../../../domain/models/partner/partner_scopes.dart';
+import '../../../../domain/models/user_settings.dart';
 import '../../../../domain/utils/meal_anchor.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/compact_switch.dart';
 import '../../../core/widgets/focusable_surface.dart';
@@ -160,11 +162,24 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
                   ),
                 ),
                 Expanded(
-                  child: switch (_tab) {
-                    0 => _buildRegimenTab(colors, vm, link, isOwner),
-                    1 => _buildScopesAndProposalsTab(colors, vm, link, isOwner),
-                    _ => _buildLogsAndAuditTab(colors, vm),
-                  },
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey<int>(_tab),
+                    tween: Tween<double>(begin: 0.0, end: 1.0),
+                    duration: AppMotion.durationOf(context, AppMotion.fast),
+                    curve: AppMotion.curve,
+                    builder: (context, t, child) => Opacity(
+                      opacity: 0.85 + (0.15 * t),
+                      child: child,
+                    ),
+                    child: IndexedStack(
+                      index: _tab,
+                      children: [
+                        _buildRegimenTab(colors, vm, link, isOwner),
+                        _buildScopesAndProposalsTab(colors, vm, link, isOwner),
+                        _buildLogsAndAuditTab(colors, vm),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -182,7 +197,8 @@ class _PartnerDetailScreenState extends State<PartnerDetailScreen> {
   ) {
     final profile = vm.partnerHydrationProfile;
     final totalWaterMl = vm.partnerWaterLogs.fold<int>(0, (sum, w) => sum + w.amountMl);
-    final targetMl = profile?.toScheduleSettings().effectiveDailyTargetMl ?? 2500;
+    final targetMl = profile?.toScheduleSettings().effectiveDailyTargetMl ??
+        const UserSettings().effectiveDailyTargetMl;
     final progress = targetMl > 0 ? (totalWaterMl / targetMl).clamp(0.0, 1.0) : 0.0;
 
     return ListView(

@@ -20,7 +20,7 @@ class DatabaseSchemaMigrator {
 
   static const Map<String, Map<String, String>> _allowedMigrationColumns = {
     'user_settings': {
-      'themeMode': "TEXT DEFAULT 'dark'",
+      'themeMode': "TEXT DEFAULT 'system'",
       'biometricLockEnabled': 'INTEGER DEFAULT 0',
       'autoRescheduleOnBoot': 'INTEGER DEFAULT 1',
       'pauseBeforeMealMinutes': 'INTEGER DEFAULT 30',
@@ -146,7 +146,7 @@ class DatabaseSchemaMigrator {
         customTargetWaterMl INTEGER,
         soundEnabled INTEGER NOT NULL,
         hapticsEnabled INTEGER NOT NULL,
-        themeMode TEXT DEFAULT 'dark',
+        themeMode TEXT DEFAULT 'system',
         biometricLockEnabled INTEGER DEFAULT 0,
         autoRescheduleOnBoot INTEGER DEFAULT 1,
         hasCompletedOnboarding INTEGER DEFAULT 0,

@@ -52,12 +52,7 @@ class ProgressRing extends StatelessWidget {
               );
             },
           ),
-          if (child != null)
-            AnimatedSwitcher(
-              duration: AppMotion.durationOf(context, AppMotion.fast),
-              switchInCurve: AppMotion.curve,
-              child: child!,
-            ),
+          ?child,
         ],
       ),
     );

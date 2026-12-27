@@ -54,6 +54,8 @@ class NotificationConstants {
   static const int waterInactivityId = 195;
   static const int waterSnoozeId = 199;
   static const int vaultNotificationId = 9991;
+  static const int followUpIntervalMinutes = 15;
+  static const int followUpMaxCount = 2;
 
   static final Int64List standardVibrationPattern =
       Int64List.fromList([0, 500, 200, 500, 200, 800]);
@@ -78,6 +80,12 @@ class NotificationConstants {
   /// Non-overlapping ID range: 500,000,000..599,999,999.
   static int medicineSnoozeId(String medId) =>
       500000000 + (fnv1a32(medId) % 100000000);
+
+  /// Non-overlapping ID range: 600,000,000..689,999,999 (attempt 1..N per medicine).
+  static int medicineFollowUpId(String medId, {int attempt = 1}) =>
+      600000000 +
+      (fnv1a32(medId) % 30000000) * 3 +
+      attempt.clamp(1, followUpMaxCount);
 
   /// Non-overlapping ID range: 700,000,000..799,999,999.
   static int medicineLowStockId(String medId) =>

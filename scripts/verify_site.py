@@ -135,6 +135,9 @@ def verify_consistency() -> None:
             if not (SITE_DIR / target.lstrip('/')).is_file():
                 raise AssertionError(f'styles.css references missing asset: {target}')
 
+    if (SITE_DIR / 'assets' / 'screenshots').exists():
+        raise AssertionError('Unused screenshots must stay in docs/screenshots/, not deploy/cloudflare-pages/')
+
     read_text(SITE_DIR / 'app.js')
 
     index_html = SITE_DIR / 'index.html'
@@ -146,7 +149,10 @@ def verify_consistency() -> None:
         raise AssertionError('privacy/index.html missing canonical URL')
 
     if 'twitter:card" content="summary_large_image"' in read_text(index_html):
-        raise AssertionError('index.html must use summary card instead of summary_large_image with favicon')
+        if not (SITE_DIR / 'assets' / 'og-image.png').is_file():
+            raise AssertionError('summary_large_image requires deploy/cloudflare-pages/assets/og-image.png')
+        if '/assets/og-image.png' not in read_text(index_html):
+            raise AssertionError('index.html must reference /assets/og-image.png with summary_large_image')
 
     files_to_scan = [
         ROOT / 'README.md',
