@@ -534,53 +534,63 @@ class _DoseWindowCard extends StatelessWidget {
     };
     final doneCount = meds.length - pendingMeds.length;
 
-    final headerContent = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-      child: Row(
-        children: [
-          Icon(
-            isAllDone ? Icons.check_circle_rounded : icon,
-            size: 15,
-            color: isAllDone ? colors.sage : accent,
-          ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              window.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.sans(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: colors.textSecondary,
-              ),
+    final leftHeader = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          isAllDone ? Icons.check_circle_rounded : icon,
+          size: 15,
+          color: isAllDone ? colors.sage : accent,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            window.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.sans(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: colors.textSecondary,
             ),
           ),
-          const SizedBox(width: 6),
-          isAllDone && !isExpanded
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: List.generate(
-                    meds.length.clamp(0, 6),
-                    (_) => Container(
-                      width: 6,
-                      height: 6,
-                      margin: const EdgeInsets.only(right: 4),
-                      decoration: BoxDecoration(
-                        color: colors.sage,
-                        shape: BoxShape.circle,
-                      ),
+        ),
+        const SizedBox(width: 6),
+        isAllDone && !isExpanded
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(
+                  meds.length.clamp(0, 6),
+                  (_) => Container(
+                    width: 6,
+                    height: 6,
+                    margin: const EdgeInsets.only(right: 4),
+                    decoration: BoxDecoration(
+                      color: colors.sage,
+                      shape: BoxShape.circle,
                     ),
                   ),
-                )
-              : Text(
-                  '$doneCount/${meds.length}',
-                  style: AppTypography.mono(
-                    fontSize: 11.5,
-                    color: colors.textTertiary,
-                  ),
                 ),
-          const Spacer(),
+              )
+            : Text(
+                '$doneCount/${meds.length}',
+                style: AppTypography.mono(
+                  fontSize: 11.5,
+                  color: colors.textTertiary,
+                ),
+              ),
+      ],
+    );
+
+    final headerContent = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          leftHeader,
           if (!isAllDone && pendingMeds.length >= 2)
             FocusableSurface(
               semanticLabel:

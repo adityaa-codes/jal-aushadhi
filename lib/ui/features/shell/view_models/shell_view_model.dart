@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
+import '../../../../core/constants/app_metadata.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../../core/platform/runtime_platform.dart';
 import '../../../../data/services/notification_service.dart';
@@ -118,7 +119,9 @@ class ShellViewModel extends ChangeNotifier {
       settingsVm.settings,
       triggerAuthIfLocked: true,
     );
-    unawaited(dependencies.partnerPushCoordinator.startIfOnline());
+    if (!AppMetadata.isOfflineOnly) {
+      unawaited(dependencies.partnerPushCoordinator.startIfOnline());
+    }
   }
 
   void selectTab(int index) {

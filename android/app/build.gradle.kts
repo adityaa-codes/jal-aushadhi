@@ -77,12 +77,13 @@ android {
                     it.contains("Release", ignoreCase = true)
                 }
                 val allowDebugFallback = project.findProperty("allowDebugReleaseSigning")?.toString()?.toBoolean() == true
-                if (isReleaseTask && !allowDebugFallback) {
+                val allowUnsigned = project.findProperty("allowUnsignedRelease")?.toString()?.toBoolean() == true
+                if (isReleaseTask && !allowDebugFallback && !allowUnsigned) {
                     throw GradleException(
-                        "Release signing requires android/key.properties. Pass -PallowDebugReleaseSigning=true only for local verification builds."
+                        "Release signing requires android/key.properties. Pass -PallowDebugReleaseSigning=true for local verification or -PallowUnsignedRelease=true for F-Droid."
                     )
                 }
-                if (isReleaseTask) {
+                if (isReleaseTask && allowDebugFallback) {
                     logger.warn("WARNING: Signing release build with debug keystore because -PallowDebugReleaseSigning=true was set.")
                     signingConfig = signingConfigs.getByName("debug")
                 }

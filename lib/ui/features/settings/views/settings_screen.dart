@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../../core/constants/app_metadata.dart';
 import '../../../../core/di/app_dependencies.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -244,26 +245,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                       ),
-                      _rowDivider(colors),
-                      _HubRow(
-                        icon: Icons.group_outlined,
-                        color: colors.slateBlue,
-                        title: 'partner sharing',
-                        trailingText: partnerStatus,
-                        onTap: () async {
-                          final pVm = widget.partnerVm ??
-                              PartnerViewModel(dependencies: _deps);
-                          await Navigator.push<void>(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => PartnerHubScreen(viewModel: pVm),
-                            ),
-                          );
-                          if (mounted && widget.partnerVm != null) {
-                            await widget.partnerVm!.loadLocalState();
-                          }
-                        },
-                      ),
+                      if (!AppMetadata.isOfflineOnly) ...[
+                        _rowDivider(colors),
+                        _HubRow(
+                          icon: Icons.group_outlined,
+                          color: colors.slateBlue,
+                          title: 'partner sharing',
+                          trailingText: partnerStatus,
+                          onTap: () async {
+                            final pVm = widget.partnerVm ??
+                                PartnerViewModel(dependencies: _deps);
+                            await Navigator.push<void>(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => PartnerHubScreen(viewModel: pVm),
+                              ),
+                            );
+                            if (mounted && widget.partnerVm != null) {
+                              await widget.partnerVm!.loadLocalState();
+                            }
+                          },
+                        ),
+                      ],
                     ],
                   ),
                 ),

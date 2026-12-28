@@ -8,7 +8,8 @@ import '../../data/services/clinical_report_service.dart';
 import '../../data/services/hydration_schedule_service.dart';
 import '../../data/services/local_db_service.dart';
 import '../../data/services/notification_service.dart';
-import '../../core/platform/runtime_platform.dart';
+import '../constants/app_metadata.dart';
+import '../platform/runtime_platform.dart';
 import '../../data/services/partner/auth_token_store.dart';
 import '../../data/services/partner/fcm_push_transport.dart';
 import '../../data/services/partner/partner_api_client.dart';
@@ -143,7 +144,9 @@ class AppDependencies {
             : SecureAuthTokenStore());
     this.partnerHttpTransport = partnerHttpTransport ?? const IoPartnerHttpTransport();
     this.partnerPushTransport = partnerPushTransport ??
-        (!RuntimePlatform.isTestEnvironment && RuntimePlatform.isAndroid
+        (!AppMetadata.isOfflineOnly &&
+                !RuntimePlatform.isTestEnvironment &&
+                RuntimePlatform.isAndroid
             ? FcmPushTransport()
             : const NoopPushTransport());
     this.partnerNotificationDispatcher = partnerNotificationDispatcher ??

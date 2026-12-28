@@ -1,0 +1,12 @@
+jal aushadhi is a calm, offline-first medicine adherence and meal-aware hydration tracker. Everything stays on your phone inside a local SQLite database, with zero accounts, zero analytics, and zero network permission in this F-Droid build.
+
+features:
+* medicine locker with grouped meal schedules (before/after breakfast, lunch, dinner, or custom times), multi-day schedules, and optional dosage details
+* ongoing dose reminders with bounded +15m and +30m follow-up alerts until marked taken, skipped, or snoozed
+* stock tracking with pack-size refills and low-stock reminders
+* meal-aware daily water schedule with pre- and post-meal pause windows, customizable mug/glass/bottle sizes, and a 7-day trend chart
+* optional weight, calorie, and activity water goal calculator in onboarding and settings
+* one-page local PDF doctor summary generated on device
+* plaintext JSON backup/restore with SHA-256 integrity checksums
+* optional OS biometric app lock and Android home-screen widgets
+* system, light, and dark themes following WCAG AA contrast and reduced-motion settings

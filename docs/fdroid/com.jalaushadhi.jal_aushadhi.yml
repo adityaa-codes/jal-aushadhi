@@ -1,0 +1,51 @@
+Categories:
+  - Sports & Health
+  - Time
+License: MIT
+AuthorName: Aditya Gupta
+AuthorEmail: adityaa.developer@gmail.com
+SourceCode: https://github.com/adityaa-codes/jal-aushadhi
+IssueTracker: https://github.com/adityaa-codes/jal-aushadhi/issues
+Changelog: https://github.com/adityaa-codes/jal-aushadhi/releases
+
+AutoName: jal aushadhi
+Summary: calm offline medicine reminders and meal-aware water tracking
+Description: |-
+    jal aushadhi is a calm, offline-first medicine adherence and meal-aware hydration tracker.
+    The F-Droid build removes all internet permissions, partner sharing, and push messaging dependencies so every schedule, dose log, and hydration record stays on device inside a local SQLite database.
+
+RepoType: git
+Repo: https://github.com/adityaa-codes/jal-aushadhi.git
+
+Builds:
+  - versionName: 2.1.1
+    versionCode: 7
+    commit: v2.1.1
+    srclibs:
+      - flutter@stable
+    rm:
+      - ios
+      - linux
+      - macos
+      - web
+      - windows
+      - deploy
+      - workers
+    prebuild:
+      - flutterVersion=$(sed -n -E "s/.*flutter-version:[[:space:]]*'([^']+)'.*/\1/p" .github/workflows/release.yml | head -n 1)
+      - '[[ $flutterVersion ]]'
+      - git -C $$flutter$$ checkout -f "$flutterVersion"
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - $$flutter$$/bin/flutter config --no-analytics
+      - FLUTTER_BIN=$$flutter$$/bin/flutter bash scripts/prepare_foss.sh
+    build:
+      - export PUB_CACHE=$(pwd)/.pub-cache
+      - ORG_GRADLE_PROJECT_allowUnsignedRelease=true $$flutter$$/bin/flutter build apk --release --dart-define=OFFLINE_ONLY=true
+    output: build/app/outputs/flutter-apk/app-release.apk
+    scandelete:
+      - .pub-cache
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 2.1.1
+CurrentVersionCode: 7

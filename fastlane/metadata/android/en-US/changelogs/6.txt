@@ -1,0 +1,5 @@
+* guided 4-step onboarding replacing sample data loader
+* multi-select grouped meal schedules and optional dosage entry
+* ongoing medicine reminders with +15m and +30m follow-ups
+* unified v2 dialogs, native transitions, and system default theme
+* offline-only FOSS build support with zero network permission

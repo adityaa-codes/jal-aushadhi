@@ -105,7 +105,7 @@ void main() {
 
     expect(copiedClipboardText, isNotNull);
     expect(copiedClipboardText, contains('Jal-Aushadhi Diagnostics Report'));
-    expect(copiedClipboardText, contains('App Version: 2.1.0 (build 6)'));
+    expect(copiedClipboardText, contains('App Version: 2.1.1 (build 7)'));
     expect(copiedClipboardText, contains('Environment: 100% Offline Local SQLite'));
 
     // Dismiss contact dialog

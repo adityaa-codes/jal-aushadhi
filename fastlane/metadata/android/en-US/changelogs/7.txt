@@ -1,0 +1,3 @@
+* add offline-only FOSS build mode (zero Firebase, zero INTERNET permission)
+* include Fastlane metadata and scripts/prepare_foss.sh for F-Droid
+* fix Monday morning large-text overflow on today window headers
