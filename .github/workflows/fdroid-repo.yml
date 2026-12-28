@@ -56,10 +56,10 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Install SQLite and fdroidserver
+      - name: Install SQLite, fdroidserver, and QR generator
         run: |
           sudo apt-get update
-          sudo apt-get install -y libsqlite3-dev fdroidserver
+          sudo apt-get install -y libsqlite3-dev fdroidserver python3-qrcode
 
       - name: Configure Android APK signing
         env:
@@ -186,44 +186,14 @@ jobs:
           cp docs/obtainium/jal-aushadhi.json "$SITE_DIR/obtainium.json"
           touch "$SITE_DIR/.nojekyll"
 
-          OBTAINIUM_URL=$(python3 - <<'PY'
-          import json, urllib.parse
-          from pathlib import Path
-          cfg = json.loads(Path("docs/obtainium/jal-aushadhi.json").read_text(encoding="utf-8"))
-          deep = "obtainium://app/" + urllib.parse.quote(json.dumps(cfg, separators=(",", ":")), safe="")
-          print("https://apps.obtainium.imranr.dev/redirect.html?r=" + urllib.parse.quote(deep, safe=""))
-          PY
-          )
-
-          cat <<EOF > "$SITE_DIR/index.html"
-          <!DOCTYPE html>
-          <html lang="en">
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <meta name="color-scheme" content="light dark" />
-            <title>jal aushadhi · f-droid repo</title>
-            <style>
-              body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.55; }
-              code { font-family: ui-monospace, monospace; word-break: break-all; }
-              a { display: inline-block; margin-right: 1rem; margin-top: 0.5rem; }
-            </style>
-          </head>
-          <body>
-            <h1>jal aushadhi f-droid repo</h1>
-            <p>offline-only, zero-firebase builds (latest: <code>${TAG}</code>).</p>
-            <p><strong>repo url:</strong> <code>${REPO_URL}</code></p>
-            <p><strong>sha-256 fingerprint:</strong> <code>${FINGERPRINT}</code></p>
-            <p>
-              <a href="fdroidrepos://${REPO_OWNER}.github.io/${REPO_NAME}/fdroid/repo?fingerprint=${FINGERPRINT}">open in f-droid</a>
-              <a href="${OBTAINIUM_URL}">add to obtainium</a>
-              <a href="obtainium.json">obtainium json</a>
-              <a href="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases">github releases</a>
-            </p>
-          </body>
-          </html>
-          EOF
-          cp "$SITE_DIR/index.html" "$SITE_DIR/fdroid/index.html"
+          python3 scripts/render_fdroid_pages.py \
+            --site-dir "$SITE_DIR" \
+            --repo-url "$REPO_URL" \
+            --repo-owner "$REPO_OWNER" \
+            --repo-name "$REPO_NAME" \
+            --tag "$TAG" \
+            --fingerprint "$FINGERPRINT" \
+            --obtainium-json docs/obtainium/jal-aushadhi.json
 
       - name: Clean up temporary keystore and config files
         if: always()
