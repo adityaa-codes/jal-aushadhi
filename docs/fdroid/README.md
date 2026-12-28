@@ -2,6 +2,14 @@
 
 The offline FOSS build of Jal Aushadhi strips `firebase_core`, `firebase_messaging`, `com.google.gms.google-services`, `INTERNET`, `ACCESS_NETWORK_STATE`, and hides Partner Mode at compile time via `--dart-define=OFFLINE_ONLY=true`.
 
+## GitHub-hosted F-Droid repository (active path)
+
+[`.github/workflows/fdroid-repo.yml`](../../.github/workflows/fdroid-repo.yml) publishes a signed F-Droid repository to GitHub Pages on every `v*` tag (and on manual `workflow_dispatch`):
+
+1. Enable **Settings -> Pages -> Source: GitHub Actions** once in the GitHub repository.
+2. Ensure the existing `ANDROID_KEYSTORE_*` secrets are present (optionally add `FDROID_REPO_KEYSTORE_BASE64`, `FDROID_REPO_STORE_PASSWORD`, `FDROID_REPO_KEY_ALIAS`, and `FDROID_REPO_KEY_PASSWORD` to use a separate index-signing key).
+3. Run **Actions -> Publish F-Droid Repo** (or push the next `v*` tag). The repo index is published at `https://adityaa-codes.github.io/jal-aushadhi/fdroid/repo`, and the fingerprint plus `fdroidrepos://` link appear at `https://adityaa-codes.github.io/jal-aushadhi/`.
+
 ## Local verification
 
 Copy the repo to a scratch directory so your working tree stays intact, run the cleanup script, and build the offline APK:

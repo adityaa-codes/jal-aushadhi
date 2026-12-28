@@ -1,0 +1,7 @@
+{
+  "id": "com.jalaushadhi.jal_aushadhi",
+  "url": "https://github.com/adityaa-codes/jal-aushadhi",
+  "author": "adityaa-codes",
+  "name": "jal aushadhi",
+  "additionalSettings": "{\"apkFilterRegEx\":\"arm64-v8a\\\\.apk$\",\"fallbackToOlderReleases\":true}"
+}

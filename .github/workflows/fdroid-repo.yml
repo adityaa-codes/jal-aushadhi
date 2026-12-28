@@ -1,0 +1,239 @@
+name: Publish F-Droid Repo
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag label for the offline APK filenames (defaults to ref name)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: fdroid-pages
+  cancel-in-progress: false
+
+jobs:
+  publish-repo:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve release label
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          PUBSPEC_VER=$(sed -nE 's/^version:[[:space:]]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml | head -n 1)
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          if [[ "$TAG" != v* ]]; then
+            TAG="v${PUBSPEC_VER}"
+          fi
+          SAFE_TAG=$(printf '%s' "$TAG" | tr -cd 'A-Za-z0-9._-')
+          echo "tag=${SAFE_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: 'stable'
+          cache: true
+
+      - name: Install SQLite and fdroidserver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsqlite3-dev fdroidserver
+
+      - name: Configure Android APK signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_STORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::ANDROID_KEYSTORE_* secrets are required to sign offline F-Droid APKs."
+            exit 1
+          fi
+          KEYSTORE_PATH="${RUNNER_TEMP}/release-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          cat <<EOF > android/key.properties
+          storeFile=${KEYSTORE_PATH}
+          storePassword=${ANDROID_STORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+
+      - name: Strip Firebase, Google Services, and INTERNET permission
+        run: bash scripts/prepare_foss.sh
+
+      - name: Build offline-only split-per-ABI APKs
+        run: flutter build apk --release --dart-define=OFFLINE_ONLY=true --split-per-abi
+
+      - name: Generate signed F-Droid repository and Pages landing
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FDROID_REPO_KEYSTORE_BASE64: ${{ secrets.FDROID_REPO_KEYSTORE_BASE64 }}
+          FDROID_REPO_STORE_PASSWORD: ${{ secrets.FDROID_REPO_STORE_PASSWORD }}
+          FDROID_REPO_KEY_ALIAS: ${{ secrets.FDROID_REPO_KEY_ALIAS }}
+          FDROID_REPO_KEY_PASSWORD: ${{ secrets.FDROID_REPO_KEY_PASSWORD }}
+        run: |
+          FDROID_WORK="${RUNNER_TEMP}/fdroid-work"
+          SITE_DIR="${GITHUB_WORKSPACE}/_site"
+          rm -rf "$FDROID_WORK" "$SITE_DIR"
+          mkdir -p "$FDROID_WORK/repo" "$FDROID_WORK/metadata/com.jalaushadhi.jal_aushadhi/en-US" "$SITE_DIR/fdroid"
+
+          # Use dedicated FDROID_REPO_* secrets if configured, otherwise reuse ANDROID_KEYSTORE_*.
+          if [ -n "$FDROID_REPO_KEYSTORE_BASE64" ] && [ -n "$FDROID_REPO_STORE_PASSWORD" ] && [ -n "$FDROID_REPO_KEY_ALIAS" ] && [ -n "$FDROID_REPO_KEY_PASSWORD" ]; then
+            REPO_KS="${RUNNER_TEMP}/fdroid-repo.jks"
+            printf '%s' "$FDROID_REPO_KEYSTORE_BASE64" | base64 --decode > "$REPO_KS"
+            REPO_SP="$FDROID_REPO_STORE_PASSWORD"
+            REPO_KA="$FDROID_REPO_KEY_ALIAS"
+            REPO_KP="$FDROID_REPO_KEY_PASSWORD"
+          else
+            REPO_KS="${RUNNER_TEMP}/release-keystore.jks"
+            REPO_SP="$ANDROID_STORE_PASSWORD"
+            REPO_KA="$ANDROID_KEY_ALIAS"
+            REPO_KP="$ANDROID_KEY_PASSWORD"
+          fi
+
+          REPO_URL="https://${REPO_OWNER}.github.io/${REPO_NAME}/fdroid/repo"
+          export REPO_URL REPO_KS REPO_SP REPO_KA REPO_KP FDROID_WORK
+
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          cfg = [
+              f"repo_url: {json.dumps(os.environ['REPO_URL'])}",
+              'repo_name: "jal aushadhi"',
+              'repo_description: "offline-only, zero-firebase builds of jal aushadhi"',
+              f"keystore: {json.dumps(os.environ['REPO_KS'])}",
+              f"keystorepass: {json.dumps(os.environ['REPO_SP'])}",
+              f"keypass: {json.dumps(os.environ['REPO_KP'])}",
+              f"repo_keyalias: {json.dumps(os.environ['REPO_KA'])}",
+              "archive_older: 0",
+              "create_key: false",
+          ]
+          sdk_path = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT")
+          if sdk_path:
+              cfg.append(f"sdk_path: {json.dumps(sdk_path)}")
+          cfg_path = Path(os.environ["FDROID_WORK"]) / "config.yml"
+          cfg_path.write_text("\n".join(cfg) + "\n", encoding="utf-8")
+          cfg_path.chmod(0o600)
+          PY
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            SRC_APK="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            if [ -f "$SRC_APK" ]; then
+              cp "$SRC_APK" "$FDROID_WORK/repo/jal-aushadhi-${TAG}-${abi}-offline.apk"
+            fi
+          done
+
+          if [ -d fastlane/metadata/android/en-US ]; then
+            cp -a fastlane/metadata/android/en-US/. "$FDROID_WORK/metadata/com.jalaushadhi.jal_aushadhi/en-US/"
+          fi
+
+          cat <<EOF > "$FDROID_WORK/metadata/com.jalaushadhi.jal_aushadhi.yml"
+          Categories:
+            - Sports & Health
+            - Time
+          License: MIT
+          AuthorName: Aditya Gupta
+          SourceCode: https://github.com/${REPO_OWNER}/${REPO_NAME}
+          IssueTracker: https://github.com/${REPO_OWNER}/${REPO_NAME}/issues
+          Changelog: https://github.com/${REPO_OWNER}/${REPO_NAME}/releases
+          AutoName: jal aushadhi
+          Summary: calm offline medicine reminders and meal-aware water tracking
+          EOF
+
+          pushd "$FDROID_WORK" >/dev/null
+          fdroid update -v --pretty --use-date-from-apk
+          popd >/dev/null
+
+          # Compute uppercase SHA-256 fingerprint without colons for fdroidrepos:// deep links.
+          FINGERPRINT=$(LC_ALL=C keytool -list -v -keystore "$REPO_KS" -alias "$REPO_KA" -storepass:env REPO_SP \
+            | sed -nE 's/.*SHA256:[[:space:]]*([0-9A-Fa-f:]+).*/\1/p' | head -n 1 | tr -d ':' | tr 'a-f' 'A-F')
+          if [ -z "$FINGERPRINT" ]; then
+            echo "::error::Failed to extract SHA-256 fingerprint from repo keystore."
+            exit 1
+          fi
+
+          cp -a "$FDROID_WORK/repo" "$SITE_DIR/fdroid/repo"
+          cp docs/obtainium/jal-aushadhi.json "$SITE_DIR/obtainium.json"
+          touch "$SITE_DIR/.nojekyll"
+
+          OBTAINIUM_URL=$(python3 - <<'PY'
+          import json, urllib.parse
+          from pathlib import Path
+          cfg = json.loads(Path("docs/obtainium/jal-aushadhi.json").read_text(encoding="utf-8"))
+          deep = "obtainium://app/" + urllib.parse.quote(json.dumps(cfg, separators=(",", ":")), safe="")
+          print("https://apps.obtainium.imranr.dev/redirect.html?r=" + urllib.parse.quote(deep, safe=""))
+          PY
+          )
+
+          cat <<EOF > "$SITE_DIR/index.html"
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <meta name="color-scheme" content="light dark" />
+            <title>jal aushadhi · f-droid repo</title>
+            <style>
+              body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.55; }
+              code { font-family: ui-monospace, monospace; word-break: break-all; }
+              a { display: inline-block; margin-right: 1rem; margin-top: 0.5rem; }
+            </style>
+          </head>
+          <body>
+            <h1>jal aushadhi f-droid repo</h1>
+            <p>offline-only, zero-firebase builds (latest: <code>${TAG}</code>).</p>
+            <p><strong>repo url:</strong> <code>${REPO_URL}</code></p>
+            <p><strong>sha-256 fingerprint:</strong> <code>${FINGERPRINT}</code></p>
+            <p>
+              <a href="fdroidrepos://${REPO_OWNER}.github.io/${REPO_NAME}/fdroid/repo?fingerprint=${FINGERPRINT}">open in f-droid</a>
+              <a href="${OBTAINIUM_URL}">add to obtainium</a>
+              <a href="obtainium.json">obtainium json</a>
+              <a href="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases">github releases</a>
+            </p>
+          </body>
+          </html>
+          EOF
+          cp "$SITE_DIR/index.html" "$SITE_DIR/fdroid/index.html"
+
+      - name: Clean up temporary keystore and config files
+        if: always()
+        run: rm -rf android/key.properties "${RUNNER_TEMP}/release-keystore.jks" "${RUNNER_TEMP}/fdroid-repo.jks" "${RUNNER_TEMP}/fdroid-work"
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

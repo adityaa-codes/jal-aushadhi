@@ -8,6 +8,12 @@ By default, there are no accounts, no telemetry, and no cloud sync: medicine sch
 - Privacy policy: <https://jal-aushadhi.pages.dev/privacy>
 - Security policy: [SECURITY.md](SECURITY.md)
 
+## Install on Android
+
+- **GitHub Releases (full build, optional Partner Mode)**: download the signed APK matching your CPU (`arm64-v8a` for modern phones) from [Releases](https://github.com/adityaa-codes/jal-aushadhi/releases).
+- **Obtainium (auto-updates from GitHub Releases)**: [add to Obtainium](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522com.jalaushadhi.jal_aushadhi%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fadityaa-codes%252Fjal-aushadhi%2522%252C%2522author%2522%253A%2522adityaa-codes%2522%252C%2522name%2522%253A%2522jal%2520aushadhi%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522arm64-v8a%255C%255C%255C%255C.apk%2524%255C%2522%252C%255C%2522fallbackToOlderReleases%255C%2522%253Atrue%257D%2522%257D), or import [docs/obtainium/jal-aushadhi.json](docs/obtainium/jal-aushadhi.json). The preset tracks `arm64-v8a.apk`; clear `apkFilterRegEx` if you need `armeabi-v7a` or `x86_64`.
+- **Self-hosted F-Droid repository (offline-only, zero Firebase, zero `INTERNET`)**: published automatically on GitHub Pages by [fdroid-repo.yml](.github/workflows/fdroid-repo.yml) at `https://adityaa-codes.github.io/jal-aushadhi/fdroid/repo` (enable once under **Settings -> Pages -> Source: GitHub Actions**, then visit `https://adityaa-codes.github.io/jal-aushadhi/` for the fingerprint and `fdroidrepos://` link). Because offline and full APKs share the same signing key, you can switch cleanly between them.
+
 ## Screenshots
 
 Rendered directly from the Flutter widget tree in dark mode using `DemoVaultSeeder` sample data (run `flutter test tool/render_site_screenshots.dart` to regenerate). Partner Mode stays offline until you opt in.
